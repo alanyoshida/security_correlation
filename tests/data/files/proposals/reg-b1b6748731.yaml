@@ -51,7 +51,7 @@ evidence:
   overlap:
     existing: 23
     sources:
-    - sintetico
+    - synthetic
 depends_on:
 - map-e15450b571
 impact:

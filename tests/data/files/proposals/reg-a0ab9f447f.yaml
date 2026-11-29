@@ -44,7 +44,7 @@ evidence:
   overlap:
     existing: 7
     sources:
-    - sintetico
+    - synthetic
 depends_on:
 - map-9ad743701e
 impact:

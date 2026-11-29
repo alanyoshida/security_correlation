@@ -47,22 +47,22 @@
 ## 7. Gramática dos outros arquivos
 
 - [x] 7.1 Escrever `adapter.schema.yaml`, `pattern.schema.yaml` e `proposal.schema.yaml` em `ontology/grammar/`, com as chaves em inglês e "um valor ou uma lista" onde o formato atual aceita; verificar por teste que os objetos são fechados e que toda chave tem descrição
-- [ ] 7.2 Ligar as gramáticas à validação de adaptadores, padrões e propostas, mantendo depois delas as conferências de significado existentes; verificar com testes de chave errada, chave obrigatória ausente, valor fora da lista e relação inexistente num salto
+- [x] 7.2 Ligar as gramáticas à validação de adaptadores, padrões e propostas, mantendo depois delas as conferências de significado existentes; verificar com testes de chave errada, chave obrigatória ausente, valor fora da lista e relação inexistente num salto
 - [x] 7.3 Escrever o teste de erros de digitação (cada chave dos dois primeiros níveis renomeada, um arquivo por vez) sobre exemplos em `tests/data/`; verificar que todos são rejeitados
 - [x] 7.4 Acrescentar ao documento de referência as seções de adaptador, padrão e proposta e estender o teste de coerência para as quatro gramáticas; verificar que o teste passa
 
 ## 8. Conversão dos dados e troca do código
 
 - [x] 8.1 Implementar `ontology/migrate.py`, que troca palavras e nomes pela tabela de correspondência preservando comentários e ordem, recalcula a assinatura das propostas e não faz nada em arquivo já convertido; verificar com teste sobre cópias dos arquivos atuais e com segunda execução sem alteração
-- [ ] 8.2 Converter a ontologia, os 2 padrões, os 4 adaptadores e as 7 propostas pendentes; verificar que a contagem de tipos (27), relações (16), adaptadores, padrões e propostas é a mesma e que as 7 propostas continuam em `proposals/pending/` com estado pendente
-- [ ] 8.3 Enriquecer a ontologia convertida com `attributes`, `enums`, a regra de confiança, `unique_keys`, `required_from` e `single_source`, e atualizar o marcador para `# --- Approved by proposal ---`; verificar que o validador não acusa nada, que o marcador aparece uma vez dentro de `relationships` e que o teste de equivalência (tipos, pais, abstratos, armazenamentos, índices, chaves e pares origem-destino iguais aos de antes, pela tabela) passa
-- [ ] 8.4 Trocar `ontology/validate.py` e `ontology/normalizations.py` para o modelo resolvido e os nomes novos; verificar que `python3 ontology/validate.py` sai com zero no repositório convertido e que o teste de ontologia e gerador passa
-- [ ] 8.5 Trocar `synthetic/` para produzir tipos, propriedades e campos com os nomes novos; verificar que o gerador roda e que os arquivos gerados não têm nome da tabela antiga, com um teste que procura cada um
-- [ ] 8.6 Trocar `context/` para o modelo resolvido, as propriedades de aresta e os campos `context.*`; verificar que os testes de adaptadores, cascata, carga por fonte e cenário passam
-- [ ] 8.7 Ligar o verificador ao final da carga e incluir a contagem por classe no resumo, sem desfazer a carga quando houver defeito; verificar com teste que planta um defeito e confere o resumo e os dados carregados
-- [ ] 8.8 Trocar `discovery/` para os nomes novos e fazer as propostas geradas passarem pela gramática; verificar que os testes de unidade da descoberta passam
-- [ ] 8.9 Trocar a função de edição da ontologia para escrever a relação na linguagem nova e validar o arquivo editado pelas duas camadas, restaurando o arquivo se falhar; verificar com teste de aprovação de relação nova e de relação que cita tipo inexistente
-- [ ] 8.10 Conferir que nenhum nome de dado antigo sobrou no código nem nos arquivos de dados, com um teste que procura cada termo da coluna antiga da tabela fora de `experiments/`, `openspec/` e `docs/`; verificar que o teste passa
+- [x] 8.2 Converter a ontologia, os 2 padrões, os 4 adaptadores e as 7 propostas pendentes; verificar que a contagem de tipos (27), relações (16), adaptadores, padrões e propostas é a mesma e que as 7 propostas continuam em `proposals/pending/` com estado pendente
+- [x] 8.3 Enriquecer a ontologia convertida com `attributes`, `enums`, a regra de confiança, `unique_keys`, `required_from` e `single_source`, e atualizar o marcador para `# --- Approved by proposal ---`; verificar que o validador não acusa nada, que o marcador aparece uma vez dentro de `relationships` e que o teste de equivalência (tipos, pais, abstratos, armazenamentos, índices, chaves e pares origem-destino iguais aos de antes, pela tabela) passa
+- [x] 8.4 Trocar `ontology/validate.py` e `ontology/normalizations.py` para o modelo resolvido e os nomes novos; verificar que `python3 ontology/validate.py` sai com zero no repositório convertido e que o teste de ontologia e gerador passa
+- [x] 8.5 Trocar `synthetic/` para produzir tipos, propriedades e campos com os nomes novos; verificar que o gerador roda e que os arquivos gerados não têm nome da tabela antiga, com um teste que procura cada um
+- [x] 8.6 Trocar `context/` para o modelo resolvido, as propriedades de aresta e os campos `context.*`; verificar que os testes de adaptadores, cascata, carga por fonte e cenário passam
+- [x] 8.7 Ligar o verificador ao final da carga e incluir a contagem por classe no resumo, sem desfazer a carga quando houver defeito; verificar com teste que planta um defeito e confere o resumo e os dados carregados
+- [x] 8.8 Trocar `discovery/` para os nomes novos e fazer as propostas geradas passarem pela gramática; verificar que os testes de unidade da descoberta passam
+- [x] 8.9 Trocar a função de edição da ontologia para escrever a relação na linguagem nova e validar o arquivo editado pelas duas camadas, restaurando o arquivo se falhar; verificar com teste de aprovação de relação nova e de relação que cita tipo inexistente
+- [x] 8.10 Conferir que nenhum nome de dado antigo sobrou no código nem nos arquivos de dados, com um teste que procura cada termo da coluna antiga da tabela fora de `experiments/`, `openspec/` e `docs/`; verificar que o teste passa
 
 ## 9. Documentação e outras changes
 

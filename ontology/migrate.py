@@ -348,7 +348,8 @@ def convert_proposal(old, names):
     if "cardinality" in ev and "label" in ev["cardinality"]:
         ev["cardinality"]["label"] = values["cardinality_label"].get(ev["cardinality"]["label"], ev["cardinality"]["label"])
     if "overlap" in ev:
-        ev["overlap"]["sources"] = [names.source(s) for s in ev["overlap"].get("sources") or []]
+        # Values of the edge property source: source names or edge source values.
+        ev["overlap"]["sources"] = [values["edge_source"].get(s, names.source(s)) for s in ev["overlap"].get("sources") or []]
     adapter = (p.get("diff") or {}).get("adapter") or {}
     if "entities" in adapter:
         ents = {}

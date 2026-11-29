@@ -23,7 +23,7 @@ evidence:
   rate: 1.0
   unique_rate: 1.0
   distinct: 6
-  shape: numero
+  shape: number
   normalization: identity -> last_segment
   other_rates:
     Scope: 1.0
