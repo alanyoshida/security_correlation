@@ -7,7 +7,7 @@
 Nenhuma delas conhece um cenário específico: o que percorrer e o que buscar
 vem do padrão em ontologia/padroes/.
 """
-from ontology import validate as validar
+from ontology import validate
 
 VALIDA_EM = "r.desde <= $quando AND (r.ate IS NULL OR r.ate > $quando)"
 
@@ -66,10 +66,10 @@ def percorrer(grafo, padrao, inicio, quando, fixar=None, proposta=None):
     resultado = {}
     for salto in padrao["saltos"]:
         origens = []
-        for origem in validar.lista(salto["a_partir_de"]):
+        for origem in validate.as_list(salto["a_partir_de"]):
             origens += chegada[origem]
         origens = sorted(set(origens))
-        partida, destino = validar.lados(salto)
+        partida, destino = validate.sides(salto)
         inverso = salto.get("sentido", "direto") == "inverso"
         ate = int(salto.get("ate", 1))
         rel = f"`{salto['relacao']}`"
@@ -123,8 +123,8 @@ def buscar_fatos(fatos, onto, padrao, travessia, apenas_abertos=True, limite=200
         if not ids:
             resultado[fato["id"]] = []
             continue
-        raiz = validar.ancestrais(tipos, fato["de"])[-1]
-        subtipos = [t for t in tipos if fato["de"] in validar.ancestrais(tipos, t)]
+        raiz = validate.ancestors(tipos, fato["de"])[-1]
+        subtipos = [t for t in tipos if fato["de"] in validate.ancestors(tipos, t)]
         teste, excluir = filtro_de_teste(fatos, tipos[raiz]["indice"], proposta)
         filtros = [{"terms": {"contexto.alvo.id": ids}}, {"terms": {"contexto.tipo": subtipos}}, *teste]
         if apenas_abertos and raiz == "Achado":

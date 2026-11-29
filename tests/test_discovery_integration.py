@@ -21,7 +21,7 @@ from discovery import decision as decisao, mappings as mapeamentos, profile as p
 from discovery.evaluate import preparar_copia
 from discovery.discover import descobrir
 from discovery.workspace import Espaco, limites
-from ontology import validate as validar
+from ontology import validate
 
 RAIZ = Path(__file__).resolve().parent.parent
 ORIGEM = RAIZ / "data" / "synthetic"
@@ -55,7 +55,7 @@ class Descoberta(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.grafo, cls.fatos = armazenamentos()
-        cls.onto = validar.carregar_ontologia()
+        cls.onto = validate.load_ontology()
         cls.limites = limites()
         cls.indice = IndiceDeEntidades.do_grafo(cls.grafo, cls.onto["tipos"])
         cls.perfis = {f: perfil.perfilar(cls.fatos, f"bruto-{f}", cls.limites)[0] for f in ("tenable_vm", "fonte_x")}
@@ -170,7 +170,7 @@ class CicloNaCopia(unittest.TestCase):
 
     def test_fatos_em_teste(self):
         snyk = self.achar("snyk", "mapeamento", "project.name")
-        onto, padrao = validar.carregar_ontologia(), validar.carregar_padrao("T1071")
+        onto, padrao = validate.load_ontology(), validate.load_pattern("T1071")
         travessia = percorrer(self.grafo, padrao, [self.cenario["esperado"]["endereco"]], self.cenario["quando"])
         self.assertEqual(buscar_fatos(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
         resumo = teste.preparar(snyk["id"], self.espaco, self.grafo, self.fatos)

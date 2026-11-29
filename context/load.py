@@ -19,7 +19,7 @@ from pathlib import Path
 from context import cascade as cascata
 from context.adapt import IndiceDeEntidades, aplicar
 from context.stores import Fatos, Grafo
-from ontology import validate as validar
+from ontology import validate
 
 LOTE = 500
 
@@ -80,7 +80,7 @@ def aplicar_cascata(grafo_dados, planilha, tipos):
         elif a["rel"] == "ESTA_EM":
             escopo_do_recurso[a["de"]] = a["para"]
     recursos = [{"id": n["id"], "nome": n["props"]["nome"], "escopo": escopo_do_recurso[n["id"]]}
-                for n in grafo_dados["nos"] if "Recurso" in validar.ancestrais(tipos, n["tipo"])]
+                for n in grafo_dados["nos"] if "Recurso" in validate.ancestors(tipos, n["tipo"])]
     resolvidos, pendencias = cascata.resolver(recursos, escopos, planilha)
     executa = [(a["de"], a["para"]) for a in grafo_dados["arestas"] if a["rel"] == "EXECUTA"]
     construida = [(a["de"], a["para"]) for a in grafo_dados["arestas"] if a["rel"] == "CONSTRUIDA_DE"]
@@ -128,7 +128,7 @@ def carregar_grafo(grafo, nos, arestas, tipos):
     for tipo, linhas in por_tipo.items():
         # Cada nó recebe o rótulo do seu tipo e os de todos os ancestrais, para que
         # um padrão possa pedir "Recurso" e encontrar um Workload.
-        rotulos = ":".join(f"`{t}`" for t in validar.ancestrais(tipos, tipo))
+        rotulos = ":".join(f"`{t}`" for t in validate.ancestors(tipos, tipo))
         for lote in em_lotes(linhas):
             grafo.cypher(f"UNWIND $linhas AS l MERGE (n:Entidade {{id: l.id}}) SET n += l.props SET n:{rotulos}",
                          linhas=lote)
@@ -164,7 +164,7 @@ def ler_indice(fatos, indice, consulta=None, lote=1000):
 
 
 def indice_do_fato(onto, tipo):
-    return onto["tipos"][validar.ancestrais(onto["tipos"], tipo)[-1]]["indice"]
+    return onto["tipos"][validate.ancestors(onto["tipos"], tipo)[-1]]["indice"]
 
 
 def aplicar_adaptadores(onto, adaptadores, brutos, indice, marca=None):
@@ -210,8 +210,8 @@ def carregar_fatos(fatos, por_indice, onto):
 
 
 def carregar(origem="data/synthetic", grafo=None, fatos=None, ontologia=None):
-    onto = validar.carregar_ontologia(ontologia)
-    adaptadores = validar.carregar_adaptadores(ontologia)
+    onto = validate.load_ontology(ontologia)
+    adaptadores = validate.load_adapters(ontologia)
     tipos = onto["tipos"]
     dados = ler(origem)
     grafo, fatos = grafo or Grafo(), fatos or Fatos()
@@ -275,8 +275,8 @@ def recarregar_fonte(fonte, grafo=None, fatos=None, ontologia=None, proposta=Non
     Os dados de outras fontes não são tocados. Dados em teste de outras propostas
     da mesma fonte também ficam; os da proposta informada são substituídos.
     """
-    onto = validar.carregar_ontologia(ontologia)
-    ad = validar.carregar_adaptadores(ontologia).get(fonte)
+    onto = validate.load_ontology(ontologia)
+    ad = validate.load_adapters(ontologia).get(fonte)
     grafo, fatos = grafo or Grafo(), fatos or Fatos()
     grafo.cypher("MATCH ()-[r]->() WHERE r.fonte = $fonte AND (r.estado IS NULL OR r.proposta = $p) DELETE r",
                  fonte=fonte, p=proposta)

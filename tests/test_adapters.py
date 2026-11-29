@@ -5,7 +5,7 @@ import unittest
 from context import adapt as adaptar
 from context.adapt import IndiceDeEntidades
 from ontology import normalizations as n
-from ontology import validate as validar
+from ontology import validate
 
 
 class Normalizacoes(unittest.TestCase):
@@ -13,45 +13,45 @@ class Normalizacoes(unittest.TestCase):
         esperado = "https://github.com/org-sintetica/api-checkout"
         for bruto in ("org-sintetica/api-checkout", "git@github.com:org-sintetica/api-checkout.git",
                       "https://github.com/org-sintetica/api-checkout.git", "https://github.com/org-sintetica/api-checkout"):
-            self.assertEqual(n.url_repo(bruto), esperado, bruto)
-        self.assertIsNone(n.url_repo("api-checkout"))
+            self.assertEqual(n.repo_url(bruto), esperado, bruto)
+        self.assertIsNone(n.repo_url("api-checkout"))
 
     def test_digest_sem_prefixo(self):
         d = "sha256:" + "a" * 64
-        self.assertEqual(n.sem_prefixo_digest(f"registro.exemplo.test/x@{d}"), d)
-        self.assertEqual(n.sem_prefixo_digest(d), d)
-        self.assertIsNone(n.sem_prefixo_digest("x:1.0"))
+        self.assertEqual(n.strip_digest_prefix(f"registro.exemplo.test/x@{d}"), d)
+        self.assertEqual(n.strip_digest_prefix(d), d)
+        self.assertIsNone(n.strip_digest_prefix("x:1.0"))
 
     def test_minusculas_e_identidade(self):
-        self.assertEqual(n.minusculas("ARN:AWS:X"), "arn:aws:x")
-        self.assertEqual(n.identidade("Ab"), "Ab")
-        self.assertEqual(n.aplicar_valor("identidade", 222222222201), "222222222201")
-        self.assertIsNone(n.aplicar_valor("identidade", None))
+        self.assertEqual(n.lowercase("ARN:AWS:X"), "arn:aws:x")
+        self.assertEqual(n.identity("Ab"), "Ab")
+        self.assertEqual(n.apply_value("identidade", 222222222201), "222222222201")
+        self.assertIsNone(n.apply_value("identidade", None))
 
     def test_chaves(self):
         e = {"id": "arn:aws:ec2:sa-east-1:1:instance/i-0Abc", "nome": "bastion"}
-        self.assertEqual(n.chave_id(e), e["id"])
-        self.assertEqual(n.chave_id_minusculo(e), e["id"].lower())
-        self.assertEqual(n.chave_ultimo_segmento(e), "i-0Abc")
-        self.assertEqual(n.chave_ultimo_segmento({"id": "//x.googleapis.com/projects/p1"}), "p1")
-        self.assertEqual(n.chave_nome(e), "bastion")
+        self.assertEqual(n.key_id(e), e["id"])
+        self.assertEqual(n.key_id_lowercase(e), e["id"].lower())
+        self.assertEqual(n.key_last_segment(e), "i-0Abc")
+        self.assertEqual(n.key_last_segment({"id": "//x.googleapis.com/projects/p1"}), "p1")
+        self.assertEqual(n.key_name(e), "bastion")
 
     def test_combinacoes_comecam_pela_mais_simples(self):
-        self.assertEqual(n.COMBINACOES[0], ("identidade", "id"))
-        self.assertEqual(len(n.COMBINACOES), len(n.VALOR) * len(n.CHAVE))
+        self.assertEqual(n.COMBINATIONS[0], ("identidade", "id"))
+        self.assertEqual(len(n.COMBINATIONS), len(n.VALUE) * len(n.KEY))
 
 
 class ValidacaoDeAdaptador(unittest.TestCase):
     def setUp(self):
-        self.onto = validar.carregar_ontologia()
-        self.ad = copy.deepcopy(validar.carregar_adaptadores()["inventario_computacao"])
+        self.onto = validate.load_ontology()
+        self.ad = copy.deepcopy(validate.load_adapters()["inventario_computacao"])
 
     def erros(self):
-        return validar.validar_adaptador(self.onto, self.ad, "adapters/teste.yaml")
+        return validate.validate_adapter(self.onto, self.ad, "adapters/teste.yaml")
 
     def test_adaptadores_do_projeto_sao_validos(self):
-        for fonte, ad in validar.carregar_adaptadores().items():
-            self.assertEqual(validar.validar_adaptador(self.onto, ad, fonte), [], fonte)
+        for fonte, ad in validate.load_adapters().items():
+            self.assertEqual(validate.validate_adapter(self.onto, ad, fonte), [], fonte)
 
     def test_tipo_inexistente(self):
         self.ad["entidades"]["computacao"]["tipo"] = "Maquina"
@@ -74,7 +74,7 @@ class ValidacaoDeAdaptador(unittest.TestCase):
 
     def test_relacao_de_fatos_nao_vira_aresta(self):
         self.ad["relacoes"][0]["rel"] = "AFETA"
-        self.assertTrue(any("relação de fatos" in x for x in self.erros()))
+        self.assertTrue(any("facts relationship" in x for x in self.erros()))
 
 
 class Aplicacao(unittest.TestCase):
@@ -87,7 +87,7 @@ class Aplicacao(unittest.TestCase):
     ]
 
     def setUp(self):
-        self.onto = validar.carregar_ontologia()
+        self.onto = validate.load_ontology()
         self.indice = IndiceDeEntidades(self.NOS, self.onto["tipos"])
         self.ad = {
             "fonte": "teste", "indice": "bruto-teste",

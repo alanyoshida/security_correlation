@@ -3,7 +3,7 @@
 Não há código por fonte: o adaptador diz que campo traz cada entidade, com que
 normalização, como montar o fato canônico e que pares de entidades viram arestas.
 """
-from ontology import normalizations as normalizacoes, validate as validar
+from ontology import normalizations, validate
 
 
 def pegar(doc, caminho):
@@ -31,10 +31,10 @@ class IndiceDeEntidades:
     def __init__(self, nos, tipos):
         self.tipos = tipos
         self.nos = {n["id"]: n for n in nos}
-        self.linhagem = {n["id"]: set(validar.ancestrais(tipos, n["tipo"])) for n in nos if n["tipo"] in tipos}
-        self.por_chave = {c: {} for c in normalizacoes.CHAVE}
+        self.linhagem = {n["id"]: set(validate.ancestors(tipos, n["tipo"])) for n in nos if n["tipo"] in tipos}
+        self.por_chave = {c: {} for c in normalizations.KEY}
         for n in nos:
-            for nome, funcao in normalizacoes.CHAVE.items():
+            for nome, funcao in normalizations.KEY.items():
                 chave = funcao(n)
                 if chave:
                     self.por_chave[nome].setdefault(chave, set()).add(n["id"])
@@ -52,7 +52,7 @@ class IndiceDeEntidades:
 
     def candidatos(self, bruto, valor, chave, tipo=None):
         """IDs das entidades cujo chave(entidade) é igual a valor(bruto), do tipo ou de subtipos."""
-        v = normalizacoes.aplicar_valor(valor, bruto)
+        v = normalizations.apply_value(valor, bruto)
         if v is None:
             return []
         ids = self.por_chave[chave].get(v, ())
@@ -93,7 +93,7 @@ def montar_fato(ad, doc, resolvidas, indice):
     por_valor(saida, "contexto.id", pegar(doc, fato["id"]))
     por_valor(saida, "contexto.tipo", fato["tipo"])
     por_valor(saida, "contexto.fonte", ad["fonte"])
-    for local in validar.lista(fato.get("alvo")):
+    for local in validate.as_list(fato.get("alvo")):
         if local in resolvidas:
             no = indice.nos[resolvidas[local]]
             por_valor(saida, "contexto.alvo", {"id": no["id"], "tipo": no["tipo"], "nome": no.get("nome")})

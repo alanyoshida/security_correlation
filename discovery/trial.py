@@ -11,7 +11,7 @@ from context.load import (bu_e_dono_do_grafo, criar_arestas, enriquecer, id_do_f
                             indice_do_fato, ler_indice)
 from discovery import proposals as propostas
 from discovery.workspace import Espaco, gravar_yaml
-from ontology import validate as validar
+from ontology import validate
 
 MARCA = {"estado": "em_teste", "estado_carga": "em_teste"}
 
@@ -25,7 +25,7 @@ def descartar(id_, espaco=None, grafo=None, fatos=None, atualizar_arquivo=True):
     espaco, grafo, fatos = espaco or Espaco(), grafo or Grafo(), fatos or Fatos()
     n = grafo.cypher("MATCH ()-[r]->() WHERE r.proposta = $p AND r.estado = 'em_teste' "
                      "DELETE r RETURN count(*) AS n", p=id_)[0]["n"]
-    onto = validar.carregar_ontologia(espaco.ontologia)
+    onto = validate.load_ontology(espaco.ontologia)
     removidos = 0
     for indice in sorted({t["indice"] for t in onto["tipos"].values() if (t or {}).get("indice")}):
         r = fatos.chamar("POST", f"{indice}/_delete_by_query?refresh=true&ignore_unavailable=true", {"query": {
@@ -54,8 +54,8 @@ def preparar(id_, espaco=None, grafo=None, fatos=None, nome_relacao=None):
         p = propostas.renomear_relacao(p, nome_relacao)
     por_id = _pendentes(espaco)
     por_id[id_] = p
-    onto = validar.carregar_ontologia(espaco.ontologia)
-    adaptadores = validar.carregar_adaptadores(espaco.ontologia)
+    onto = validate.load_ontology(espaco.ontologia)
+    adaptadores = validate.load_adapters(espaco.ontologia)
     erros = propostas.validar_diff(onto, adaptadores, p, por_id)
     if erros:
         raise ValueError(f"proposta inválida: {erros}")

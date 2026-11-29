@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Valida a ontologia, os padrões de investigação e os adaptadores de fonte.
+"""Validates the ontology, the investigation patterns and the source adapters.
 
-Verifica que os tipos e relações são coerentes, que cada salto de cada padrão
-em padroes/ corresponde a uma relação declarada, parte de um salto anterior e
-encadeia tipos compatíveis, e que cada adaptador em adaptadores/ só usa tipos,
-relações e normalizações conhecidos.
+Checks that the types and relationships are coherent, that every hop of every
+pattern in patterns/ matches a declared relationship, starts from an earlier
+hop and chains compatible types, and that every adapter in adapters/ only uses
+known types, relationships and normalizations.
 
-Todas as funções aceitam o diretório da ontologia; o padrão é este diretório.
+Every function accepts the ontology directory; the default is this directory.
 
-Uso: python3 ontology/validate.py [diretório]
+Usage: python3 ontology/validate.py [directory]
 """
 import sys
 from pathlib import Path
@@ -16,249 +16,249 @@ from pathlib import Path
 import yaml
 
 try:
-    from ontology import normalizations as normalizacoes
-except ImportError:  # executado como script: python3 ontology/validate.py
+    from ontology import normalizations
+except ImportError:  # run as a script: python3 ontology/validate.py
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from ontology import normalizations as normalizacoes
+    from ontology import normalizations
 
-RAIZ = Path(__file__).resolve().parent
-
-
-def _dir(diretorio):
-    return Path(diretorio) if diretorio else RAIZ
+ROOT = Path(__file__).resolve().parent
 
 
-def carregar_ontologia(diretorio=None):
-    return yaml.safe_load((_dir(diretorio) / "ontology.yaml").read_text(encoding="utf-8"))
+def _dir(directory):
+    return Path(directory) if directory else ROOT
 
 
-def carregar_padrao(tecnica, diretorio=None):
-    return yaml.safe_load((_dir(diretorio) / "patterns" / f"{tecnica}.yaml").read_text(encoding="utf-8"))
+def load_ontology(directory=None):
+    return yaml.safe_load((_dir(directory) / "ontology.yaml").read_text(encoding="utf-8"))
 
 
-def carregar_adaptadores(diretorio=None):
-    """{fonte: adaptador} lidos de adaptadores/*.yaml."""
-    adaptadores = {}
-    for caminho in sorted((_dir(diretorio) / "adapters").glob("*.yaml")):
-        ad = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
-        adaptadores[ad.get("fonte") or caminho.stem] = ad
-    return adaptadores
+def load_pattern(technique, directory=None):
+    return yaml.safe_load((_dir(directory) / "patterns" / f"{technique}.yaml").read_text(encoding="utf-8"))
 
 
-def ancestrais(tipos, nome):
-    """O tipo e todos os seus pais, do mais específico ao mais geral."""
-    cadeia = []
-    while nome:
-        if nome in cadeia:
-            raise ValueError(f"ciclo na hierarquia de {nome}")
-        cadeia.append(nome)
-        nome = (tipos.get(nome) or {}).get("pai")
-    return cadeia
+def load_adapters(directory=None):
+    """{source: adapter} read from adapters/*.yaml."""
+    adapters = {}
+    for path in sorted((_dir(directory) / "adapters").glob("*.yaml")):
+        ad = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        adapters[ad.get("fonte") or path.stem] = ad
+    return adapters
 
 
-def mesma_linhagem(tipos, a, b):
-    """Verdadeiro se um dos tipos é o outro ou um ancestral do outro."""
-    return a in ancestrais(tipos, b) or b in ancestrais(tipos, a)
+def ancestors(types, name):
+    """The type and all its parents, from the most specific to the most general."""
+    chain = []
+    while name:
+        if name in chain:
+            raise ValueError(f"cycle in the hierarchy of {name}")
+        chain.append(name)
+        name = (types.get(name) or {}).get("pai")
+    return chain
 
 
-def compativel(tipos, tipo, permitidos):
-    return any(mesma_linhagem(tipos, tipo, p) for p in permitidos)
+def same_lineage(types, a, b):
+    """True if one of the types is the other or an ancestor of the other."""
+    return a in ancestors(types, b) or b in ancestors(types, a)
 
 
-def lista(valor):
-    if valor is None:
+def compatible(types, type_, allowed):
+    return any(same_lineage(types, type_, p) for p in allowed)
+
+
+def as_list(value):
+    if value is None:
         return []
-    return valor if isinstance(valor, list) else [valor]
+    return value if isinstance(value, list) else [value]
 
 
-def lados(salto):
-    """(tipo de partida, tipo de chegada) de um salto, conforme o sentido."""
-    if salto.get("sentido", "direto") == "inverso":
-        return salto.get("para"), salto.get("de")
-    return salto.get("de"), salto.get("para")
+def sides(hop):
+    """(start type, end type) of a hop, according to its direction."""
+    if hop.get("sentido", "direto") == "inverso":
+        return hop.get("para"), hop.get("de")
+    return hop.get("de"), hop.get("para")
 
 
-def validar_ontologia(onto):
-    erros = []
-    tipos = onto.get("tipos") or {}
-    for nome, spec in tipos.items():
-        pai = (spec or {}).get("pai")
-        if pai and pai not in tipos:
-            erros.append(f"tipo {nome}: pai desconhecido {pai}")
-    if erros:
-        return erros
-    for nome in tipos:
-        raiz = ancestrais(tipos, nome)[-1]
-        definicao = tipos.get(raiz) or {}
-        for campo in ("armazenamento", "chave"):
-            if campo not in definicao:
-                erros.append(f"tipo {nome}: a raiz {raiz} não define {campo}")
-        if definicao.get("armazenamento") == "fatos" and "indice" not in definicao:
-            erros.append(f"tipo {nome}: a raiz {raiz} é de fatos e não define indice")
-    nomes = set()
+def validate_ontology(onto):
+    errors = []
+    types = onto.get("tipos") or {}
+    for name, spec in types.items():
+        parent = (spec or {}).get("pai")
+        if parent and parent not in types:
+            errors.append(f"type {name}: unknown parent {parent}")
+    if errors:
+        return errors
+    for name in types:
+        root = ancestors(types, name)[-1]
+        definition = types.get(root) or {}
+        for field in ("armazenamento", "chave"):
+            if field not in definition:
+                errors.append(f"type {name}: the root {root} does not define {field}")
+        if definition.get("armazenamento") == "fatos" and "indice" not in definition:
+            errors.append(f"type {name}: the root {root} is stored as facts and does not define indice")
+    names = set()
     for rel in onto.get("relacoes") or []:
-        nome = rel.get("nome")
-        if nome in nomes:
-            erros.append(f"relação duplicada: {nome}")
-        nomes.add(nome)
-        for lado in ("de", "para"):
-            for tipo in rel.get(lado) or []:
-                if tipo not in tipos:
-                    erros.append(f"relação {nome}: tipo desconhecido {tipo} em {lado}")
-            if not rel.get(lado):
-                erros.append(f"relação {nome}: {lado} vazio")
-    return erros
+        name = rel.get("nome")
+        if name in names:
+            errors.append(f"duplicate relationship: {name}")
+        names.add(name)
+        for side in ("de", "para"):
+            for type_ in rel.get(side) or []:
+                if type_ not in types:
+                    errors.append(f"relationship {name}: unknown type {type_} in {side}")
+            if not rel.get(side):
+                errors.append(f"relationship {name}: {side} is empty")
+    return errors
 
 
-def validar_padrao(onto, padrao, nome_arquivo):
-    erros = []
-    tipos = onto["tipos"]
-    relacoes = {r["nome"]: r for r in onto["relacoes"]}
-    inicio = padrao.get("parte_de")
-    if inicio not in tipos:
-        return [f"{nome_arquivo}: parte_de desconhecido {inicio}"]
-    chegada = {"inicio": inicio}  # id do salto -> tipo em que ele chega
+def validate_pattern(onto, pattern, file_name):
+    errors = []
+    types = onto["tipos"]
+    relationships = {r["nome"]: r for r in onto["relacoes"]}
+    start = pattern.get("parte_de")
+    if start not in types:
+        return [f"{file_name}: unknown parte_de {start}"]
+    arrival = {"inicio": start}  # hop id -> type the hop arrives at
 
-    def conferir_relacao(onde, salto, secao):
-        rel = relacoes.get(salto.get("relacao"))
+    def check_relationship(where, hop, section):
+        rel = relationships.get(hop.get("relacao"))
         if rel is None:
-            erros.append(f"{onde}: relação desconhecida {salto.get('relacao')}")
+            errors.append(f"{where}: unknown relationship {hop.get('relacao')}")
             return False
         ok = True
-        for lado in ("de", "para"):
-            tipo = salto.get(lado)
-            if tipo not in tipos:
-                erros.append(f"{onde}: tipo desconhecido {tipo}")
+        for side in ("de", "para"):
+            type_ = hop.get(side)
+            if type_ not in types:
+                errors.append(f"{where}: unknown type {type_}")
                 ok = False
-            elif not compativel(tipos, tipo, rel[lado]):
-                erros.append(
-                    f"{onde}: {tipo} não é permitido em '{lado}' de {rel['nome']} "
-                    f"(permitidos: {', '.join(rel[lado])})"
+            elif not compatible(types, type_, rel[side]):
+                errors.append(
+                    f"{where}: {type_} is not allowed in '{side}' of {rel['nome']} "
+                    f"(allowed: {', '.join(rel[side])})"
                 )
                 ok = False
-        if (secao == "fatos") != (rel.get("armazenamento") == "fatos"):
-            erros.append(f"{onde}: {rel['nome']} está na seção errada ({secao})")
+        if (section == "fatos") != (rel.get("armazenamento") == "fatos"):
+            errors.append(f"{where}: {rel['nome']} is in the wrong section ({section})")
             ok = False
         return ok
 
-    for salto in padrao.get("saltos") or []:
-        onde = f"{nome_arquivo}: saltos.{salto.get('id')}"
-        if not conferir_relacao(onde, salto, "saltos"):
+    for hop in pattern.get("saltos") or []:
+        where = f"{file_name}: saltos.{hop.get('id')}"
+        if not check_relationship(where, hop, "saltos"):
             continue
-        if salto.get("sentido", "direto") not in ("direto", "inverso"):
-            erros.append(f"{onde}: sentido inválido {salto.get('sentido')}")
+        if hop.get("sentido", "direto") not in ("direto", "inverso"):
+            errors.append(f"{where}: invalid direction {hop.get('sentido')}")
             continue
-        partida, destino = lados(salto)
-        origens = lista(salto.get("a_partir_de"))
-        if not origens:
-            erros.append(f"{onde}: falta a_partir_de")
-        for origem in origens:
-            if origem not in chegada:
-                erros.append(f"{onde}: a_partir_de aponta para salto inexistente ou posterior: {origem}")
-            elif not mesma_linhagem(tipos, partida, chegada[origem]):
-                erros.append(
-                    f"{onde}: parte de {partida}, mas '{origem}' chega em {chegada[origem]}"
+        departure, destination = sides(hop)
+        origins = as_list(hop.get("a_partir_de"))
+        if not origins:
+            errors.append(f"{where}: missing a_partir_de")
+        for origin in origins:
+            if origin not in arrival:
+                errors.append(f"{where}: a_partir_de points to a nonexistent or later hop: {origin}")
+            elif not same_lineage(types, departure, arrival[origin]):
+                errors.append(
+                    f"{where}: starts from {departure}, but '{origin}' arrives at {arrival[origin]}"
                 )
-        if salto.get("id") in chegada:
-            erros.append(f"{onde}: id repetido")
-        chegada[salto.get("id")] = destino
+        if hop.get("id") in arrival:
+            errors.append(f"{where}: repeated id")
+        arrival[hop.get("id")] = destination
 
-    for fato in padrao.get("fatos") or []:
-        onde = f"{nome_arquivo}: fatos.{fato.get('id')}"
-        if not conferir_relacao(onde, fato, "fatos"):
+    for fact in pattern.get("fatos") or []:
+        where = f"{file_name}: fatos.{fact.get('id')}"
+        if not check_relationship(where, fact, "fatos"):
             continue
-        alvo = fato.get("alvo")
-        if alvo not in chegada:
-            erros.append(f"{onde}: alvo aponta para salto inexistente: {alvo}")
-        elif not mesma_linhagem(tipos, fato["para"], chegada[alvo]):
-            erros.append(f"{onde}: busca por {fato['para']}, mas '{alvo}' chega em {chegada[alvo]}")
-    return erros
+        target = fact.get("alvo")
+        if target not in arrival:
+            errors.append(f"{where}: alvo points to a nonexistent hop: {target}")
+        elif not same_lineage(types, fact["para"], arrival[target]):
+            errors.append(f"{where}: looks for {fact['para']}, but '{target}' arrives at {arrival[target]}")
+    return errors
 
 
-def validar_adaptador(onto, ad, nome_arquivo):
-    """Confere tipos, relações, normalizações e nomes locais de um adaptador."""
-    erros = []
-    tipos = onto["tipos"]
-    relacoes = {r["nome"]: r for r in onto["relacoes"]}
-    for campo in ("fonte", "indice"):
-        if not ad.get(campo):
-            erros.append(f"{nome_arquivo}: falta {campo}")
-    entidades = ad.get("entidades") or {}
-    for local, ent in entidades.items():
-        onde = f"{nome_arquivo}: entidades.{local}"
+def validate_adapter(onto, ad, file_name):
+    """Checks the types, relationships, normalizations and local names of an adapter."""
+    errors = []
+    types = onto["tipos"]
+    relationships = {r["nome"]: r for r in onto["relacoes"]}
+    for field in ("fonte", "indice"):
+        if not ad.get(field):
+            errors.append(f"{file_name}: missing {field}")
+    entities = ad.get("entidades") or {}
+    for local, ent in entities.items():
+        where = f"{file_name}: entidades.{local}"
         if not ent.get("campo"):
-            erros.append(f"{onde}: falta campo")
-        tipo = ent.get("tipo")
-        if tipo not in tipos:
-            erros.append(f"{onde} (campo {ent.get('campo')}): tipo desconhecido {tipo}")
-        elif (tipos[ancestrais(tipos, tipo)[-1]] or {}).get("armazenamento") != "grafo":
-            erros.append(f"{onde} (campo {ent.get('campo')}): {tipo} não é entidade do grafo")
+            errors.append(f"{where}: missing campo")
+        type_ = ent.get("tipo")
+        if type_ not in types:
+            errors.append(f"{where} (field {ent.get('campo')}): unknown type {type_}")
+        elif (types[ancestors(types, type_)[-1]] or {}).get("armazenamento") != "grafo":
+            errors.append(f"{where} (field {ent.get('campo')}): {type_} is not a graph entity")
         norm = ent.get("normalizacao") or {}
-        if norm.get("valor") not in normalizacoes.VALOR:
-            erros.append(f"{onde} (campo {ent.get('campo')}): normalização de valor desconhecida {norm.get('valor')}")
-        if norm.get("chave") not in normalizacoes.CHAVE:
-            erros.append(f"{onde} (campo {ent.get('campo')}): normalização de chave desconhecida {norm.get('chave')}")
-    fato = ad.get("fato")
-    if fato:
-        tipo = fato.get("tipo")
-        if tipo not in tipos:
-            erros.append(f"{nome_arquivo}: fato.tipo desconhecido {tipo}")
-        elif (tipos[ancestrais(tipos, tipo)[-1]] or {}).get("armazenamento") != "fatos":
-            erros.append(f"{nome_arquivo}: fato.tipo {tipo} não é um tipo de fato")
-        if not fato.get("id"):
-            erros.append(f"{nome_arquivo}: falta fato.id")
-        for local in lista(fato.get("alvo")):
-            if local not in entidades:
-                erros.append(f"{nome_arquivo}: fato.alvo cita entidade inexistente {local}")
+        if norm.get("valor") not in normalizations.VALUE:
+            errors.append(f"{where} (field {ent.get('campo')}): unknown value normalization {norm.get('valor')}")
+        if norm.get("chave") not in normalizations.KEY:
+            errors.append(f"{where} (field {ent.get('campo')}): unknown key normalization {norm.get('chave')}")
+    fact = ad.get("fato")
+    if fact:
+        type_ = fact.get("tipo")
+        if type_ not in types:
+            errors.append(f"{file_name}: unknown fato.tipo {type_}")
+        elif (types[ancestors(types, type_)[-1]] or {}).get("armazenamento") != "fatos":
+            errors.append(f"{file_name}: fato.tipo {type_} is not a fact type")
+        if not fact.get("id"):
+            errors.append(f"{file_name}: missing fato.id")
+        for local in as_list(fact.get("alvo")):
+            if local not in entities:
+                errors.append(f"{file_name}: fato.alvo names a nonexistent entity {local}")
     ids = set()
-    for regra in ad.get("relacoes") or []:
-        onde = f"{nome_arquivo}: relacoes.{regra.get('id')}"
-        if regra.get("id") in ids:
-            erros.append(f"{onde}: id repetido")
-        ids.add(regra.get("id"))
-        rel = relacoes.get(regra.get("rel"))
+    for rule in ad.get("relacoes") or []:
+        where = f"{file_name}: relacoes.{rule.get('id')}"
+        if rule.get("id") in ids:
+            errors.append(f"{where}: repeated id")
+        ids.add(rule.get("id"))
+        rel = relationships.get(rule.get("rel"))
         if rel is None:
-            erros.append(f"{onde}: relação desconhecida {regra.get('rel')}")
+            errors.append(f"{where}: unknown relationship {rule.get('rel')}")
             continue
         if rel.get("armazenamento") == "fatos":
-            erros.append(f"{onde}: {rel['nome']} é relação de fatos e não vira aresta")
-        for lado in ("de", "para"):
-            local = regra.get(lado)
-            if local not in entidades:
-                erros.append(f"{onde}: {lado} cita entidade inexistente {local}")
+            errors.append(f"{where}: {rel['nome']} is a facts relationship and does not become an edge")
+        for side in ("de", "para"):
+            local = rule.get(side)
+            if local not in entities:
+                errors.append(f"{where}: {side} names a nonexistent entity {local}")
                 continue
-            tipo = entidades[local].get("tipo")
-            if tipo in tipos and not compativel(tipos, tipo, rel[lado]):
-                erros.append(f"{onde}: {tipo} não é permitido em '{lado}' de {rel['nome']} "
-                             f"(permitidos: {', '.join(rel[lado])})")
-    return erros
+            type_ = entities[local].get("tipo")
+            if type_ in types and not compatible(types, type_, rel[side]):
+                errors.append(f"{where}: {type_} is not allowed in '{side}' of {rel['nome']} "
+                              f"(allowed: {', '.join(rel[side])})")
+    return errors
 
 
-def validar_tudo(diretorio=None):
-    raiz = _dir(diretorio)
-    onto = carregar_ontologia(raiz)
-    erros = validar_ontologia(onto)
-    padroes = sorted((raiz / "patterns").glob("*.yaml"))
-    adaptadores = sorted((raiz / "adapters").glob("*.yaml"))
-    if not erros:
-        for caminho in padroes:
-            padrao = yaml.safe_load(caminho.read_text(encoding="utf-8"))
-            erros += validar_padrao(onto, padrao, caminho.name)
-        for caminho in adaptadores:
-            ad = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
-            erros += validar_adaptador(onto, ad, f"adapters/{caminho.name}")
-    return onto, padroes, erros
+def validate_all(directory=None):
+    root = _dir(directory)
+    onto = load_ontology(root)
+    errors = validate_ontology(onto)
+    patterns = sorted((root / "patterns").glob("*.yaml"))
+    adapters = sorted((root / "adapters").glob("*.yaml"))
+    if not errors:
+        for path in patterns:
+            pattern = yaml.safe_load(path.read_text(encoding="utf-8"))
+            errors += validate_pattern(onto, pattern, path.name)
+        for path in adapters:
+            ad = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            errors += validate_adapter(onto, ad, f"adapters/{path.name}")
+    return onto, patterns, errors
 
 
 def main():
-    onto, padroes, erros = validar_tudo(sys.argv[1] if len(sys.argv) > 1 else None)
-    if erros:
-        print("\n".join(erros))
+    onto, patterns, errors = validate_all(sys.argv[1] if len(sys.argv) > 1 else None)
+    if errors:
+        print("\n".join(errors))
         return 1
     n_ad = len(list((_dir(sys.argv[1] if len(sys.argv) > 1 else None) / "adapters").glob("*.yaml")))
     print(
-        f"ok: {len(onto['tipos'])} tipos, {len(onto['relacoes'])} relações, "
-        f"{len(padroes)} padrão(ões), {n_ad} adaptador(es)"
+        f"ok: {len(onto['tipos'])} types, {len(onto['relacoes'])} relationships, "
+        f"{len(patterns)} pattern(s), {n_ad} adapter(s)"
     )
     return 0
 

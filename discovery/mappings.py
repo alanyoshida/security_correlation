@@ -4,7 +4,7 @@ Para cada combinação de normalização (valor, chave) e cada tipo do grafo, me
 parcela dos valores distintos que casam com alguma entidade do tipo (taxa) e com
 exatamente uma (taxa_unica). Nunca propõe tipo novo.
 """
-from ontology import normalizations as normalizacoes, validate as validar
+from ontology import normalizations, validate
 
 # Classificações possíveis de um campo.
 PROPOSTA, FRACO, AMBIGUO, VALORES_AMBIGUOS, SEM_CASAMENTO, CARDINALIDADE, JA_MAPEADO = (
@@ -12,13 +12,13 @@ PROPOSTA, FRACO, AMBIGUO, VALORES_AMBIGUOS, SEM_CASAMENTO, CARDINALIDADE, JA_MAP
 
 
 def tipos_do_grafo(tipos):
-    return sorted(t for t in tipos if (tipos[validar.ancestrais(tipos, t)[-1]] or {}).get("armazenamento") == "grafo")
+    return sorted(t for t in tipos if (tipos[validate.ancestors(tipos, t)[-1]] or {}).get("armazenamento") == "grafo")
 
 
 def medir(valores, indice, tipos_candidatos):
     """{tipo: medida da melhor combinação} com taxa, taxa_unica, normalização, acertos e falhas."""
     por_combinacao = {}
-    for valor, chave in normalizacoes.COMBINACOES:
+    for valor, chave in normalizations.COMBINATIONS:
         casados = {}
         for v in valores:
             ids = indice.candidatos(v, valor, chave)
@@ -29,7 +29,7 @@ def medir(valores, indice, tipos_candidatos):
     total = len(valores) or 1
     for tipo in tipos_candidatos:
         melhor = None
-        for ordem, (valor, chave) in enumerate(normalizacoes.COMBINACOES):
+        for ordem, (valor, chave) in enumerate(normalizations.COMBINATIONS):
             do_tipo = {v: [i for i in ids if tipo in indice.linhagem.get(i, ())]
                        for v, ids in por_combinacao[(valor, chave)].items()}
             do_tipo = {v: ids for v, ids in do_tipo.items() if ids}
@@ -51,7 +51,7 @@ def medir(valores, indice, tipos_candidatos):
 def representantes(passam, tipos):
     """Tipos que passam, sem os ancestrais que um tipo mais específico já cobre com taxa igual ou maior."""
     def coberto(m):
-        return any(o is not m and m["tipo"] in validar.ancestrais(tipos, o["tipo"]) and o["taxa"] >= m["taxa"]
+        return any(o is not m and m["tipo"] in validate.ancestors(tipos, o["tipo"]) and o["taxa"] >= m["taxa"]
                    for o in passam)
     return sorted(m["tipo"] for m in passam if not coberto(m))
 
@@ -74,10 +74,10 @@ def classificar(perfil, indice, tipos, limites, ja_mapeados=()):
             return {**resultado, "classe": FRACO, "medida": melhor}
         return {**resultado, "classe": SEM_CASAMENTO}
     # Tipos que passam e não são da mesma linhagem: o campo é ambíguo, nada é escolhido.
-    if any(not validar.mesma_linhagem(tipos, a["tipo"], b["tipo"]) for a in passam for b in passam):
+    if any(not validate.same_lineage(tipos, a["tipo"], b["tipo"]) for a in passam for b in passam):
         return {**resultado, "classe": AMBIGUO, "tipos": representantes(passam, tipos)}
     # Mesma linhagem: a maior taxa; no empate, o tipo mais específico.
-    escolhida = max(passam, key=lambda m: (m["taxa"], m["taxa_unica"], len(validar.ancestrais(tipos, m["tipo"]))))
+    escolhida = max(passam, key=lambda m: (m["taxa"], m["taxa_unica"], len(validate.ancestors(tipos, m["tipo"]))))
     if escolhida["taxa_unica"] < limites["taxa_proposta"]:
         return {**resultado, "classe": VALORES_AMBIGUOS, "medida": escolhida}
     return {**resultado, "classe": PROPOSTA, "medida": escolhida}

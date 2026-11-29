@@ -11,7 +11,7 @@ from pathlib import Path
 from context.stores import ErroDeArmazenamento, Fatos, Grafo
 from context.tools import buscar_fatos, percorrer, resolver_observavel
 from context.investigate import investigar, relatorio
-from ontology import validate as validar
+from ontology import validate
 
 ORIGEM = Path(__file__).resolve().parent.parent / "data" / "synthetic"
 
@@ -35,8 +35,8 @@ class Cenario(unittest.TestCase):
             raise unittest.SkipTest(f"armazenamentos indisponíveis: {erro}")
         if not carregados:
             raise unittest.SkipTest("grafo vazio; rode python3 -m context.load")
-        cls.onto = validar.carregar_ontologia()
-        cls.padrao = validar.carregar_padrao("T1071")
+        cls.onto = validate.load_ontology()
+        cls.padrao = validate.load_pattern("T1071")
         cls.travessia = percorrer(cls.grafo, cls.padrao, [cls.e["endereco"]], cls.c["quando"])
 
     def resolver(self, quando, escopo="pagamentos-prod", ip=None, rede=None):
@@ -108,7 +108,7 @@ class Cenario(unittest.TestCase):
         self.assertEqual(ids(livre["recurso"]), self.c["armadilhas"]["sem_dica_de_escopo"])
 
     def test_padrao_de_outro_cenario_roda_sem_codigo_novo(self):
-        padrao = validar.carregar_padrao("T1078.004")
+        padrao = validate.load_pattern("T1078.004")
         t = percorrer(self.grafo, padrao, ["AKIASYNTEXEMPLO00001"], self.c["quando"])
         self.assertEqual([l["no"]["nome"] for l in t["identidade"]], ["ana.exemplo"])
         self.assertEqual([l["no"]["nome"] for l in t["alcance"]], ["comprovantes-pagamentos"])

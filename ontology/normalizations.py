@@ -1,29 +1,29 @@
-"""Normalizações que um adaptador pode usar, em lista fechada.
+"""Normalizations an adapter may use, from a closed list.
 
-Casar o valor bruto de uma fonte com o ID de uma entidade tem duas metades:
+Matching a source's raw value with an entity ID has two halves:
 
-  valor  transforma o valor bruto do campo (por exemplo, "org/repo" vira a URL)
-  chave  extrai de cada entidade do grafo a chave com que o valor é comparado
-         (por exemplo, o último trecho de um ARN, que é o ID da instância)
+  value  transforms the raw value of the field (for example, "org/repo" becomes the URL)
+  key    extracts from each graph entity the key the value is compared with
+         (for example, the last segment of an ARN, which is the instance ID)
 
-Há casamento quando valor(campo) é igual a chave(entidade). As duas listas são
-fechadas: o validador recusa qualquer nome fora delas.
+There is a match when value(field) equals key(entity). Both lists are closed:
+the validator refuses any name outside them.
 """
 import re
 
-HOST_PADRAO_DE_REPO = "github.com"
+DEFAULT_REPO_HOST = "github.com"
 
 
-def identidade(v):
+def identity(v):
     return v
 
 
-def minusculas(v):
+def lowercase(v):
     return v.lower()
 
 
-def url_repo(v):
-    """Aceita "org/repo", "git@host:org/repo.git" e "https://host/org/repo(.git)"."""
+def repo_url(v):
+    """Accepts "org/repo", "git@host:org/repo.git" and "https://host/org/repo(.git)"."""
     v = v.strip()
     m = re.fullmatch(r"git@([^:]+):(.+?)(?:\.git)?/?", v)
     if m:
@@ -32,53 +32,53 @@ def url_repo(v):
     if m:
         return f"https://{m.group(1)}/{m.group(2)}"
     if re.fullmatch(r"[\w.-]+/[\w.-]+", v):
-        return f"https://{HOST_PADRAO_DE_REPO}/{v}"
+        return f"https://{DEFAULT_REPO_HOST}/{v}"
     return None
 
 
-def sem_prefixo_digest(v):
-    """"registro/imagem@sha256:abc" vira "sha256:abc"."""
+def strip_digest_prefix(v):
+    """"registry/image@sha256:abc" becomes "sha256:abc"."""
     m = re.search(r"(sha256:[0-9a-f]{64})$", v)
     return m.group(1) if m else None
 
 
-def chave_id(entidade):
-    return entidade["id"]
+def key_id(entity):
+    return entity["id"]
 
 
-def chave_id_minusculo(entidade):
-    return entidade["id"].lower()
+def key_id_lowercase(entity):
+    return entity["id"].lower()
 
 
-def chave_ultimo_segmento(entidade):
-    partes = [p for p in re.split(r"[/:]", entidade["id"]) if p]
-    return partes[-1] if partes else None
+def key_last_segment(entity):
+    parts = [p for p in re.split(r"[/:]", entity["id"]) if p]
+    return parts[-1] if parts else None
 
 
-def chave_nome(entidade):
-    return entidade.get("nome")
+def key_name(entity):
+    return entity.get("nome")
 
 
-VALOR = {
-    "identidade": identidade,
-    "minusculas": minusculas,
-    "url_repo": url_repo,
-    "sem_prefixo_digest": sem_prefixo_digest,
+VALUE = {
+    "identidade": identity,
+    "minusculas": lowercase,
+    "url_repo": repo_url,
+    "sem_prefixo_digest": strip_digest_prefix,
 }
 
-CHAVE = {
-    "id": chave_id,
-    "id_minusculo": chave_id_minusculo,
-    "ultimo_segmento": chave_ultimo_segmento,
-    "nome": chave_nome,
+KEY = {
+    "id": key_id,
+    "id_minusculo": key_id_lowercase,
+    "ultimo_segmento": key_last_segment,
+    "nome": key_name,
 }
 
-# Ordem de preferência quando duas combinações casam igualmente bem: a mais simples primeiro.
-COMBINACOES = [(v, c) for c in CHAVE for v in VALOR]
+# Order of preference when two combinations match equally well: the simplest first.
+COMBINATIONS = [(v, c) for c in KEY for v in VALUE]
 
 
-def aplicar_valor(nome, bruto):
-    if bruto is None:
+def apply_value(name, raw):
+    if raw is None:
         return None
-    resultado = VALOR[nome](str(bruto))
-    return resultado or None
+    result = VALUE[name](str(raw))
+    return result or None

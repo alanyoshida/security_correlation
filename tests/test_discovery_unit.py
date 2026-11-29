@@ -13,7 +13,7 @@ from context import git
 from discovery import decision as decisao, proposals as propostas
 from discovery.discover import gravar_propostas
 from discovery.workspace import Espaco, gravar_yaml
-from ontology import validate as validar
+from ontology import validate
 
 ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontology"
 REVISOR = "Ana Revisora <ana@exemplo.test>"
@@ -23,7 +23,7 @@ def proposta_de_mapeamento(campo="hx_ref", tipo="Computacao", fonte="fonte_x"):
     classificacao = {"campo": campo, "distintos": 6, "forma": "arn_aws", "taxas": {tipo: 1.0},
                      "medida": {"tipo": tipo, "valor": "minusculas", "chave": "id", "taxa": 1.0, "taxa_unica": 1.0,
                                 "acertos": {"A": "a"}, "ambiguos": [], "falhas": []}}
-    return propostas.de_mapeamento(fonte, None, classificacao, validar.carregar_ontologia(), {"amostras": 5})
+    return propostas.de_mapeamento(fonte, None, classificacao, validate.load_ontology(), {"amostras": 5})
 
 
 def proposta_de_relacao(dep_de, dep_para):
@@ -32,7 +32,7 @@ def proposta_de_relacao(dep_de, dep_para):
          "pares": [("a", "b")] * 6, "tipos_observados": {"de": ["Funcao", "Workload"], "para": ["Banco"]},
          "tipo_de": "Computacao", "tipo_para": "Banco",
          "cardinalidade": {"rotulo": "muitos_para_um"}, "relacao_existente": None}
-    return propostas.de_relacao(c, ["ts"], validar.carregar_ontologia(), {"amostras": 5},
+    return propostas.de_relacao(c, ["ts"], validate.load_ontology(), {"amostras": 5},
                                 {"existentes": 0, "fontes": []})
 
 
@@ -53,7 +53,7 @@ class Propostas(unittest.TestCase):
         m1, m2 = proposta_de_mapeamento(), proposta_de_mapeamento("dbx", "Banco")
         r = proposta_de_relacao(m1["id"], m2["id"])
         por_id = {p["id"]: p for p in (m1, m2, r)}
-        onto, ads = validar.carregar_ontologia(), validar.carregar_adaptadores()
+        onto, ads = validate.load_ontology(), validate.load_adapters()
         self.assertEqual(propostas.validar_diff(onto, ads, r, por_id), [])
         o2, a2 = propostas.aplicar_diff(onto, ads, r, por_id)
         self.assertIn("LIGA_COMPUTACAO_BANCO", [x["nome"] for x in o2["relacoes"]])
@@ -63,20 +63,20 @@ class Propostas(unittest.TestCase):
     def test_diff_invalido(self):
         p = proposta_de_mapeamento()
         p["diff"]["adaptador"]["entidades"]["hx_ref"]["tipo"] = "TipoQueNaoExiste"
-        erros = propostas.validar_diff(validar.carregar_ontologia(), validar.carregar_adaptadores(), p)
+        erros = propostas.validar_diff(validate.load_ontology(), validate.load_adapters(), p)
         self.assertTrue(any("TipoQueNaoExiste" in e for e in erros), erros)
 
     def test_mapeamento_de_fonte_de_fatos_vira_alvo(self):
-        ads = validar.carregar_adaptadores()
+        ads = validate.load_adapters()
         snyk = copy.deepcopy(ads["snyk"])
         del snyk["entidades"]["repo"]
         snyk["fato"]["alvo"] = []
         classificacao = {"campo": "project.name", "distintos": 4, "forma": "caminho_de_repo",
                          "medida": {"tipo": "Repo", "valor": "url_repo", "chave": "id", "taxa": 1.0, "taxa_unica": 1.0,
                                     "acertos": {}, "ambiguos": [], "falhas": []}}
-        p = propostas.de_mapeamento("snyk", snyk, classificacao, validar.carregar_ontologia(), {"amostras": 5})
+        p = propostas.de_mapeamento("snyk", snyk, classificacao, validate.load_ontology(), {"amostras": 5})
         self.assertTrue(p["diff"]["adaptador"]["vira_alvo_do_fato"])
-        _, novos = propostas.aplicar_diff(validar.carregar_ontologia(), {"snyk": snyk}, p)
+        _, novos = propostas.aplicar_diff(validate.load_ontology(), {"snyk": snyk}, p)
         self.assertEqual(novos["snyk"]["fato"]["alvo"], ["project_name"])
 
     def test_renomear(self):
@@ -97,7 +97,7 @@ class EdicaoDaOntologia(unittest.TestCase):
         onto = yaml.safe_load(novo)
         self.assertEqual(onto["versao"], "0.2.0")
         self.assertEqual(onto["relacoes"][-1], {**rel, "proposta": "rel-123"})
-        self.assertEqual(validar.validar_ontologia(onto), [])
+        self.assertEqual(validate.validate_ontology(onto), [])
 
 
 class EspacoTemporario(unittest.TestCase):
@@ -134,7 +134,7 @@ class Aprovacao(EspacoTemporario):
                                     f"proposals/approved/{id_}.yaml"])
         self.assertIn("outro.txt", self.log("status", "--short"))
         self.assertEqual(r["ontologia_versao"], "0.1.0")  # só o adaptador mudou
-        ad = validar.carregar_adaptadores(self.espaco.ontologia)["fonte_x"]
+        ad = validate.load_adapters(self.espaco.ontologia)["fonte_x"]
         self.assertEqual(ad["entidades"]["hx_ref"]["proposta"], id_)
         self.assertEqual(self.espaco.onde_esta(id_)[0], "aprovadas")
 
@@ -153,12 +153,12 @@ class Aprovacao(EspacoTemporario):
         self.assertEqual((self.espaco.ontologia / "ontology.yaml").read_text(encoding="utf-8"), antes)
         r = decisao.aprovar(rel["id"], REVISOR, self.espaco, nome_relacao="CONECTA_A", reprocessar=False)
         self.assertEqual(r["ontologia_versao"], "0.2.0")
-        onto = validar.carregar_ontologia(self.espaco.ontologia)
+        onto = validate.load_ontology(self.espaco.ontologia)
         self.assertIn("CONECTA_A", [x["nome"] for x in onto["relacoes"]])
         historico = yaml.safe_load(self.espaco.historico.read_text(encoding="utf-8"))
         self.assertEqual([h["versao"] for h in historico], ["0.1.0", "0.1.0", "0.2.0"])
         self.assertEqual(historico[-1]["aprovado_por"], REVISOR)
-        self.assertEqual(validar.validar_tudo(self.espaco.ontologia)[2], [])
+        self.assertEqual(validate.validate_all(self.espaco.ontologia)[2], [])
 
     def test_revisor_sem_email_e_recusado(self):
         id_ = self.pendente(proposta_de_mapeamento())
@@ -190,7 +190,7 @@ class Aprovacao(EspacoTemporario):
             t.join()
         self.assertEqual(erros, [])
         self.assertEqual(len(self.log("log", "--format=%H").split()), 3)
-        ad = validar.carregar_adaptadores(self.espaco.ontologia)["fonte_x"]
+        ad = validate.load_adapters(self.espaco.ontologia)["fonte_x"]
         self.assertEqual(sorted(ad["entidades"]), ["dbx", "hx_ref"])
 
     def test_rejeicao_com_motivo_e_filtro_por_assinatura(self):

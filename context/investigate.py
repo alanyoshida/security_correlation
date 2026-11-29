@@ -12,15 +12,15 @@ import sys
 
 from context.stores import Fatos, Grafo
 from context.tools import buscar_fatos, percorrer, resolver_observavel
-from ontology import validate as validar
+from ontology import validate
 
 PROPRIEDADES_OMITIDAS = {"id", "tipo", "nome", "sintetico", "valor", "escopo_nome"}
 
 
 def investigar(valor, quando, escopo=None, rede=None, tecnica="T1071", grafo=None, fatos=None, proposta=None):
     """Devolve um dicionário com candidatos, travessia, fatos e contagem de consultas."""
-    onto = validar.carregar_ontologia()
-    padrao = validar.carregar_padrao(tecnica)
+    onto = validate.load_ontology()
+    padrao = validate.load_pattern(tecnica)
     grafo, fatos = grafo or Grafo(), fatos or Fatos()
 
     candidatos = resolver_observavel(grafo, padrao["parte_de"], valor, quando, escopo, rede, proposta)

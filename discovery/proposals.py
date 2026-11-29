@@ -8,7 +8,7 @@ import copy
 import hashlib
 import json
 
-from ontology import validate as validar
+from ontology import validate
 
 ESPECIES = ("mapeamento", "regra", "relacao_nova")
 
@@ -29,7 +29,7 @@ def sugerir_nome(tipo_de, tipo_para):
 
 def relacao_de_fato(onto, tipo_do_fato):
     """A relação de fatos (AFETA, ENVOLVE...) que parte do tipo do fato."""
-    linhagem = validar.ancestrais(onto["tipos"], tipo_do_fato)
+    linhagem = validate.ancestors(onto["tipos"], tipo_do_fato)
     for rel in onto["relacoes"]:
         if rel.get("armazenamento") == "fatos" and any(t in linhagem for t in rel["de"]):
             return rel
@@ -44,7 +44,7 @@ def de_mapeamento(fonte, adaptador, classificacao, onto, limites):
     vira_alvo = False
     if (adaptador or {}).get("fato"):
         rel = relacao_de_fato(onto, adaptador["fato"]["tipo"])
-        vira_alvo = bool(rel) and any(p in validar.ancestrais(onto["tipos"], m["tipo"]) for p in rel["para"])
+        vira_alvo = bool(rel) and any(p in validate.ancestors(onto["tipos"], m["tipo"]) for p in rel["para"])
     n = limites["amostras"]
     acertos = sorted(m["acertos"].items())
     id_ = "map-" + hash_curto(fonte, campo, m["tipo"], m["valor"], m["chave"])
@@ -144,7 +144,7 @@ def _aplicar(onto, adaptadores, p, por_id, aplicadas):
     for local, ent in (diff["adaptador"].get("entidades") or {}).items():
         ad.setdefault("entidades", {})[local] = copy.deepcopy(ent)
         if diff["adaptador"].get("vira_alvo_do_fato") and ad.get("fato"):
-            alvos = validar.lista(ad["fato"].get("alvo"))
+            alvos = validate.as_list(ad["fato"].get("alvo"))
             if local not in alvos:
                 ad["fato"]["alvo"] = alvos + [local]
     for regra in diff["adaptador"].get("relacoes") or []:
@@ -172,7 +172,7 @@ def renomear_relacao(proposta, nome):
 def validar_diff(onto, adaptadores, proposta, por_id=None):
     """Erros do validador com o diff aplicado; lista vazia quando a proposta é válida."""
     o, ads = aplicar_diff(onto, adaptadores, proposta, por_id)
-    erros = validar.validar_ontologia(o)
+    erros = validate.validate_ontology(o)
     if erros:
         return erros
-    return validar.validar_adaptador(o, ads[proposta["fonte"]], f"adapters/{proposta['fonte']}.yaml")
+    return validate.validate_adapter(o, ads[proposta["fonte"]], f"adapters/{proposta['fonte']}.yaml")

@@ -11,7 +11,7 @@ from context.adapt import IndiceDeEntidades
 from context.load import bu_e_dono_do_grafo, indice_bruto, ler_indice
 from discovery import mappings as mapeamentos, profile as perfil, proposals as propostas, relationships as relacoes
 from discovery.workspace import Espaco, gravar_yaml, limites as ler_limites
-from ontology import validate as validar
+from ontology import validate
 
 
 def fontes_brutas(fatos):
@@ -45,8 +45,8 @@ def descobrir(espaco=None, grafo=None, fatos=None, gravar=True):
     grafo, fatos = grafo or Grafo(), fatos or Fatos()
     inicio = time.perf_counter()
     tracemalloc.start()
-    onto = validar.carregar_ontologia(espaco.ontologia)
-    adaptadores = validar.carregar_adaptadores(espaco.ontologia)
+    onto = validate.load_ontology(espaco.ontologia)
+    adaptadores = validate.load_adapters(espaco.ontologia)
     limites = ler_limites()
     indice = IndiceDeEntidades.do_grafo(grafo, onto["tipos"])
     uso = relacoes.uso_das_relacoes(grafo)

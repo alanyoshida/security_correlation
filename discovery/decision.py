@@ -15,7 +15,7 @@ from context import git
 from context.load import recarregar_fonte
 from discovery import proposals as propostas, trial as teste
 from discovery.workspace import Espaco, gravar_yaml
-from ontology import validate as validar
+from ontology import validate
 
 MARCADOR = "  # --- Aprovadas por proposta ---"
 NOME_DE_RELACAO = re.compile(r"^[A-Z][A-Z0-9_]{2,}$")
@@ -111,7 +111,7 @@ def aprovar(id_, revisor, espaco=None, grafo=None, fatos=None, nome_relacao=None
         for dep in p.get("depende_de") or []:
             if espaco.onde_esta(dep)[0] != "aprovadas":
                 raise Recusa(f"aprove antes a proposta de que esta depende: {dep}")
-        onto = validar.carregar_ontologia(espaco.ontologia)
+        onto = validate.load_ontology(espaco.ontologia)
         if p["especie"] == "relacao_nova":
             if not nome_relacao:
                 raise Recusa("relação nova precisa do nome final")
@@ -120,7 +120,7 @@ def aprovar(id_, revisor, espaco=None, grafo=None, fatos=None, nome_relacao=None
             if any(r["nome"] == nome_relacao for r in onto["relacoes"]):
                 raise Recusa(f"já existe uma relação {nome_relacao}")
             p = propostas.renomear_relacao(p, nome_relacao)
-        adaptadores = validar.carregar_adaptadores(espaco.ontologia)
+        adaptadores = validate.load_adapters(espaco.ontologia)
         erros = propostas.validar_diff(onto, adaptadores, p)
         if erros:
             raise Recusa(f"a proposta não passa no validador: {erros}")
@@ -137,10 +137,10 @@ def aprovar(id_, revisor, espaco=None, grafo=None, fatos=None, nome_relacao=None
                 texto, versao = editar_ontologia(arq_ontologia.read_text(encoding="utf-8"),
                                                  p["diff"]["ontologia"]["relacao"], id_)
                 arq_ontologia.write_text(texto, encoding="utf-8")
-                if validar.validar_ontologia(validar.carregar_ontologia(espaco.ontologia)):
+                if validate.validate_ontology(validate.load_ontology(espaco.ontologia)):
                     raise Recusa("a ontologia editada não passa no validador")
             gravar_yaml(arq_adaptador, novos[p["fonte"]])
-            if validar.validar_adaptador(validar.carregar_ontologia(espaco.ontologia), novos[p["fonte"]], arq_adaptador.name):
+            if validate.validate_adapter(validate.load_ontology(espaco.ontologia), novos[p["fonte"]], arq_adaptador.name):
                 raise Recusa("o adaptador editado não passa no validador")
             quando = agora()
             historico = _ler_historico(espaco) + [{

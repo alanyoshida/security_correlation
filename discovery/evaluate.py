@@ -18,7 +18,7 @@ import yaml
 from context.load import carregar
 from discovery.discover import descobrir
 from discovery.workspace import Espaco
-from ontology import validate as validar
+from ontology import validate
 
 
 def remover_relacao(texto, nome):
@@ -47,7 +47,7 @@ def preparar_copia(destino, gabarito, ontologia_origem=None):
     arq = destino / "ontology" / "adapters" / f"{fonte}.yaml"
     ad = yaml.safe_load(arq.read_text(encoding="utf-8"))
     del ad["entidades"][entidade]
-    ad["fato"]["alvo"] = [a for a in validar.lista(ad["fato"].get("alvo")) if a != entidade]
+    ad["fato"]["alvo"] = [a for a in validate.as_list(ad["fato"].get("alvo")) if a != entidade]
     arq.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
     for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "cópia para avaliação"]):
         subprocess.run(["git", "-C", str(destino), *args], check=True, capture_output=True,
@@ -77,8 +77,8 @@ def comparar(relatorio, geradas, gabarito, tipos):
                 falsas.append(p["resumo"])
             continue
         alvo = next((i for i, e in enumerate(esperados_rel) if e["fonte"] == p["fonte"] and e["especie"] == p["especie"]
-                     and validar.mesma_linhagem(tipos, e["de"], p["de"]["tipo"])
-                     and validar.mesma_linhagem(tipos, e["para"], p["para"]["tipo"])), None)
+                     and validate.same_lineage(tipos, e["de"], p["de"]["tipo"])
+                     and validate.same_lineage(tipos, e["para"], p["para"]["tipo"])), None)
         if alvo is not None:
             encontrados.add(("rel", alvo))
             acertos.append(p["resumo"])
@@ -106,7 +106,7 @@ def avaliar(origem="data/synthetic", grafo=None, fatos=None, manter_copia=None):
         espaco = preparar_copia(Path(tmp.name) / "espaco", gabarito)
         carga = carregar(origem, grafo, fatos, espaco.ontologia)
         relatorio, geradas = descobrir(espaco, grafo, fatos)
-        onto = validar.carregar_ontologia(espaco.ontologia)
+        onto = validate.load_ontology(espaco.ontologia)
         resultado = comparar(relatorio, geradas, gabarito, onto["tipos"])
         resultado["medidas"] = relatorio["medidas"]
         resultado["carga_da_copia_confere"] = carga["confere"]

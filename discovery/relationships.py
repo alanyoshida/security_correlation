@@ -7,16 +7,16 @@ tipos do par, a proposta é só a regra do adaptador; se não tem, é uma relaç
 from collections import defaultdict
 
 from context.adapt import pegar
-from ontology import validate as validar
+from ontology import validate
 
 
 def ancestral_comum(tipos, observados):
     """O ancestral comum mais específico de um conjunto de tipos."""
     observados = sorted(observados)
-    comuns = set(validar.ancestrais(tipos, observados[0]))
+    comuns = set(validate.ancestors(tipos, observados[0]))
     for t in observados[1:]:
-        comuns &= set(validar.ancestrais(tipos, t))
-    for t in validar.ancestrais(tipos, observados[0]):
+        comuns &= set(validate.ancestors(tipos, t))
+    for t in validate.ancestors(tipos, observados[0]):
         if t in comuns:
             return t
     return None
@@ -24,7 +24,7 @@ def ancestral_comum(tipos, observados):
 
 def aceita(tipos, observados, permitidos):
     """Todo tipo observado é um dos permitidos ou descende de um deles."""
-    return all(any(p in validar.ancestrais(tipos, t) for p in permitidos) for t in observados)
+    return all(any(p in validate.ancestors(tipos, t) for p in permitidos) for t in observados)
 
 
 def entidades_da_fonte(adaptador, mapeamentos):
