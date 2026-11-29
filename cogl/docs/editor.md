@@ -9,8 +9,7 @@ Use um dos dois, não os dois ao mesmo tempo com as gramáticas associadas: o me
 
 ## A extensão da COGL
 
-!!! note "Em construção"
-    A extensão está sendo escrita em `cogl/vscode/` e ainda não faz parte do repositório. Esta seção descreve o que ela vai fazer, conforme a especificação da change `cogl-tooling` (`openspec/changes/cogl-tooling/specs/cogl-editor-extension/spec.md`).
+O código fica em `cogl/vscode/`, e o roteiro de conferência manual está em `cogl/vscode/README.md`.
 
 ### Instalar
 

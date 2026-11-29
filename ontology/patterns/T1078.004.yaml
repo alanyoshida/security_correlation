@@ -2,7 +2,7 @@
 #
 # Where to start and which hops to walk. Every hop must exist as a relationship
 # in ontology/ontology.yaml (python3 ontology/validate.py). The keywords are
-# described in docs/ontology-language.md.
+# described in the COGL docs (cogl/docs/).
 #
 # Fields of a hop:
 #   starts_from   "start" or the id of earlier hops (one or a list)

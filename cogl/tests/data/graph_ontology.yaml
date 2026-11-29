@@ -2,7 +2,7 @@
 #
 # Single contract between source adapters, stores and the agent. It talks about
 # concepts, not vendors. Written in COGL 1.0 (Context Ontology Graph Language), described in
-# docs/ontology-language.md. Decisions: openspec/changes/context-graph-spike/design.md
+# the COGL docs (cogl/docs/). Decisions: openspec/changes/context-graph-spike/design.md
 #
 # Check with:  python3 ontology/validate.py
 

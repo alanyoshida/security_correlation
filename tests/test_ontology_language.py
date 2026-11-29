@@ -1,7 +1,7 @@
-"""This project's side of the language: the proposal grammar it registers, the
-name map of the old Portuguese format, and the reference document.
+"""This project's side of the language: the proposal grammar it registers and the
+name map of the old Portuguese format. The keyword reference is generated from
+the grammars and tested in cogl/tests/test_refdocs.py.
 """
-import re
 import unittest
 from pathlib import Path
 
@@ -12,7 +12,6 @@ from cogl import language
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(__file__).resolve().parent / "data"
-REFERENCE = ROOT / "docs" / "ontology-language.md"
 
 
 def walk_properties(schema, path=""):
@@ -72,20 +71,15 @@ class NameMap(unittest.TestCase):
                 self.assertIn(entry["id"], self.m["local_names"], path.name)
 
 
-class Reference(unittest.TestCase):
-    """docs/ontology-language.md documents exactly the keywords of the grammars."""
+class OldReferenceDocument(unittest.TestCase):
+    """docs/ontology-language.md points to the COGL docs and keeps only the old names."""
 
-    def test_documented_keywords_match_the_grammars(self):
-        text = REFERENCE.read_text(encoding="utf-8")
-        documented = set()
-        for block in re.findall(r"<!-- keywords: (\w+) -->(.*?)<!-- /keywords -->", text, re.S):
-            kind, body = block
-            documented |= {(kind, k) for k in re.findall(r"^\| `([a-z_]+)`", body, re.M)}
-        in_grammar = set()
-        for kind in language.kinds():
-            in_grammar |= {(kind, key) for _, key, _ in walk_properties(language.grammar(kind))}
-        self.assertEqual(sorted(in_grammar - documented), [], "keywords missing from the reference")
-        self.assertEqual(sorted(documented - in_grammar), [], "documented keywords not in the grammar")
+    def test_it_is_only_a_pointer(self):
+        old = (ROOT / "docs" / "ontology-language.md").read_text(encoding="utf-8")
+        self.assertIn("cogl/docs/", old)
+        self.assertIn("## Nomes antigos", old)
+        self.assertNotIn("<!-- keywords:", old)
+        self.assertNotIn("| `is_a` |", old)
 
 
 if __name__ == "__main__":

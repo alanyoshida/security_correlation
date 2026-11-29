@@ -54,10 +54,10 @@
 - [x] 7.3 Escrever os guias de como estender (tipo, relação, lista, mixin, regra, restrição, adaptador, padrão) com exemplos marcados e o teste que extrai e valida cada exemplo; verificar que o teste passa e falha quando um exemplo é quebrado de propósito
 - [x] 7.4 Escrever o guia de conferência e comparação de grafo (exportar, `cogl verify`, as classes D01 a D18, `cogl compare`, a conferência na carga) e rodá-lo com os dados sintéticos; verificar que os comandos rodam como escritos e os resultados batem com os mostrados
 - [x] 7.5 Escrever a página de configuração do editor (extensão da COGL; uso só com a extensão de YAML, associando as gramáticas) e o quick start com o teste que roda seus comandos numa pasta temporária; verificar que o teste passa
-- [ ] 7.6 Trocar o conteúdo de `docs/ontology-language.md` por um ponteiro para o site e o comando que o gera, e apontar o link da documentação do servidor para as páginas de referência; verificar que não há outra cópia da referência no repositório e que os links do servidor existem no site gerado
+- [x] 7.6 Trocar o conteúdo de `docs/ontology-language.md` por um ponteiro para o site e o comando que o gera, e apontar o link da documentação do servidor para as páginas de referência; verificar que não há outra cópia da referência no repositório e que os links do servidor existem no site gerado
 
 ## 8. Integração
 
 - [ ] 8.1 Rodar a suíte do projeto e a do pacote; verificar que todos os testes passam, sem pulos, e que a contagem do projeto não caiu em relação à linha de base
-- [ ] 8.2 Conferir o grafo carregado com `cogl verify` sobre a exportação e com `python3 -m context.verify`; verificar que os dois não acusam defeitos e dão o mesmo resultado
-- [ ] 8.3 Atualizar `docs/descoberta.md`, `docs/spike/ambiente.md` e os artefatos de `ontology-portal` que citam caminhos movidos (`ontology/language.py`, `ontology/model.py`, `context/verify.py`); verificar que os comandos citados rodam
+- [x] 8.2 Conferir o grafo carregado com `cogl verify` sobre a exportação e com `python3 -m context.verify`; verificar que os dois não acusam defeitos e dão o mesmo resultado
+- [x] 8.3 Atualizar `docs/descoberta.md`, `docs/spike/ambiente.md` e os artefatos de `ontology-portal` que citam caminhos movidos (`ontology/language.py`, `ontology/model.py`, `context/verify.py`); verificar que os comandos citados rodam
