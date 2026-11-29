@@ -1,0 +1,101 @@
+# Padrão de investigação: credencial de cloud comprometida
+#
+# Diz de onde partir e quais saltos percorrer. Cada salto precisa existir como
+# relação em ontologia/ontologia.yaml (python3 ontologia/validar.py).
+#
+# Campos de um salto:
+#   a_partir_de  "inicio" ou o id de saltos anteriores (um ou uma lista)
+#   de, relacao, para   como na ontologia
+#   sentido      "direto" (padrão) parte de "de" e chega em "para"; "inverso" faz o contrário
+#   ate          profundidade máxima quando a relação se repete
+
+technique: T1078.004
+name: Contas válidas, contas de cloud
+scenario: Uso anômalo de uma chave de acesso ou de uma identidade de cloud.
+start_type: Credential
+accepted_observables:
+- access_key_id
+- identity_provider_id
+hops:
+- id: identity
+  starts_from: start
+  from: Credential
+  relationship: AUTHENTICATES_AS
+  to: Identity
+  question: De quem é esta credencial?
+- id: assumable_identities
+  starts_from: identity
+  from: Identity
+  relationship: CAN_ASSUME
+  to: Identity
+  max_depth: 3
+  question: Em quais outras identidades ela consegue se transformar?
+- id: reach
+  starts_from:
+  - identity
+  - assumable_identities
+  from: Identity
+  relationship: ACCESSES
+  to: Resource
+  question: O que essas identidades alcançam, e com que nível?
+- id: scope
+  starts_from: reach
+  from: Resource
+  relationship: LOCATED_IN
+  to: Scope
+  question: Em qual conta, projeto ou assinatura estão os recursos?
+- id: business_unit
+  starts_from: reach
+  from: Resource
+  relationship: BELONGS_TO
+  to: BusinessUnit
+  question: De qual unidade de negócio, e de qual nível veio a resposta?
+- id: owner
+  starts_from: reach
+  from: Resource
+  relationship: OWNED_BY
+  to: Owner
+  question: Quem deve ser avisado?
+- id: image
+  starts_from: reach
+  from: Compute
+  relationship: RUNS_IMAGE
+  to: Image
+  question: Qual código roda nos recursos de computação alcançados?
+- id: repository
+  starts_from: image
+  from: Image
+  relationship: BUILT_FROM
+  to: Repository
+  question: De qual repositório vem esse código?
+facts:
+- id: resources_findings
+  target: reach
+  from: Finding
+  relationship: AFFECTS
+  to: Resource
+- id: repositories_findings
+  target: repository
+  from: Finding
+  relationship: AFFECTS
+  to: Repository
+- id: business_unit_risks
+  target: business_unit
+  from: Risk
+  relationship: REFERS_TO
+  to: BusinessUnit
+- id: previous_incidents
+  target: identity
+  from: Incident
+  relationship: INVOLVES
+  to: Identity
+activity:
+- O que a credencial fez na janela do alerta e nas 24 horas anteriores.
+- De quais endereços de origem ela foi usada, e se algum é inédito.
+- Se houve leitura ou alteração nos recursos de dados alcançados.
+expected_output:
+- Contenção imediata da credencial.
+- Recursos possivelmente afetados, ordenados por evidência de uso.
+- Quem avisar, com o nível de origem do dono.
+- Permissões a reduzir (alcançável mas sem uso).
+- Riscos cadastrados e incidentes anteriores relacionados.

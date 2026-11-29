@@ -46,10 +46,10 @@
 
 ## 7. Gramática dos outros arquivos
 
-- [ ] 7.1 Escrever `adapter.schema.yaml`, `pattern.schema.yaml` e `proposal.schema.yaml` em `ontology/grammar/`, com as chaves em inglês e "um valor ou uma lista" onde o formato atual aceita; verificar por teste que os objetos são fechados e que toda chave tem descrição
+- [x] 7.1 Escrever `adapter.schema.yaml`, `pattern.schema.yaml` e `proposal.schema.yaml` em `ontology/grammar/`, com as chaves em inglês e "um valor ou uma lista" onde o formato atual aceita; verificar por teste que os objetos são fechados e que toda chave tem descrição
 - [ ] 7.2 Ligar as gramáticas à validação de adaptadores, padrões e propostas, mantendo depois delas as conferências de significado existentes; verificar com testes de chave errada, chave obrigatória ausente, valor fora da lista e relação inexistente num salto
-- [ ] 7.3 Escrever o teste de erros de digitação (cada chave dos dois primeiros níveis renomeada, um arquivo por vez) sobre exemplos em `tests/data/`; verificar que todos são rejeitados
-- [ ] 7.4 Acrescentar ao documento de referência as seções de adaptador, padrão e proposta e estender o teste de coerência para as quatro gramáticas; verificar que o teste passa
+- [x] 7.3 Escrever o teste de erros de digitação (cada chave dos dois primeiros níveis renomeada, um arquivo por vez) sobre exemplos em `tests/data/`; verificar que todos são rejeitados
+- [x] 7.4 Acrescentar ao documento de referência as seções de adaptador, padrão e proposta e estender o teste de coerência para as quatro gramáticas; verificar que o teste passa
 
 ## 8. Conversão dos dados e troca do código
 
