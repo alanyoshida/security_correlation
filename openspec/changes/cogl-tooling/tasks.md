@@ -18,17 +18,17 @@
 ## 3. Erros estruturados e linha de comando
 
 - [x] 3.1 Criar `cogl/src/cogl/problems.py` e fazer forma, significado e checagens produzirem `Problem` com caminho e gravidade, mantendo as funções públicas com o texto atual; verificar que todos os testes de mensagem passam sem mudança e que cada erro dos testes tem caminho
-- [ ] 3.2 Implementar `cogl validate <pasta>` com `--lint` e `--strict`; verificar sobre `ontology/` (sai com zero e imprime as contagens) e sobre uma cópia com um adaptador que cita tipo inexistente (sai diferente de zero com arquivo, lugar e motivo)
-- [ ] 3.3 Implementar `context/export_graph.py`, que exporta o Neo4j para o JSON de nós e arestas só com leitura; verificar sobre os dados carregados (132 nós, 236 arestas)
-- [ ] 3.4 Implementar `cogl verify --ontology --graph [--json]`, recusando arquivo fora do formato; verificar que o resultado sobre o grafo exportado é igual ao de `python3 -m context.verify` e que um arquivo sem `edges` é recusado com mensagem
-- [ ] 3.5 Implementar `cogl compare`; verificar com uma cópia da ontologia que acrescenta uma regra que o grafo não cumpre (só defeitos D13 novos, nenhum comum) e com uma que só muda descrições (sem diferença)
+- [x] 3.2 Implementar `cogl validate <pasta>` com `--lint` e `--strict`; verificar sobre `ontology/` (sai com zero e imprime as contagens) e sobre uma cópia com um adaptador que cita tipo inexistente (sai diferente de zero com arquivo, lugar e motivo)
+- [x] 3.3 Implementar `context/export_graph.py`, que exporta o Neo4j para o JSON de nós e arestas só com leitura; verificar sobre os dados carregados (132 nós, 236 arestas)
+- [x] 3.4 Implementar `cogl verify --ontology --graph [--json]`, recusando arquivo fora do formato; verificar que o resultado sobre o grafo exportado é igual ao de `python3 -m context.verify` e que um arquivo sem `edges` é recusado com mensagem
+- [x] 3.5 Implementar `cogl compare`; verificar com uma cópia da ontologia que acrescenta uma regra que o grafo não cumpre (só defeitos D13 novos, nenhum comum) e com uma que só muda descrições (sem diferença)
 
 ## 4. Servidor de linguagem: núcleo
 
 - [ ] 4.1 Implementar o contexto do cursor por indentação (chave, valor, lista em bloco, `[...]`, `{...}`, linha incompleta); verificar com testes sobre trechos dos três tipos de arquivo, incluindo YAML quebrado
 - [ ] 4.2 Implementar o espaço de trabalho: pasta de ontologia de cada arquivo, modelo guardado por pasta, texto aberto não salvo com prioridade, último modelo válido quando a ontologia aberta tem erro; verificar com testes de tipo novo não salvo e de ontologia com erro
 - [ ] 4.3 Implementar os diagnósticos a partir de `Problem`, com posição pelo YAML composto e erro de leitura na linha certa; verificar que, para todos os arquivos de `tests/data/files` e para os mutantes de digitação, as mensagens são as mesmas de `cogl validate` e caem na chave ou no valor envolvido
-- [ ] 4.4 Implementar as regras de estilo (descrição ausente, convenção de nome, lista sem uso, relação abaixo do marcador sem `proposal`) como avisos; verificar com um teste por regra e que `cogl validate` sem `--strict` sai com zero só com avisos
+- [ ] 4.4 Implementar as regras de estilo (descrição ausente, lista sem uso, relação abaixo do marcador sem `proposal`; a convenção de nome já é erro pela gramática) como avisos; verificar com um teste por regra e que `cogl validate` sem `--strict` sai com zero só com avisos
 - [ ] 4.5 Implementar o autocomplete de palavras e de valores fixos pela gramática; verificar com os cenários de chaves de um tipo, de um salto, de `storage` e de normalização
 - [ ] 4.6 Implementar o autocomplete dinâmico da tabela da decisão 5 do design; verificar com um teste por linha da tabela, incluindo a ordenação de relações pelo `from` e os valores de `equals_string`
 - [ ] 4.7 Implementar a documentação ao passar o mouse (palavra, tipo, relação) com o link para a referência; verificar com os cenários de `single_source`, `Workload` num salto e `USES_IDENTITY` num adaptador

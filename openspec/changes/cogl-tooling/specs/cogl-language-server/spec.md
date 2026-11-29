@@ -41,7 +41,7 @@ O servidor SHALL publicar os erros das duas camadas, forma e significado, a cada
 - **THEN** o sublinhado desaparece sem salvar o arquivo
 
 ### Requirement: Avisos de estilo (lint)
-O servidor SHALL publicar como avisos, sem bloquear a validação, os problemas que não são erros: tipo, relação ou lista sem `description`; nome de tipo fora de CamelCase; nome de relação fora de MAIÚSCULAS_COM_SUBLINHADO; lista de valores declarada e nunca usada; relação acrescentada abaixo do marcador de aprovação sem `proposal`.
+O servidor SHALL publicar como avisos, sem bloquear a validação, os problemas que não são erros: tipo, relação ou lista sem `description`; lista de valores declarada e nunca usada; relação acrescentada abaixo do marcador de aprovação sem `proposal`. A convenção de nomes (CamelCase para tipos, MAIÚSCULAS_COM_SUBLINHADO para relações) não é aviso, porque a gramática já recusa outros nomes.
 
 #### Scenario: Lista sem uso
 - **WHEN** uma lista em `enums` não aparece em nenhum `range`
