@@ -60,7 +60,7 @@ Casar `i-0abc` com `arn:aws:ec2:...:instance/i-0abc` não é uma transformação
 
 Há casamento quando `valor(v)` existe no índice `chave` de um tipo. Uma chave que aponta para mais de uma entidade conta como valor ambíguo, nunca como acerto.
 
-- **Lista fechada.** As duas listas ficam num registro único em `ontology/normalizations.py`, que o validador consulta.
+- **Lista fechada.** As duas listas ficam num registro único em `cogl/src/cogl/normalizations.py`, que o validador consulta.
 - **Teste.** As combinações são poucas (4 × 4), e a descoberta testa todas.
 
 Alternativa considerada: expressões regulares livres no adaptador. Foram descartadas porque tornariam a proposta difícil de revisar e de garantir.

@@ -104,14 +104,17 @@ Com o disco da máquina acima de 90% de uso, o Elasticsearch recusa criar índic
 |---|---|
 | `ontology/ontology.yaml` | tipos, chaves, relações e regras |
 | `ontology/patterns/` | padrões de investigação por técnica ATT&CK |
-| `ontology/validate.py` | validador da ontologia e dos padrões |
+| `ontology/validate.py` | validação da pasta da ontologia do projeto, mais as propostas |
+| `cogl/` | pacote da linguagem COGL: gramáticas, leitor, modelo, checagens, verificador do grafo, comando `cogl`, servidor de linguagem, extensão do VS Code e site de documentação |
 | `synthetic/generate.py` | gerador dos dados sintéticos |
 | `context/cascade.py` | resolução de dono e BU em cascata |
 | `ontology/adapters/` | tradução de cada fonte bruta para a ontologia |
-| `ontology/normalizations.py` | normalizações que os adaptadores podem usar |
+| `cogl/src/cogl/normalizations.py` | normalizações que os adaptadores podem usar |
 | `context/adapt.py` | aplica um adaptador aos documentos brutos |
 | `context/load.py` | carga completa e reprocessamento de uma fonte |
 | `context/tools.py` | `resolve_observable`, `traverse`, `search_facts` |
 | `context/investigate.py` | comando de investigação e relatório |
+| `context/verify.py` | conferência do grafo carregado no Neo4j contra a ontologia |
+| `context/export_graph.py` | exporta o grafo do Neo4j para o JSON que `cogl verify` lê |
 | `discovery/` | descoberta de ontologia, teste isolado, aprovação e avaliação (ver `docs/descoberta.md`) |
 | `proposals/` | propostas da descoberta, por estado (`pending`, `approved`, `rejected`, `invalid`) |
