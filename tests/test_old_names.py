@@ -31,7 +31,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 NAME_MAP = ROOT / "ontology" / "name_map.yaml"
 
-SKIPPED_DIRS = {".git", "__pycache__", ".venv"}
+SKIPPED_DIRS = {".git", "__pycache__", ".venv", "node_modules", "out", "site", "cogl.egg-info"}
 SKIPPED_TOP = {"experiments", "openspec", "docs", "data", ".claude"}
 SKIPPED_PATHS = {"tests/data/old_format"}
 # Files that must know the old names, and which ones (None: all of them).

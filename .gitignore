@@ -21,3 +21,7 @@ proposals/.lock
 
 # Worktrees of agents working on this repository
 .claude/worktrees/
+
+# Python packaging output
+*.egg-info/
+cogl/site/

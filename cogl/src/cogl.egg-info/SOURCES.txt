@@ -1,9 +1,0 @@
-README.md
-pyproject.toml
-src/cogl/__init__.py
-src/cogl.egg-info/PKG-INFO
-src/cogl.egg-info/SOURCES.txt
-src/cogl.egg-info/dependency_links.txt
-src/cogl.egg-info/entry_points.txt
-src/cogl.egg-info/requires.txt
-src/cogl.egg-info/top_level.txt
