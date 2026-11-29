@@ -5,7 +5,8 @@ Tudo roda localmente. O Neo4j e o Elasticsearch só aceitam conexões de `127.0.
 ## Requisitos
 
 - Docker com Compose
-- Python 3.11 ou superior com o pacote `pyyaml`
+- Python 3.11 ou superior, com o módulo `venv`
+- Node.js 20 ou superior, só para empacotar a extensão do VS Code
 
 ## Primeira vez
 
@@ -17,6 +18,18 @@ cp .env.example .env
 
 Edite `.env` e preencha `NEO4J_PASSWORD` e `ELASTIC_PASSWORD`. O arquivo `.env` está fora do git.
 
+Crie o ambiente virtual e instale as dependências, incluindo o pacote da linguagem (`cogl/`) em modo editável:
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r requirements.txt
+```
+
+Os comandos abaixo usam `.venv/bin/python`. Ativar o ambiente com `source .venv/bin/activate` também funciona.
+
 ## Subir, gerar, carregar
 
 ```bash
@@ -24,11 +37,11 @@ docker compose up -d
 ```
 
 ```bash
-python3 -m synthetic.generate
+.venv/bin/python -m synthetic.generate
 ```
 
 ```bash
-python3 -m context.load
+.venv/bin/python -m context.load
 ```
 
 A carga substitui o que havia nos dois bancos e termina com `"consistent": true` quando as contagens do Neo4j e do Elasticsearch batem com as dos arquivos.
@@ -36,7 +49,7 @@ A carga substitui o que havia nos dois bancos e termina com `"consistent": true`
 Cada fonte bruta vai para o índice `raw-<fonte>`. As que têm adaptador em `ontology/adapters/` viram achados e arestas. Para reprocessar uma fonte só, sem apagar as outras:
 
 ```bash
-python3 -m context.load --source snyk
+.venv/bin/python -m context.load --source snyk
 ```
 
 `--ontology DIR` usa outra cópia da ontologia e dos adaptadores, por exemplo para testar uma mudança sem tocar na do projeto.
@@ -44,7 +57,7 @@ python3 -m context.load --source snyk
 ## Investigar
 
 ```bash
-python3 -m context.investigate --ip 10.20.3.17 --at 2026-11-20T03:12:00Z --scope pagamentos-prod
+.venv/bin/python -m context.investigate --ip 10.20.3.17 --at 2026-11-20T03:12:00Z --scope pagamentos-prod
 ```
 
 Em vez da conta, dá para informar a rede com `--network vpc-pagamentos-prod`. Sem nenhum dos dois, este IP é ambíguo (existe em duas redes) e o comando lista os candidatos. Use `--json` para ver o resultado bruto.
@@ -52,11 +65,11 @@ Em vez da conta, dá para informar a rede com `--network vpc-pagamentos-prod`. S
 ## Testar
 
 ```bash
-python3 ontology/validate.py
+.venv/bin/python ontology/validate.py
 ```
 
 ```bash
-python3 -m unittest discover -s tests -t .
+.venv/bin/python -m unittest discover -s tests -t .
 ```
 
 Os testes de `tests/test_scenario.py` precisam dos bancos no ar e carregados; se não estiverem, são pulados.

@@ -1,0 +1,10 @@
+PyYAML>=6.0
+jsonschema>=4.19
+
+[docs]
+mkdocs==1.6.1
+mkdocs-material==9.8.2
+
+[lsp]
+pygls==2.1.1
+lsprotocol==2025.0.0

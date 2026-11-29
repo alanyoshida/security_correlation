@@ -2,9 +2,9 @@
 
 ## 1. Ambiente e esqueleto do pacote
 
-- [ ] 1.1 Criar `.venv` na raiz e instalar PyYAML e jsonschema nele; verificar que a suíte atual passa com `.venv/bin/python -m unittest discover -s tests -t .` e registrar a contagem como linha de base
-- [ ] 1.2 Criar `cogl/pyproject.toml` (layout `src`, versão 0.1.0, dependências PyYAML e jsonschema, extras `lsp` e `docs` com versões fixadas, ponto de entrada `cogl`) e `cogl/src/cogl/__init__.py`; verificar que `.venv/bin/pip install -e './cogl[lsp,docs]'` instala e que `.venv/bin/python -c "import cogl"` funciona
-- [ ] 1.3 Atualizar `requirements.txt` e `docs/spike/ambiente.md` com a criação do ambiente virtual e a instalação do pacote; verificar seguindo os passos numa cópia limpa do repositório
+- [x] 1.1 Criar `.venv` na raiz e instalar PyYAML e jsonschema nele; verificar que a suíte atual passa com `.venv/bin/python -m unittest discover -s tests -t .` e registrar a contagem como linha de base
+- [x] 1.2 Criar `cogl/pyproject.toml` (layout `src`, versão 0.1.0, dependências PyYAML e jsonschema, extras `lsp` e `docs` com versões fixadas, ponto de entrada `cogl`) e `cogl/src/cogl/__init__.py`; verificar que `.venv/bin/pip install -e './cogl[lsp,docs]'` instala e que `.venv/bin/python -c "import cogl"` funciona
+- [x] 1.3 Atualizar `requirements.txt` e `docs/spike/ambiente.md` com a criação do ambiente virtual e a instalação do pacote; verificar seguindo os passos numa cópia limpa do repositório
 
 ## 2. Mudança de lugar (só renome)
 
