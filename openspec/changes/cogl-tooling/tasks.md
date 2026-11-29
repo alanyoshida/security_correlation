@@ -53,7 +53,7 @@
 - [x] 7.2 Criar `cogl/mkdocs.yml` (tema Material, busca, navegação) e as páginas de início, quick start, conceitos, versões e diferenças em relação ao LinkML e ao STIX, distribuindo o conteúdo de `docs/ontology-language.md`; verificar com `mkdocs build --strict` sem avisos
 - [x] 7.3 Escrever os guias de como estender (tipo, relação, lista, mixin, regra, restrição, adaptador, padrão) com exemplos marcados e o teste que extrai e valida cada exemplo; verificar que o teste passa e falha quando um exemplo é quebrado de propósito
 - [x] 7.4 Escrever o guia de conferência e comparação de grafo (exportar, `cogl verify`, as classes D01 a D18, `cogl compare`, a conferência na carga) e rodá-lo com os dados sintéticos; verificar que os comandos rodam como escritos e os resultados batem com os mostrados
-- [ ] 7.5 Escrever a página de configuração do editor (extensão da COGL; uso só com a extensão de YAML, associando as gramáticas) e o quick start com o teste que roda seus comandos numa pasta temporária; verificar que o teste passa
+- [x] 7.5 Escrever a página de configuração do editor (extensão da COGL; uso só com a extensão de YAML, associando as gramáticas) e o quick start com o teste que roda seus comandos numa pasta temporária; verificar que o teste passa
 - [ ] 7.6 Trocar o conteúdo de `docs/ontology-language.md` por um ponteiro para o site e o comando que o gera, e apontar o link da documentação do servidor para as páginas de referência; verificar que não há outra cópia da referência no repositório e que os links do servidor existem no site gerado
 
 ## 8. Integração
