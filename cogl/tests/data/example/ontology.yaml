@@ -1,0 +1,283 @@
+# Security Context Graph ontology
+#
+# Single contract between source adapters, stores and the agent. It talks about
+# concepts, not vendors. Written in COGL 1.0 (Context Ontology Graph Language), described in
+# docs/ontology-language.md. Decisions: openspec/changes/context-graph-spike/design.md
+#
+# Check with:  python3 ontology/validate.py
+
+language: "1.0"
+version: 0.2.0
+
+# Where each thing lives.
+stores:
+  graph: Neo4j. Topology, that is, entities and the relationships between them.
+  facts: Elastic. High-volume documents, linked to the graph by the canonical ID.
+  events: Google SecOps. Queried live, never copied.
+
+enums:
+  Environment:
+    permissible_values: {production: {}, staging: {}, development: {}}
+  ScopeLevel:
+    description: Which container of the provider hierarchy a scope is.
+    permissible_values:
+      organization: {}
+      group: {description: "Folder, OU or management group."}
+      scope: {description: "Account, project or subscription."}
+  AccessLevel:
+    permissible_values: {read: {}, write: {}, admin: {}}
+  OriginLevel:
+    description: Where an inherited owner or business unit came from, from the most specific.
+    permissible_values: {direct: {}, scope: {}, group: {}, organization: {}, execution: {}}
+  LoadState:
+    permissible_values:
+      in_trial: {description: Written by a proposal under trial; only that proposal sees it.}
+
+# Every relationship in the graph carries these properties. Nothing is deleted:
+# what stops being true gets an end date.
+edge_properties:
+  attributes:
+    source:
+      required: true
+      description: System of origin (cartography, spreadsheet, tenable_cs, inferred, human).
+    since: {range: datetime, required: true, description: Start of validity.}
+    until: {range: datetime, description: End of validity. Empty while it holds.}
+    confidence: {range: float, minimum_value: 0, maximum_value: 1, description: From 0 to 1.}
+    rule: {description: Adapter rule that created the edge.}
+    proposal: {description: Discovery proposal that created the edge.}
+    ontology_version: {description: Ontology version in force when the edge was created.}
+    load_state: {range: LoadState}
+  rules:
+    - description: An inferred relationship must say how confident it is.
+      preconditions: {slot_conditions: {source: {equals_string: inferred}}}
+      postconditions: {slot_conditions: {confidence: {required: true}}}
+
+# How an observable value becomes an entity. One step at a time.
+# An inferred link never enters as a fact.
+correlation_ladder:
+  - exact_id
+  - normalized_name
+  - text_similarity_in_same_scope
+  - embedding_candidates_only
+  - human_confirmation
+
+types:
+  # --- Resources --------------------------------------------------------
+  Resource:
+    abstract: true
+    storage: graph
+    key: provider_id
+    description: >
+      Anything provisioned in a cloud. The key is the provider's native ID
+      (ARN on AWS, full resource name on GCP, resource ID on Azure),
+      always together with cloud.provider.
+    attributes:
+      name: {required: true}
+      environment: {range: Environment}
+      cloud_provider: {}
+      scope_name: {}
+  Compute: {is_a: Resource, abstract: true}
+  VirtualMachine: {is_a: Compute}
+  Workload:
+    is_a: Compute
+    description: Kubernetes workload (deployment, statefulset) and its pods.
+  Function: {is_a: Compute, description: Serverless.}
+  Cluster: {is_a: Compute}
+  DataStore: {is_a: Resource, abstract: true}
+  Database: {is_a: DataStore}
+  Bucket: {is_a: DataStore}
+  Network: {is_a: Resource}
+
+  # --- Identities -------------------------------------------------------
+  Identity:
+    abstract: true
+    storage: graph
+    key: provider_id
+    attributes:
+      name: {required: true}
+      cloud_provider: {}
+  HumanIdentity: {is_a: Identity}
+  WorkloadIdentity:
+    is_a: Identity
+    description: Role, service account, service principal, managed identity.
+  Credential:
+    storage: graph
+    key: credential_id
+    description: Access key, service account key, client secret.
+    attributes:
+      name: {required: true}
+      credential_type: {}
+
+  # --- Organization -----------------------------------------------------
+  Scope:
+    storage: graph
+    key: provider_id
+    description: Container in the provider's hierarchy. The level says which.
+    attributes:
+      name: {required: true}
+      level: {range: ScopeLevel, required: true}
+      environment: {range: Environment}
+      cloud_provider: {}
+  BusinessUnit:
+    storage: graph
+    key: bu_code
+    description: Business unit.
+    attributes:
+      name: {required: true}
+  Owner:
+    storage: graph
+    key: email_or_team_id
+    description: Person or team that owns something.
+    attributes:
+      name: {required: true}
+
+  # --- Code -------------------------------------------------------------
+  Repository:
+    storage: graph
+    key: canonical_url
+    attributes:
+      name: {required: true}
+      url: {required: true}
+    unique_keys: {repository_url: [url]}
+  Image:
+    storage: graph
+    key: digest
+    description: Container image. The key is the digest, never the tag.
+    attributes:
+      name: {required: true}
+      digest: {required: true}
+      tag: {}
+    unique_keys: {image_digest: [digest]}
+  Service:
+    storage: graph
+    key: service_name
+    description: Logical grouping of resources and repositories.
+    attributes:
+      name: {required: true}
+
+  # --- Observable network -----------------------------------------------
+  NetworkAddress:
+    storage: graph
+    key: network_and_value
+    description: >
+      IP or hostname inside a network (VPC, VNet). The key is "network/value",
+      because private IPs repeat across networks. The link to the resource is
+      always temporal.
+    attributes:
+      network: {required: true}
+      value: {required: true}
+    unique_keys: {network_value: [network, value]}
+
+  # --- Facts (Elastic) --------------------------------------------------
+  # "index" is the Elastic index. The document keeps the target IDs in
+  # context.target.id, which is what the search filters on.
+  Finding:
+    abstract: true
+    storage: facts
+    index: findings
+    key: source_id
+  CodeFinding: {is_a: Finding, description: SAST and SCA.}
+  PostureFinding: {is_a: Finding, description: CSPM.}
+  InfraVulnerability: {is_a: Finding, description: Vulnerability in a host or image.}
+  Incident: {storage: facts, index: incidents, key: incident_id}
+  Risk: {storage: facts, index: risks, key: risk_id}
+
+relationships:
+  # --- Graph ------------------------------------------------------------
+  - name: AUTHENTICATES_AS
+    from: [Credential]
+    to: [Identity]
+    description: The credential belongs to this identity.
+  - name: CAN_ASSUME
+    from: [Identity]
+    to: [Identity]
+    description: Role assumption, impersonation, delegation.
+  - name: ACCESSES
+    from: [Identity]
+    to: [Resource]
+    attributes:
+      level: {range: AccessLevel, required: true}
+    description: Effective permission. It is the blast radius of an identity.
+  - name: LOCATED_IN
+    from: [Resource, Identity]
+    to: [Scope]
+    required_from: [Resource]
+  - name: CHILD_OF
+    from: [Scope]
+    to: [Scope]
+    transitive: true
+  - name: BELONGS_TO
+    from: [Resource, Scope, Image, Repository]
+    to: [BusinessUnit]
+    attributes:
+      origin_level: {range: OriginLevel, required: true}
+  - name: OWNED_BY
+    from: [Resource, Scope, Image, Repository, Service]
+    to: [Owner]
+    attributes:
+      origin_level: {range: OriginLevel, required: true}
+  - name: RUNS_IMAGE
+    from: [Compute]
+    to: [Image]
+  - name: RUNS_ON
+    from: [Workload]
+    to: [Cluster]
+  - name: USES_IDENTITY
+    from: [Compute]
+    to: [Identity]
+    description: >
+      Identity the compute acts as (instance profile, workload service account).
+      It is how a compromised machine reaches other resources.
+  - name: BUILT_FROM
+    from: [Image]
+    to: [Repository]
+    description: Comes from the OCI source labels written by the pipeline.
+  - name: PART_OF
+    from: [Resource, Repository]
+    to: [Service]
+  - name: HAS_ADDRESS
+    from: [Resource]
+    to: [NetworkAddress]
+    single_source: true
+    attributes:
+      pod: {description: "Pod that held the address, for Kubernetes workloads."}
+    description: Always with since and until. A pod IP lasts minutes.
+
+  # --- Facts linked by ID (the Elastic document keeps the target ID) ----
+  - name: AFFECTS
+    from: [Finding]
+    to: [Resource, Repository, Image]
+    storage: facts
+  - name: INVOLVES
+    from: [Incident]
+    to: [Identity, Credential, Resource, NetworkAddress]
+    storage: facts
+  - name: REFERS_TO
+    from: [Risk]
+    to: [BusinessUnit, Service, Resource]
+    storage: facts
+
+  # --- Approved by proposal ---
+  # Relationships added by approving discovery proposals (discovery/decision.py).
+  # The tool adds each one right below this line; the history is in history.yaml.
+
+# Attributes resolved in cascade: resource, scope, group, organization.
+# The result keeps which level it came from.
+inheritable_attributes:
+  origin_levels: [direct, scope, group, organization, execution]
+  attributes: [owner, business_unit, environment, criticality, data_classification]
+  notes:
+    - The most specific wins.
+    - Each attribute climbs the hierarchy on its own.
+    - >
+      Image and Repository inherit from the resources that run the code
+      (level execution). Diverging values are all kept.
+    - A resource name is matched inside the scope (scope + name).
+    - The "organization" level is only a last-resort contact.
+    - What does not resolve goes to the pending list.
+
+# Semantic layer: each term is defined once. Still to be defined with the team.
+definitions:
+  critical_finding: to_be_defined
+  exposed_resource: to_be_defined
+  active_incident: to_be_defined

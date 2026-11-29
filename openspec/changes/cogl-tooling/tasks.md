@@ -17,7 +17,7 @@
 
 ## 3. Erros estruturados e linha de comando
 
-- [ ] 3.1 Criar `cogl/src/cogl/problems.py` e fazer forma, significado e checagens produzirem `Problem` com caminho e gravidade, mantendo as funções públicas com o texto atual; verificar que todos os testes de mensagem passam sem mudança e que cada erro dos testes tem caminho
+- [x] 3.1 Criar `cogl/src/cogl/problems.py` e fazer forma, significado e checagens produzirem `Problem` com caminho e gravidade, mantendo as funções públicas com o texto atual; verificar que todos os testes de mensagem passam sem mudança e que cada erro dos testes tem caminho
 - [ ] 3.2 Implementar `cogl validate <pasta>` com `--lint` e `--strict`; verificar sobre `ontology/` (sai com zero e imprime as contagens) e sobre uma cópia com um adaptador que cita tipo inexistente (sai diferente de zero com arquivo, lugar e motivo)
 - [ ] 3.3 Implementar `context/export_graph.py`, que exporta o Neo4j para o JSON de nós e arestas só com leitura; verificar sobre os dados carregados (132 nós, 236 arestas)
 - [ ] 3.4 Implementar `cogl verify --ontology --graph [--json]`, recusando arquivo fora do formato; verificar que o resultado sobre o grafo exportado é igual ao de `python3 -m context.verify` e que um arquivo sem `edges` é recusado com mensagem

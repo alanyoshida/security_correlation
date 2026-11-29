@@ -1,0 +1,87 @@
+"""Every problem says where it is: a path that exists in the file, or the whole document."""
+import copy
+import unittest
+from pathlib import Path
+
+import yaml
+
+from cogl import checks, language, model
+from cogl.problems import Problem
+
+DATA = Path(__file__).resolve().parent / "data"
+EXAMPLE = DATA / "example"
+
+
+def at_path(data, path):
+    for step in path:
+        data = data[step]
+    return data
+
+
+class Located(unittest.TestCase):
+    def assert_located(self, data, problems):
+        self.assertTrue(problems, "expected at least one problem")
+        for problem in problems:
+            with self.subTest(problem=str(problem)):
+                self.assertIsInstance(problem, Problem)
+                if problem.target == "document":
+                    continue
+                if problem.target == "key":
+                    self.assertIn(problem.path[-1], at_path(data, problem.path[:-1]))
+                else:
+                    at_path(data, problem.path)
+
+    def ontology(self):
+        return yaml.safe_load((DATA / "full_ontology.yaml").read_text(encoding="utf-8"))
+
+    def test_shape_problems(self):
+        data = self.ontology()
+        data["types"]["Zone"]["storge"] = "graph"
+        data["types"]["Team"]["storage"] = "graph2"
+        data["relationships"][2]["transitive"] = "sim"
+        del data["relationships"][0]["to"]
+        self.assert_located(data, language.check_shape(data, "ontology"))
+
+    def test_meaning_problems(self):
+        data = self.ontology()
+        data["types"]["Server"]["is_a"] = "Ghost"
+        data["types"]["Bucket"]["mixins"] = ["Zone"]
+        data["types"]["Team"].pop("storage")
+        data["types"]["Asset"]["attributes"]["tier"]["range"] = "Tir"
+        data["types"]["Bucket"]["unique_keys"] = {"k": ["nope"]}
+        data["types"]["Asset"]["rules"][0]["postconditions"]["slot_conditions"] = {"colour": {"required": True}}
+        data["relationships"][1]["from"] = ["Ghost"]
+        data["relationships"].append(copy.deepcopy(data["relationships"][0]))
+        self.assert_located(data, language.check_meaning(data))
+
+    def test_cycle_problem(self):
+        data = self.ontology()
+        data["types"]["Asset"]["is_a"] = "Server"
+        self.assert_located(data, language.check_meaning(data))
+
+    def test_pattern_and_adapter_problems(self):
+        m = model.load(EXAMPLE)
+        pattern = yaml.safe_load((EXAMPLE / "patterns" / "T1078.004.yaml").read_text(encoding="utf-8"))
+        pattern["hops"][1]["relationship"] = "NOPE"
+        pattern["hops"][2]["starts_from"] = ["identity", "later"]
+        pattern["facts"][0]["target"] = "nowhere"
+        self.assert_located(pattern, checks.validate_pattern(m, pattern, "T1078.004.yaml"))
+        adapter = yaml.safe_load((EXAMPLE / "adapters" / "tenable_vm.yaml").read_text(encoding="utf-8"))
+        adapter["entities"]["machine"]["type"] = "Ghost"
+        adapter["entities"]["image"]["normalization"]["value"] = "nope"
+        adapter["fact"]["target"] = ["machine", "nowhere"]
+        self.assert_located(adapter, checks.validate_adapter(m, adapter, "tenable_vm.yaml"))
+
+    def test_yaml_error_has_a_line(self):
+        _, found = language.check_text("types:\n  Zone: [\n")
+        self.assertEqual(found[0].target, "document")
+        self.assertIsNotNone(found[0].line)
+
+    def test_text_is_unchanged(self):
+        problem = Problem("type Zone: storge: unknown key", ("types", "Zone", "storge"), "key")
+        self.assertEqual(problem, "type Zone: storge: unknown key")
+        self.assertEqual(problem.with_prefix("f.yaml: ").path, ("types", "Zone", "storge"))
+
+
+if __name__ == "__main__":
+    unittest.main()

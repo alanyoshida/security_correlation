@@ -7,6 +7,7 @@ shape is right. Errors are strings in the form "file: element: reason".
 from pathlib import Path
 
 from cogl import language, model as ontology_model, normalizations
+from cogl.problems import Problem
 
 
 def load_pattern(technique, directory):
@@ -39,56 +40,60 @@ def validate_pattern(model, pattern, file_name):
     """Grammar errors of the pattern or, when there are none, its meaning errors."""
     shape = language.check_shape(pattern, "pattern")
     if shape:
-        return [f"{file_name}: {e}" for e in shape]
+        return [e.with_prefix(f"{file_name}: ") for e in shape]
     errors = []
     start = pattern["start_type"]
     if start not in model.types:
-        return [f"{file_name}: unknown start_type {start}"]
+        return [Problem(f"{file_name}: unknown start_type {start}", ("start_type",))]
     arrival = {"start": start}  # hop id -> type the hop arrives at
 
-    def check_relationship(where, hop, section):
+    def check_relationship(where, at, hop, section):
         rel = model.relationships.get(hop["relationship"])
         if rel is None:
-            errors.append(f"{where}: unknown relationship {hop['relationship']}")
+            errors.append(Problem(f"{where}: unknown relationship {hop['relationship']}", at + ("relationship",)))
             return False
         ok = True
         for side, allowed in (("from", rel.sources), ("to", rel.targets)):
             type_ = hop[side]
             if type_ not in model.types:
-                errors.append(f"{where}: unknown type {type_}")
+                errors.append(Problem(f"{where}: unknown type {type_}", at + (side,)))
                 ok = False
             elif not model.compatible(type_, allowed):
-                errors.append(f"{where}: {type_} is not allowed in '{side}' of {rel.name} "
-                              f"(allowed: {', '.join(allowed)})")
+                errors.append(Problem(f"{where}: {type_} is not allowed in '{side}' of {rel.name} "
+                                      f"(allowed: {', '.join(allowed)})", at + (side,)))
                 ok = False
         if (section == "facts") != (rel.storage == "facts"):
-            errors.append(f"{where}: {rel.name} is in the wrong section ({section})")
+            errors.append(Problem(f"{where}: {rel.name} is in the wrong section ({section})", at + ("relationship",)))
             ok = False
         return ok
 
-    for hop in pattern["hops"]:
-        where = f"{file_name}: hops.{hop['id']}"
-        if not check_relationship(where, hop, "hops"):
+    for i, hop in enumerate(pattern["hops"]):
+        where, at = f"{file_name}: hops.{hop['id']}", ("hops", i)
+        if not check_relationship(where, at, hop, "hops"):
             continue
         departure, destination = sides(hop)
-        for origin in as_list(hop["starts_from"]):
+        origins = hop["starts_from"]
+        for j, origin in enumerate(as_list(origins)):
+            origin_at = at + ("starts_from",) + ((j,) if isinstance(origins, list) else ())
             if origin not in arrival:
-                errors.append(f"{where}: starts_from points to a nonexistent or later hop: {origin}")
+                errors.append(Problem(f"{where}: starts_from points to a nonexistent or later hop: {origin}", origin_at))
             elif not model.same_lineage(departure, arrival[origin]):
-                errors.append(f"{where}: starts from {departure}, but '{origin}' arrives at {arrival[origin]}")
+                errors.append(Problem(f"{where}: starts from {departure}, but '{origin}' arrives at {arrival[origin]}",
+                                      origin_at))
         if hop["id"] in arrival:
-            errors.append(f"{where}: repeated id")
+            errors.append(Problem(f"{where}: repeated id", at + ("id",)))
         arrival[hop["id"]] = destination
 
-    for fact in pattern.get("facts") or []:
-        where = f"{file_name}: facts.{fact['id']}"
-        if not check_relationship(where, fact, "facts"):
+    for i, fact in enumerate(pattern.get("facts") or []):
+        where, at = f"{file_name}: facts.{fact['id']}", ("facts", i)
+        if not check_relationship(where, at, fact, "facts"):
             continue
         target = fact["target"]
         if target not in arrival:
-            errors.append(f"{where}: target points to a nonexistent hop: {target}")
+            errors.append(Problem(f"{where}: target points to a nonexistent hop: {target}", at + ("target",)))
         elif not model.same_lineage(fact["to"], arrival[target]):
-            errors.append(f"{where}: looks for {fact['to']}, but '{target}' arrives at {arrival[target]}")
+            errors.append(Problem(f"{where}: looks for {fact['to']}, but '{target}' arrives at {arrival[target]}",
+                                  at + ("target",)))
     return errors
 
 
@@ -97,52 +102,55 @@ def validate_adapter(model, ad, file_name):
     types, relationships, normalizations and local names."""
     shape = language.check_shape(ad, "adapter")
     if shape:
-        return [f"{file_name}: {e}" for e in shape]
+        return [e.with_prefix(f"{file_name}: ") for e in shape]
     errors = []
     entities = ad["entities"]
     for local, ent in entities.items():
-        where = f"{file_name}: entities.{local} (field {ent['field']})"
+        where, at = f"{file_name}: entities.{local} (field {ent['field']})", ("entities", local)
         type_ = ent["type"]
         if type_ not in model.types:
-            errors.append(f"{where}: unknown type {type_}")
+            errors.append(Problem(f"{where}: unknown type {type_}", at + ("type",)))
         elif not model.is_graph_entity(type_):
-            errors.append(f"{where}: {type_} is not a graph entity")
+            errors.append(Problem(f"{where}: {type_} is not a graph entity", at + ("type",)))
         norm = ent["normalization"]
         if norm["value"] not in normalizations.VALUE:
-            errors.append(f"{where}: unknown value normalization {norm['value']}")
+            errors.append(Problem(f"{where}: unknown value normalization {norm['value']}", at + ("normalization", "value")))
         if norm["key"] not in normalizations.KEY:
-            errors.append(f"{where}: unknown key normalization {norm['key']}")
+            errors.append(Problem(f"{where}: unknown key normalization {norm['key']}", at + ("normalization", "key")))
     fact = ad.get("fact")
     if fact:
         type_ = fact["type"]
         if type_ not in model.types:
-            errors.append(f"{file_name}: unknown fact.type {type_}")
+            errors.append(Problem(f"{file_name}: unknown fact.type {type_}", ("fact", "type")))
         elif not model.is_fact(type_):
-            errors.append(f"{file_name}: fact.type {type_} is not a fact type")
-        for local in as_list(fact["target"]):
+            errors.append(Problem(f"{file_name}: fact.type {type_} is not a fact type", ("fact", "type")))
+        targets = fact["target"]
+        for j, local in enumerate(as_list(targets)):
             if local not in entities:
-                errors.append(f"{file_name}: fact.target names a nonexistent entity {local}")
+                errors.append(Problem(f"{file_name}: fact.target names a nonexistent entity {local}",
+                                      ("fact", "target") + ((j,) if isinstance(targets, list) else ())))
     ids = set()
-    for rule in ad["relationships"]:
-        where = f"{file_name}: relationships.{rule['id']}"
+    for i, rule in enumerate(ad["relationships"]):
+        where, at = f"{file_name}: relationships.{rule['id']}", ("relationships", i)
         if rule["id"] in ids:
-            errors.append(f"{where}: repeated id")
+            errors.append(Problem(f"{where}: repeated id", at + ("id",)))
         ids.add(rule["id"])
         rel = model.relationships.get(rule["relationship"])
         if rel is None:
-            errors.append(f"{where}: unknown relationship {rule['relationship']}")
+            errors.append(Problem(f"{where}: unknown relationship {rule['relationship']}", at + ("relationship",)))
             continue
         if rel.storage == "facts":
-            errors.append(f"{where}: {rel.name} is a facts relationship and does not become an edge")
+            errors.append(Problem(f"{where}: {rel.name} is a facts relationship and does not become an edge",
+                                  at + ("relationship",)))
         for side, allowed in (("from", rel.sources), ("to", rel.targets)):
             local = rule[side]
             if local not in entities:
-                errors.append(f"{where}: {side} names a nonexistent entity {local}")
+                errors.append(Problem(f"{where}: {side} names a nonexistent entity {local}", at + (side,)))
                 continue
             type_ = entities[local]["type"]
             if type_ in model.types and not model.compatible(type_, allowed):
-                errors.append(f"{where}: {type_} is not allowed in '{side}' of {rel.name} "
-                              f"(allowed: {', '.join(allowed)})")
+                errors.append(Problem(f"{where}: {type_} is not allowed in '{side}' of {rel.name} "
+                                      f"(allowed: {', '.join(allowed)})", at + (side,)))
     return errors
 
 

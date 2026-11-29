@@ -16,6 +16,8 @@ from pathlib import Path
 import jsonschema
 import yaml
 
+from cogl.problems import Problem
+
 SUPPORTED_LANGUAGE = "1.0"
 GRAMMAR_DIR = Path(__file__).resolve().parent / "grammar"
 BUILTIN_RANGES = {"string", "integer", "float", "boolean", "datetime"}
@@ -57,7 +59,8 @@ def load_yaml(text):
     except yaml.YAMLError as error:
         mark = getattr(error, "problem_mark", None)
         where = f"line {mark.line + 1}: " if mark else ""
-        raise LanguageError([f"yaml: {where}{getattr(error, 'problem', None) or error}"]) from error
+        raise LanguageError([Problem(f"yaml: {where}{getattr(error, 'problem', None) or error}", target="document",
+                                     line=mark.line if mark else 0, column=mark.column if mark else 0)]) from error
 
 
 # --- Shape --------------------------------------------------------------------------
@@ -109,6 +112,7 @@ def _key_path(parts):
 
 def _describe(kind, error, data):
     element, rest = _element(kind, error.absolute_path, data)
+    at = tuple(error.absolute_path)
     validator = error.validator
     if validator == "additionalProperties":
         allowed = sorted((error.schema.get("properties") or {}).keys())
@@ -118,38 +122,42 @@ def _describe(kind, error, data):
         for key in unknown:
             where = _key_path(rest + [key])
             if key in old and old[key] in allowed:
-                messages.append(f"{element}: {where}: keyword of the old format; use {old[key]!r}")
+                messages.append(Problem(f"{element}: {where}: keyword of the old format; use {old[key]!r}",
+                                        at + (key,), "key"))
                 continue
             close = difflib.get_close_matches(str(key), allowed, n=1, cutoff=0.6)
             hint = f"; did you mean {close[0]!r}?" if close else f"; accepted: {', '.join(allowed)}"
-            messages.append(f"{element}: {where}: unknown key{hint}")
+            messages.append(Problem(f"{element}: {where}: unknown key{hint}", at + (key,), "key"))
         return messages
     where = _key_path(rest) or "-"
     if validator == "required":
         missing = error.message.split("'")[1] if "'" in error.message else error.message
-        return [f"{element}: {_key_path(rest + [missing])}: missing"]
+        return [Problem(f"{element}: {_key_path(rest + [missing])}: missing", at, "container")]
     if validator == "enum":
-        return [f"{element}: {where}: {error.instance!r} is not accepted; accepted: {', '.join(map(str, error.validator_value))}"]
+        return [Problem(f"{element}: {where}: {error.instance!r} is not accepted; accepted: "
+                        f"{', '.join(map(str, error.validator_value))}", at)]
     if validator == "type":
         expected = error.validator_value if isinstance(error.validator_value, str) else " or ".join(error.validator_value)
-        return [f"{element}: {where}: {error.instance!r} must be {expected}"]
+        return [Problem(f"{element}: {where}: {error.instance!r} must be {expected}", at)]
     if validator == "pattern":
-        return [f"{element}: {where}: {error.instance!r} is not a valid name here"]
+        return [Problem(f"{element}: {where}: {error.instance!r} is not a valid name here", at)]
     if validator in ("minItems", "minProperties"):
-        return [f"{element}: {where}: cannot be empty"]
+        return [Problem(f"{element}: {where}: cannot be empty", at)]
     if validator == "uniqueItems":
-        return [f"{element}: {where}: repeated item"]
-    return [f"{element}: {where}: {error.message}"]
+        return [Problem(f"{element}: {where}: repeated item", at)]
+    return [Problem(f"{element}: {where}: {error.message}", at)]
 
 
 def check_shape(data, kind):
     """Errors of the grammar of `kind` for already parsed data."""
     if kind == "ontology":
         if isinstance(data, dict) and ("tipos" in data or "versao" in data):
-            return ["ontology: file is in the old Portuguese format; convert it with python3 -m ontology.migrate"]
+            return [Problem("ontology: file is in the old Portuguese format; convert it with python3 -m ontology.migrate",
+                            target="document")]
         version = data.get("language") if isinstance(data, dict) else None
         if version is not None and _newer(str(version)):
-            return [f"ontology: language: version {version} is newer than the supported {SUPPORTED_LANGUAGE}"]
+            return [Problem(f"ontology: language: version {version} is newer than the supported {SUPPORTED_LANGUAGE}",
+                            ("language",))]
     validator = jsonschema.Draft202012Validator(grammar(kind))
     errors = []
     for error in sorted(validator.iter_errors(data), key=lambda e: [str(p) for p in e.absolute_path]):
@@ -185,85 +193,97 @@ def check_meaning(data):
     edge_attributes = ((data.get("edge_properties") or {}).get("attributes")) or {}
 
     for name in sorted(set(types) & set(enums)):
-        errors.append(f"type {name}: name: also used by an enum")
+        errors.append(Problem(f"type {name}: name: also used by an enum", ("types", name), "key"))
 
     reported_cycles = set()
     for name, spec in types.items():
         spec = spec or {}
         parent = spec.get("is_a")
         if parent is not None and parent not in types:
-            errors.append(f"type {name}: is_a: unknown type {parent!r}")
-        for mixin in spec.get("mixins") or []:
+            errors.append(Problem(f"type {name}: is_a: unknown type {parent!r}", ("types", name, "is_a")))
+        for i, mixin in enumerate(spec.get("mixins") or []):
             if mixin not in types:
-                errors.append(f"type {name}: mixins: unknown mixin {mixin!r}")
+                errors.append(Problem(f"type {name}: mixins: unknown mixin {mixin!r}", ("types", name, "mixins", i)))
             elif not (types[mixin] or {}).get("mixin"):
-                errors.append(f"type {name}: mixins: {mixin!r} is not a mixin")
+                errors.append(Problem(f"type {name}: mixins: {mixin!r} is not a mixin", ("types", name, "mixins", i)))
         cycle = _cycle(types, name)
         if cycle and frozenset(cycle) not in reported_cycles:
             reported_cycles.add(frozenset(cycle))
-            errors.append(f"type {name}: is_a: cycle in the hierarchy ({' -> '.join(cycle + [cycle[0]])})")
+            errors.append(Problem(f"type {name}: is_a: cycle in the hierarchy ({' -> '.join(cycle + [cycle[0]])})",
+                                  ("types", name, "is_a")))
     if reported_cycles:
         return errors  # the checks below walk the hierarchy
 
     for name, spec in types.items():
         spec = spec or {}
+        at = ("types", name)
         if spec.get("is_a") is not None and spec["is_a"] not in types:
             continue  # already reported; root checks would only repeat it
         is_root = spec.get("is_a") is None
         if spec.get("mixin"):
             for key in ("storage", "key", "index"):
                 if key in spec:
-                    errors.append(f"type {name}: {key}: a mixin has no {key}")
+                    errors.append(Problem(f"type {name}: {key}: a mixin has no {key}", at + (key,), "key"))
             if spec.get("is_a") is not None and not (types.get(spec["is_a"]) or {}).get("mixin"):
-                errors.append(f"type {name}: is_a: a mixin can only descend from a mixin")
+                errors.append(Problem(f"type {name}: is_a: a mixin can only descend from a mixin", at + ("is_a",)))
             continue
         if is_root:
             for key in ("storage", "key"):
                 if key not in spec:
-                    errors.append(f"type {name}: {key}: missing on a root type")
+                    errors.append(Problem(f"type {name}: {key}: missing on a root type", at, "key"))
             if spec.get("storage") == "facts" and "index" not in spec:
-                errors.append(f"type {name}: index: missing on a root type whose storage is facts")
+                errors.append(Problem(f"type {name}: index: missing on a root type whose storage is facts", at, "key"))
         else:
             for key in ("storage", "key", "index"):
                 if key in spec:
-                    errors.append(f"type {name}: {key}: comes from the root type; remove it here")
+                    errors.append(Problem(f"type {name}: {key}: comes from the root type; remove it here",
+                                          at + (key,), "key"))
         known = _properties_of_type(types, name)
-        for range_ in _ranges(spec.get("attributes")):
-            if range_ not in BUILTIN_RANGES and range_ not in enums:
-                errors.append(f"type {name}: attributes: unknown range {range_!r}")
+        errors += _check_ranges(f"type {name}", at + ("attributes",), spec.get("attributes"), enums)
         for key_name, props in (spec.get("unique_keys") or {}).items():
-            for prop in props:
+            for i, prop in enumerate(props):
                 if prop not in known:
-                    errors.append(f"type {name}: unique_keys.{key_name}: unknown property {prop!r}")
-        errors += _check_rules(f"type {name}", spec.get("rules"), known, enums)
+                    errors.append(Problem(f"type {name}: unique_keys.{key_name}: unknown property {prop!r}",
+                                          at + ("unique_keys", key_name, i)))
+        errors += _check_rules(f"type {name}", at, spec.get("rules"), known, enums)
 
-    for range_ in _ranges(edge_attributes):
-        if range_ not in BUILTIN_RANGES and range_ not in enums:
-            errors.append(f"edge_properties: attributes: unknown range {range_!r}")
-    errors += _check_rules("edge_properties", (data.get("edge_properties") or {}).get("rules"), set(edge_attributes), enums)
+    edge_at = ("edge_properties",)
+    errors += _check_ranges("edge_properties", edge_at + ("attributes",), edge_attributes, enums)
+    errors += _check_rules("edge_properties", edge_at, (data.get("edge_properties") or {}).get("rules"),
+                           set(edge_attributes), enums)
 
     seen = set()
     for position, rel in enumerate(relationships, 1):
         if not isinstance(rel, dict):
             continue
+        at = ("relationships", position - 1)
         name = rel.get("name") or f"#{position}"
         if name in seen:
-            errors.append(f"relationship {name}: name: duplicated")
+            errors.append(Problem(f"relationship {name}: name: duplicated", at + ("name",)))
         seen.add(name)
         for side in ("from", "to", "required_from"):
-            for type_ in rel.get(side) or []:
+            for i, type_ in enumerate(rel.get(side) or []):
                 if type_ not in types:
-                    errors.append(f"relationship {name}: {side}: unknown type {type_!r}")
-        for type_ in rel.get("required_from") or []:
+                    errors.append(Problem(f"relationship {name}: {side}: unknown type {type_!r}", at + (side, i)))
+        for i, type_ in enumerate(rel.get("required_from") or []):
             if type_ in types and not _accepts(types, rel.get("from") or [], type_):
-                errors.append(f"relationship {name}: required_from: {type_!r} is not accepted in 'from'")
+                errors.append(Problem(f"relationship {name}: required_from: {type_!r} is not accepted in 'from'",
+                                      at + ("required_from", i)))
         if rel.get("storage") == "facts" and (rel.get("required_from") or rel.get("single_source")):
-            errors.append(f"relationship {name}: storage: restrictions apply to graph relationships only")
-        for range_ in _ranges(rel.get("attributes")):
-            if range_ not in BUILTIN_RANGES and range_ not in enums:
-                errors.append(f"relationship {name}: attributes: unknown range {range_!r}")
+            errors.append(Problem(f"relationship {name}: storage: restrictions apply to graph relationships only",
+                                  at + ("storage",)))
+        errors += _check_ranges(f"relationship {name}", at + ("attributes",), rel.get("attributes"), enums)
         known = set(edge_attributes) | set(rel.get("attributes") or {})
-        errors += _check_rules(f"relationship {name}", rel.get("rules"), known, enums)
+        errors += _check_rules(f"relationship {name}", at, rel.get("rules"), known, enums)
+    return errors
+
+
+def _check_ranges(element, at, attributes, enums):
+    errors = []
+    for attribute, spec in (attributes or {}).items():
+        range_ = (spec or {}).get("range")
+        if range_ and range_ not in BUILTIN_RANGES and range_ not in enums:
+            errors.append(Problem(f"{element}: attributes: unknown range {range_!r}", at + (attribute, "range")))
     return errors
 
 
@@ -296,17 +316,19 @@ def _accepts(types, side, type_):
     return any(t in side for t in _with_mixins(types, type_))
 
 
-def _check_rules(element, rules, known, enums):
+def _check_rules(element, at, rules, known, enums):
     errors = []
     for position, rule in enumerate(rules or [], 1):
         for part in ("preconditions", "postconditions"):
             conditions = ((rule or {}).get(part) or {}).get("slot_conditions") or {}
             for prop, condition in conditions.items():
+                where = at + ("rules", position - 1, part, "slot_conditions", prop)
                 if prop not in known:
-                    errors.append(f"{element}: rules.{position}.{part}: unknown property {prop!r}")
+                    errors.append(Problem(f"{element}: rules.{position}.{part}: unknown property {prop!r}", where, "key"))
                 range_ = (condition or {}).get("range")
                 if range_ and range_ not in BUILTIN_RANGES and range_ not in enums:
-                    errors.append(f"{element}: rules.{position}.{part}: unknown range {range_!r}")
+                    errors.append(Problem(f"{element}: rules.{position}.{part}: unknown range {range_!r}",
+                                          where + ("range",)))
     return errors
 
 
@@ -328,5 +350,6 @@ def read(path, kind="ontology"):
     path = Path(path)
     data, errors = check_text(path.read_text(encoding="utf-8"), kind)
     if errors:
-        raise LanguageError([f"{path.name}: {e}" for e in errors])
+        raise LanguageError([e.with_prefix(f"{path.name}: ") if isinstance(e, Problem) else f"{path.name}: {e}"
+                             for e in errors])
     return data
