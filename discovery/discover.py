@@ -1,17 +1,17 @@
 """Roda a descoberta sobre todos os índices bruto-* e grava as propostas.
 
 Lê do Elasticsearch e do Neo4j; não grava nada nos armazenamentos. Escreve só em
-propostas/ (e o relatório em propostas/relatorio.yaml).
+propostas/ (e o relatório em proposals/report.yaml).
 """
 import time
 import tracemalloc
 
-from contexto import adaptar
-from contexto.adaptar import IndiceDeEntidades
-from contexto.carga import bu_e_dono_do_grafo, indice_bruto, ler_indice
-from descoberta import mapeamentos, perfil, propostas, relacoes
-from descoberta.espaco import Espaco, gravar_yaml, limites as ler_limites
-from ontologia import validar
+from context import adapt as adaptar
+from context.adapt import IndiceDeEntidades
+from context.load import bu_e_dono_do_grafo, indice_bruto, ler_indice
+from discovery import mappings as mapeamentos, profile as perfil, proposals as propostas, relationships as relacoes
+from discovery.workspace import Espaco, gravar_yaml, limites as ler_limites
+from ontology import validate as validar
 
 
 def fontes_brutas(fatos):
@@ -40,7 +40,7 @@ def impacto_de_mapeamento(p, adaptador, docs, indice, onto, grafo):
 
 def descobrir(espaco=None, grafo=None, fatos=None, gravar=True):
     """Devolve (relatório, propostas). Com gravar=True, atualiza os arquivos em propostas/."""
-    from contexto.armazenamentos import Fatos, Grafo
+    from context.stores import Fatos, Grafo
     espaco = espaco or Espaco()
     grafo, fatos = grafo or Grafo(), fatos or Fatos()
     inicio = time.perf_counter()
@@ -98,7 +98,7 @@ def descobrir(espaco=None, grafo=None, fatos=None, gravar=True):
     relatorio["medidas"] = {"segundos": round(time.perf_counter() - inicio, 2), "memoria_pico_mb": round(pico / 2**20, 1)}
     if gravar:
         geradas = gravar_propostas(espaco, geradas)
-        gravar_yaml(espaco.propostas / "relatorio.yaml",
+        gravar_yaml(espaco.propostas / "report.yaml",
                     {k: v for k, v in relatorio.items() if k != "medidas"})
     relatorio["propostas"] = [p["id"] for p in geradas]
     return relatorio, geradas

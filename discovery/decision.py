@@ -11,11 +11,11 @@ from datetime import datetime, timezone
 
 import yaml
 
-from contexto import git
-from contexto.carga import recarregar_fonte
-from descoberta import propostas, teste
-from descoberta.espaco import Espaco, gravar_yaml
-from ontologia import validar
+from context import git
+from context.load import recarregar_fonte
+from discovery import proposals as propostas, trial as teste
+from discovery.workspace import Espaco, gravar_yaml
+from ontology import validate as validar
 
 MARCADOR = "  # --- Aprovadas por proposta ---"
 NOME_DE_RELACAO = re.compile(r"^[A-Z][A-Z0-9_]{2,}$")
@@ -48,7 +48,7 @@ def subir_versao(versao):
 def editar_ontologia(texto, relacao, proposta_id):
     """Acrescenta a relação logo abaixo do marcador e sobe a versão menor, sem tocar nos comentários."""
     if MARCADOR not in texto:
-        raise Recusa("ontologia.yaml não tem o marcador '# --- Aprovadas por proposta ---'")
+        raise Recusa("ontology.yaml não tem o marcador '# --- Aprovadas por proposta ---'")
     bloco = (f"  - nome: {relacao['nome']}\n"
              f"    de: [{', '.join(relacao['de'])}]\n"
              f"    para: [{', '.join(relacao['para'])}]\n"
@@ -127,7 +127,7 @@ def aprovar(id_, revisor, espaco=None, grafo=None, fatos=None, nome_relacao=None
         _, novos = propostas.aplicar_diff(onto, adaptadores, p)
 
         arq_adaptador = espaco.adaptadores / f"{p['fonte']}.yaml"
-        arq_ontologia = espaco.ontologia / "ontologia.yaml"
+        arq_ontologia = espaco.ontologia / "ontology.yaml"
         destino = espaco.pasta("aprovadas") / f"{id_}.yaml"
         backup = _backup([arq_adaptador, arq_ontologia, espaco.historico, caminho, destino])
 
@@ -170,7 +170,7 @@ def aprovar(id_, revisor, espaco=None, grafo=None, fatos=None, nome_relacao=None
             resultado["reprocessamento"] = recarregar_fonte(p["fonte"], grafo, fatos, espaco.ontologia, proposta=id_)
         except Exception as erro:  # a aprovação já vale; o reprocessamento pode ser repetido
             resultado["reprocessamento"] = {"erro": str(erro),
-                                            "repetir": f"python3 -m contexto.carga --fonte {p['fonte']}"}
+                                            "repetir": f"python3 -m context.load --fonte {p['fonte']}"}
     return resultado
 
 

@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from contexto import adaptar
-from contexto.adaptar import IndiceDeEntidades
-from ontologia import validar
-from sintetico import gerar
+from context import adapt as adaptar
+from context.adapt import IndiceDeEntidades
+from ontology import validate as validar
+from synthetic import generate as gerar
 
 
 class Validador(unittest.TestCase):

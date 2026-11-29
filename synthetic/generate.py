@@ -1,10 +1,10 @@
 """Gera os dados sintéticos da etapa 1 do experimento.
 
-Tudo aqui é inventado. Os dados seguem ontologia/ontologia.yaml e imitam os
+Tudo aqui é inventado. Os dados seguem ontology/ontology.yaml e imitam os
 defeitos esperados dos dados reais (ver docs/spike/dados-sinteticos.md).
 A geração é determinística: a mesma semente produz os mesmos arquivos.
 
-Uso: python3 -m sintetico.gerar [--destino dados/sintetico]
+Uso: python3 -m synthetic.generate [--destino data/synthetic]
 """
 import argparse
 import csv
@@ -459,7 +459,7 @@ def fontes_brutas(rng, g, identidades, recursos, achados):
     """Os dados no formato de origem de cada fonte, como chegam pelas integrações.
 
     snyk, tenable_vm e tenable_cs são os achados escritos do jeito de cada
-    fornecedor; os adaptadores em ontologia/adaptadores/ os trazem de volta ao
+    fornecedor; os adaptadores em ontology/adapters/ os trazem de volta ao
     modelo canônico. inventario_computacao traz a identidade de cada computação.
     fonte_x é uma fonte nova, sem adaptador, que a descoberta precisa entender.
     """
@@ -667,7 +667,7 @@ def gerar(destino):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--destino", default="dados/sintetico")
+    p.add_argument("--destino", default="data/synthetic")
     args = p.parse_args()
     resumo = gerar(args.destino)
     print(f"gerado em {args.destino}: " + ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in resumo.items()))

@@ -7,6 +7,7 @@
 credentials*.json
 
 # Dados exportados das fontes e do grafo
+data/
 dados/
 *.dump
 
@@ -16,4 +17,4 @@ __pycache__/
 .venv/
 
 # Trava das decisões da descoberta
-propostas/.trava
+proposals/.trava

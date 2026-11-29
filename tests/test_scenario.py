@@ -1,19 +1,19 @@
 """Testes de integração do cenário do IP.
 
 Precisam do Neo4j e do Elasticsearch locais no ar e com os dados carregados:
-  docker compose up -d && python3 -m sintetico.gerar && python3 -m contexto.carga
+  docker compose up -d && python3 -m synthetic.generate && python3 -m context.load
 São pulados se os armazenamentos não responderem.
 """
 import json
 import unittest
 from pathlib import Path
 
-from contexto.armazenamentos import ErroDeArmazenamento, Fatos, Grafo
-from contexto.ferramentas import buscar_fatos, percorrer, resolver_observavel
-from contexto.investigar import investigar, relatorio
-from ontologia import validar
+from context.stores import ErroDeArmazenamento, Fatos, Grafo
+from context.tools import buscar_fatos, percorrer, resolver_observavel
+from context.investigate import investigar, relatorio
+from ontology import validate as validar
 
-ORIGEM = Path(__file__).resolve().parent.parent / "dados" / "sintetico"
+ORIGEM = Path(__file__).resolve().parent.parent / "data" / "synthetic"
 
 
 def ids(linhas):
@@ -34,7 +34,7 @@ class Cenario(unittest.TestCase):
         except ErroDeArmazenamento as erro:
             raise unittest.SkipTest(f"armazenamentos indisponíveis: {erro}")
         if not carregados:
-            raise unittest.SkipTest("grafo vazio; rode python3 -m contexto.carga")
+            raise unittest.SkipTest("grafo vazio; rode python3 -m context.load")
         cls.onto = validar.carregar_ontologia()
         cls.padrao = validar.carregar_padrao("T1071")
         cls.travessia = percorrer(cls.grafo, cls.padrao, [cls.e["endereco"]], cls.c["quando"])

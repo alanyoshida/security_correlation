@@ -7,7 +7,7 @@
 Nenhuma delas conhece um cenário específico: o que percorrer e o que buscar
 vem do padrão em ontologia/padroes/.
 """
-from ontologia import validar
+from ontology import validate as validar
 
 VALIDA_EM = "r.desde <= $quando AND (r.ate IS NULL OR r.ate > $quando)"
 

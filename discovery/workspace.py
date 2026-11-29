@@ -8,24 +8,25 @@ import yaml
 
 RAIZ_DO_PROJETO = Path(__file__).resolve().parent.parent
 ESTADOS = ("pendentes", "aprovadas", "rejeitadas", "invalidas")
+PASTAS = {"pendentes": "pending", "aprovadas": "approved", "rejeitadas": "rejected", "invalidas": "invalid"}
 
 
 class Espaco:
     def __init__(self, raiz=None):
         self.raiz = Path(raiz) if raiz else RAIZ_DO_PROJETO
-        self.ontologia = self.raiz / "ontologia"
-        self.adaptadores = self.ontologia / "adaptadores"
-        self.propostas = self.raiz / "propostas"
-        self.historico = self.ontologia / "historico.yaml"
+        self.ontologia = self.raiz / "ontology"
+        self.adaptadores = self.ontologia / "adapters"
+        self.propostas = self.raiz / "proposals"
+        self.historico = self.ontologia / "history.yaml"
 
     def pasta(self, estado):
-        caminho = self.propostas / estado
+        caminho = self.propostas / PASTAS[estado]
         caminho.mkdir(parents=True, exist_ok=True)
         return caminho
 
     def onde_esta(self, id_):
         for estado in ESTADOS:
-            caminho = self.propostas / estado / f"{id_}.yaml"
+            caminho = self.propostas / PASTAS[estado] / f"{id_}.yaml"
             if caminho.exists():
                 return estado, caminho
         return None, None
@@ -37,12 +38,12 @@ class Espaco:
         return yaml.safe_load(caminho.read_text(encoding="utf-8"))
 
     def todas(self, estado):
-        pasta = self.propostas / estado
+        pasta = self.propostas / PASTAS[estado]
         return [yaml.safe_load(c.read_text(encoding="utf-8")) for c in sorted(pasta.glob("*.yaml"))]
 
 
 def limites():
-    return yaml.safe_load((Path(__file__).resolve().parent / "limites.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((Path(__file__).resolve().parent / "thresholds.yaml").read_text(encoding="utf-8"))
 
 
 def gravar_yaml(caminho, conteudo):

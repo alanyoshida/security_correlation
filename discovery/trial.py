@@ -5,13 +5,13 @@ proposta (ver contexto/ferramentas.visivel e filtro_de_teste).
 """
 import copy
 
-from contexto import adaptar
-from contexto.adaptar import IndiceDeEntidades
-from contexto.carga import (bu_e_dono_do_grafo, criar_arestas, enriquecer, id_do_fato, indice_bruto,
+from context import adapt as adaptar
+from context.adapt import IndiceDeEntidades
+from context.load import (bu_e_dono_do_grafo, criar_arestas, enriquecer, id_do_fato, indice_bruto,
                             indice_do_fato, ler_indice)
-from descoberta import propostas
-from descoberta.espaco import Espaco, gravar_yaml
-from ontologia import validar
+from discovery import proposals as propostas
+from discovery.workspace import Espaco, gravar_yaml
+from ontology import validate as validar
 
 MARCA = {"estado": "em_teste", "estado_carga": "em_teste"}
 
@@ -21,7 +21,7 @@ def _pendentes(espaco):
 
 
 def descartar(id_, espaco=None, grafo=None, fatos=None, atualizar_arquivo=True):
-    from contexto.armazenamentos import Fatos, Grafo
+    from context.stores import Fatos, Grafo
     espaco, grafo, fatos = espaco or Espaco(), grafo or Grafo(), fatos or Fatos()
     n = grafo.cypher("MATCH ()-[r]->() WHERE r.proposta = $p AND r.estado = 'em_teste' "
                      "DELETE r RETURN count(*) AS n", p=id_)[0]["n"]
@@ -44,7 +44,7 @@ def preparar(id_, espaco=None, grafo=None, fatos=None, nome_relacao=None):
 
     nome_relacao: para relação nova, testa já com o nome final pretendido em vez do provisório.
     """
-    from contexto.armazenamentos import Fatos, Grafo
+    from context.stores import Fatos, Grafo
     espaco, grafo, fatos = espaco or Espaco(), grafo or Grafo(), fatos or Fatos()
     estado, caminho = espaco.onde_esta(id_)
     if estado != "pendentes":

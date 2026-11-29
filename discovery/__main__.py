@@ -1,13 +1,13 @@
 """Descoberta de ontologia pelo terminal.
 
-  python3 -m descoberta descobrir
-  python3 -m descoberta listar
-  python3 -m descoberta mostrar <id>
-  python3 -m descoberta testar <id> [--nome-relacao NOME]
-  python3 -m descoberta descartar-teste <id>
-  python3 -m descoberta aprovar <id> --revisor "Nome <email>" [--nome-relacao NOME] [--justificativa TEXTO]
-  python3 -m descoberta rejeitar <id> --revisor "Nome <email>" --motivo TEXTO
-  python3 -m descoberta avaliar          (recarrega os bancos locais duas vezes)
+  python3 -m discovery descobrir
+  python3 -m discovery listar
+  python3 -m discovery mostrar <id>
+  python3 -m discovery testar <id> [--nome-relacao NOME]
+  python3 -m discovery descartar-teste <id>
+  python3 -m discovery aprovar <id> --revisor "Nome <email>" [--nome-relacao NOME] [--justificativa TEXTO]
+  python3 -m discovery rejeitar <id> --revisor "Nome <email>" --motivo TEXTO
+  python3 -m discovery avaliar          (recarrega os bancos locais duas vezes)
 """
 import argparse
 import json
@@ -15,10 +15,10 @@ import sys
 
 import yaml
 
-from descoberta import decisao, propostas, teste
-from descoberta.avaliar import avaliar
-from descoberta.descobrir import descobrir
-from descoberta.espaco import Espaco
+from discovery import decision as decisao, proposals as propostas, trial as teste
+from discovery.evaluate import avaliar
+from discovery.discover import descobrir
+from discovery.workspace import Espaco
 
 
 def imprimir(obj):
@@ -26,7 +26,7 @@ def imprimir(obj):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="python3 -m descoberta", description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(prog="python3 -m discovery", description=__doc__.splitlines()[0])
     p.add_argument("--espaco", default=None, help="raiz com ontologia/ e propostas/ (padrão: o projeto)")
     sub = p.add_subparsers(dest="acao", required=True)
     sub.add_parser("descobrir")

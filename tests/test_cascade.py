@@ -1,6 +1,6 @@
 import unittest
 
-from contexto import cascata
+from context import cascade as cascata
 
 ESCOPOS = {
     "org": {"nome": "org", "nivel": "organizacao", "pai": None},

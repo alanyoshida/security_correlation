@@ -1,9 +1,9 @@
-"""Aplica um adaptador declarativo (ontologia/adaptadores/*.yaml) a documentos brutos.
+"""Aplica um adaptador declarativo (ontology/adapters/*.yaml) a documentos brutos.
 
 Não há código por fonte: o adaptador diz que campo traz cada entidade, com que
 normalização, como montar o fato canônico e que pares de entidades viram arestas.
 """
-from ontologia import normalizacoes, validar
+from ontology import normalizations as normalizacoes, validate as validar
 
 
 def pegar(doc, caminho):

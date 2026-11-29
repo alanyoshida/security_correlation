@@ -6,10 +6,10 @@ from pathlib import Path
 
 import yaml
 
-from contexto.armazenamentos import ErroDeArmazenamento, Fatos, Grafo
-from contexto.carga import recarregar_fonte
+from context.stores import ErroDeArmazenamento, Fatos, Grafo
+from context.load import recarregar_fonte
 
-ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontologia"
+ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontology"
 
 
 def contagens(grafo, fatos):
@@ -30,14 +30,14 @@ class RecarregarFonte(unittest.TestCase):
         except ErroDeArmazenamento as erro:
             raise unittest.SkipTest(f"armazenamentos indisponíveis: {erro}")
         if not n:
-            raise unittest.SkipTest("grafo sem arestas de adaptador; rode python3 -m contexto.carga")
+            raise unittest.SkipTest("grafo sem arestas de adaptador; rode python3 -m context.load")
 
     def test_retirar_regra_e_reprocessar(self):
         antes_grafo, antes_fatos = contagens(self.grafo, self.fatos)
         with tempfile.TemporaryDirectory() as tmp:
-            copia = Path(tmp) / "ontologia"
+            copia = Path(tmp) / "ontology"
             shutil.copytree(ONTOLOGIA, copia)
-            caminho = copia / "adaptadores" / "inventario_computacao.yaml"
+            caminho = copia / "adapters" / "inventario_computacao.yaml"
             ad = yaml.safe_load(caminho.read_text(encoding="utf-8"))
             ad["relacoes"] = []
             caminho.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")

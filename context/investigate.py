@@ -4,15 +4,15 @@ O relatório é montado por código, sem modelo de linguagem: ele mostra o
 contexto que o agente receberia, com a fonte e o nível de origem de cada fato.
 
 Uso:
-  python3 -m contexto.investigar --ip 10.20.3.17 --quando 2026-11-20T03:12:00Z --escopo pagamentos-prod
+  python3 -m context.investigate --ip 10.20.3.17 --quando 2026-11-20T03:12:00Z --escopo pagamentos-prod
 """
 import argparse
 import json
 import sys
 
-from contexto.armazenamentos import Fatos, Grafo
-from contexto.ferramentas import buscar_fatos, percorrer, resolver_observavel
-from ontologia import validar
+from context.stores import Fatos, Grafo
+from context.tools import buscar_fatos, percorrer, resolver_observavel
+from ontology import validate as validar
 
 PROPRIEDADES_OMITIDAS = {"id", "tipo", "nome", "sintetico", "valor", "escopo_nome"}
 

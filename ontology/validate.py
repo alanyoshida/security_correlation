@@ -8,7 +8,7 @@ relações e normalizações conhecidos.
 
 Todas as funções aceitam o diretório da ontologia; o padrão é este diretório.
 
-Uso: python3 ontologia/validar.py [diretório]
+Uso: python3 ontology/validate.py [diretório]
 """
 import sys
 from pathlib import Path
@@ -16,10 +16,10 @@ from pathlib import Path
 import yaml
 
 try:
-    from ontologia import normalizacoes
-except ImportError:  # executado como script: python3 ontologia/validar.py
+    from ontology import normalizations as normalizacoes
+except ImportError:  # executado como script: python3 ontology/validate.py
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from ontologia import normalizacoes
+    from ontology import normalizations as normalizacoes
 
 RAIZ = Path(__file__).resolve().parent
 
@@ -29,17 +29,17 @@ def _dir(diretorio):
 
 
 def carregar_ontologia(diretorio=None):
-    return yaml.safe_load((_dir(diretorio) / "ontologia.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((_dir(diretorio) / "ontology.yaml").read_text(encoding="utf-8"))
 
 
 def carregar_padrao(tecnica, diretorio=None):
-    return yaml.safe_load((_dir(diretorio) / "padroes" / f"{tecnica}.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((_dir(diretorio) / "patterns" / f"{tecnica}.yaml").read_text(encoding="utf-8"))
 
 
 def carregar_adaptadores(diretorio=None):
     """{fonte: adaptador} lidos de adaptadores/*.yaml."""
     adaptadores = {}
-    for caminho in sorted((_dir(diretorio) / "adaptadores").glob("*.yaml")):
+    for caminho in sorted((_dir(diretorio) / "adapters").glob("*.yaml")):
         ad = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
         adaptadores[ad.get("fonte") or caminho.stem] = ad
     return adaptadores
@@ -238,15 +238,15 @@ def validar_tudo(diretorio=None):
     raiz = _dir(diretorio)
     onto = carregar_ontologia(raiz)
     erros = validar_ontologia(onto)
-    padroes = sorted((raiz / "padroes").glob("*.yaml"))
-    adaptadores = sorted((raiz / "adaptadores").glob("*.yaml"))
+    padroes = sorted((raiz / "patterns").glob("*.yaml"))
+    adaptadores = sorted((raiz / "adapters").glob("*.yaml"))
     if not erros:
         for caminho in padroes:
             padrao = yaml.safe_load(caminho.read_text(encoding="utf-8"))
             erros += validar_padrao(onto, padrao, caminho.name)
         for caminho in adaptadores:
             ad = yaml.safe_load(caminho.read_text(encoding="utf-8")) or {}
-            erros += validar_adaptador(onto, ad, f"adaptadores/{caminho.name}")
+            erros += validar_adaptador(onto, ad, f"adapters/{caminho.name}")
     return onto, padroes, erros
 
 
@@ -255,7 +255,7 @@ def main():
     if erros:
         print("\n".join(erros))
         return 1
-    n_ad = len(list((_dir(sys.argv[1] if len(sys.argv) > 1 else None) / "adaptadores").glob("*.yaml")))
+    n_ad = len(list((_dir(sys.argv[1] if len(sys.argv) > 1 else None) / "adapters").glob("*.yaml")))
     print(
         f"ok: {len(onto['tipos'])} tipos, {len(onto['relacoes'])} relações, "
         f"{len(padroes)} padrão(ões), {n_ad} adaptador(es)"

@@ -6,8 +6,8 @@ tipos do par, a proposta é só a regra do adaptador; se não tem, é uma relaç
 """
 from collections import defaultdict
 
-from contexto.adaptar import pegar
-from ontologia import validar
+from context.adapt import pegar
+from ontology import validate as validar
 
 
 def ancestral_comum(tipos, observados):

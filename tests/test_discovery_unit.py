@@ -9,13 +9,13 @@ from pathlib import Path
 
 import yaml
 
-from contexto import git
-from descoberta import decisao, propostas
-from descoberta.descobrir import gravar_propostas
-from descoberta.espaco import Espaco, gravar_yaml
-from ontologia import validar
+from context import git
+from discovery import decision as decisao, proposals as propostas
+from discovery.discover import gravar_propostas
+from discovery.workspace import Espaco, gravar_yaml
+from ontology import validate as validar
 
-ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontologia"
+ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontology"
 REVISOR = "Ana Revisora <ana@exemplo.test>"
 
 
@@ -88,7 +88,7 @@ class Propostas(unittest.TestCase):
 
 class EdicaoDaOntologia(unittest.TestCase):
     def test_acrescenta_no_marcador_e_mantem_comentarios(self):
-        texto = (ONTOLOGIA / "ontologia.yaml").read_text(encoding="utf-8")
+        texto = (ONTOLOGIA / "ontology.yaml").read_text(encoding="utf-8")
         rel = {"nome": "CONECTA_A", "de": ["Computacao"], "para": ["Banco"], "descricao": "Proposta: x -> y."}
         novo, versao = decisao.editar_ontologia(texto, rel, "rel-123")
         self.assertEqual(versao, "0.2.0")
@@ -106,7 +106,7 @@ class EspacoTemporario(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         raiz = Path(self.tmp.name)
-        shutil.copytree(ONTOLOGIA, raiz / "ontologia")
+        shutil.copytree(ONTOLOGIA, raiz / "ontology")
         (raiz / "outro.txt").write_text("antes\n")
         for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "inicial"]):
             subprocess.run(["git", "-C", str(raiz), *args], check=True, capture_output=True)
@@ -130,8 +130,8 @@ class Aprovacao(EspacoTemporario):
         r = decisao.aprovar(id_, REVISOR, self.espaco, reprocessar=False)
         self.assertEqual(self.log("log", "-1", "--format=%an <%ae>").strip(), REVISOR)
         arquivos = sorted(self.log("show", "--name-only", "--format=", "HEAD").split())
-        self.assertEqual(arquivos, ["ontologia/adaptadores/fonte_x.yaml", "ontologia/historico.yaml",
-                                    f"propostas/aprovadas/{id_}.yaml"])
+        self.assertEqual(arquivos, ["ontology/adapters/fonte_x.yaml", "ontology/history.yaml",
+                                    f"proposals/approved/{id_}.yaml"])
         self.assertIn("outro.txt", self.log("status", "--short"))
         self.assertEqual(r["ontologia_versao"], "0.1.0")  # só o adaptador mudou
         ad = validar.carregar_adaptadores(self.espaco.ontologia)["fonte_x"]
@@ -143,14 +143,14 @@ class Aprovacao(EspacoTemporario):
         rel = proposta_de_relacao(m1["id"], m2["id"])
         for p in (m1, m2, rel):
             self.pendente(p)
-        antes = (self.espaco.ontologia / "ontologia.yaml").read_text(encoding="utf-8")
+        antes = (self.espaco.ontologia / "ontology.yaml").read_text(encoding="utf-8")
         with self.assertRaisesRegex(decisao.Recusa, "depende"):
             decisao.aprovar(rel["id"], REVISOR, self.espaco, nome_relacao="CONECTA_A", reprocessar=False)
         decisao.aprovar(m1["id"], REVISOR, self.espaco, reprocessar=False)
         decisao.aprovar(m2["id"], REVISOR, self.espaco, reprocessar=False)
         with self.assertRaisesRegex(decisao.Recusa, "nome final"):
             decisao.aprovar(rel["id"], REVISOR, self.espaco, reprocessar=False)
-        self.assertEqual((self.espaco.ontologia / "ontologia.yaml").read_text(encoding="utf-8"), antes)
+        self.assertEqual((self.espaco.ontologia / "ontology.yaml").read_text(encoding="utf-8"), antes)
         r = decisao.aprovar(rel["id"], REVISOR, self.espaco, nome_relacao="CONECTA_A", reprocessar=False)
         self.assertEqual(r["ontologia_versao"], "0.2.0")
         onto = validar.carregar_ontologia(self.espaco.ontologia)

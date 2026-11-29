@@ -1,6 +1,6 @@
 """Descoberta, teste isolado e aprovação contra os armazenamentos locais.
 
-Precisa do Neo4j e do Elasticsearch carregados (python3 -m contexto.carga); é pulado sem eles.
+Precisa do Neo4j e do Elasticsearch carregados (python3 -m context.load); é pulado sem eles.
 A classe CicloNaCopia recarrega os bancos com uma cópia da ontologia e restaura o estado
 normal no fim.
 """
@@ -11,20 +11,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from contexto.adaptar import IndiceDeEntidades
-from contexto.armazenamentos import ErroDeArmazenamento, Fatos, Grafo
-from contexto.carga import carregar
-from contexto.ferramentas import buscar_fatos, percorrer
-from contexto.investigar import investigar
-from descoberta import __main__ as cli
-from descoberta import decisao, mapeamentos, perfil, teste
-from descoberta.avaliar import preparar_copia
-from descoberta.descobrir import descobrir
-from descoberta.espaco import Espaco, limites
-from ontologia import validar
+from context.adapt import IndiceDeEntidades
+from context.stores import ErroDeArmazenamento, Fatos, Grafo
+from context.load import carregar
+from context.tools import buscar_fatos, percorrer
+from context.investigate import investigar
+from discovery import __main__ as cli
+from discovery import decision as decisao, mappings as mapeamentos, profile as perfil, trial as teste
+from discovery.evaluate import preparar_copia
+from discovery.discover import descobrir
+from discovery.workspace import Espaco, limites
+from ontology import validate as validar
 
 RAIZ = Path(__file__).resolve().parent.parent
-ORIGEM = RAIZ / "dados" / "sintetico"
+ORIGEM = RAIZ / "data" / "synthetic"
 REVISOR = "Ana Revisora <ana@exemplo.test>"
 
 
@@ -95,7 +95,7 @@ class Descoberta(unittest.TestCase):
     def test_relacao_nova_da_fonte_x_e_nao_escreve(self):
         antes = contagem(self.grafo, self.fatos)
         with tempfile.TemporaryDirectory() as tmp:
-            shutil.copytree(RAIZ / "ontologia", Path(tmp) / "ontologia")
+            shutil.copytree(RAIZ / "ontology", Path(tmp) / "ontology")
             relatorio, geradas = descobrir(Espaco(tmp), self.grafo, self.fatos, gravar=False)
         self.assertEqual(contagem(self.grafo, self.fatos), antes)
         rel = next(p for p in geradas if p["fonte"] == "fonte_x" and p["especie"] == "relacao_nova")
@@ -109,11 +109,11 @@ class Descoberta(unittest.TestCase):
     def test_duas_descobertas_gravam_arquivos_identicos(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             for d in (a, b):
-                shutil.copytree(RAIZ / "ontologia", Path(d) / "ontologia")
+                shutil.copytree(RAIZ / "ontology", Path(d) / "ontology")
                 descobrir(Espaco(d), self.grafo, self.fatos)
-            nomes = sorted(str(p.relative_to(Path(a) / "propostas")) for p in (Path(a) / "propostas").rglob("*.yaml"))
+            nomes = sorted(str(p.relative_to(Path(a) / "proposals")) for p in (Path(a) / "proposals").rglob("*.yaml"))
             self.assertTrue(nomes)
-            _, dif, erro = filecmp.cmpfiles(Path(a) / "propostas", Path(b) / "propostas", nomes, shallow=False)
+            _, dif, erro = filecmp.cmpfiles(Path(a) / "proposals", Path(b) / "proposals", nomes, shallow=False)
             self.assertEqual((dif, erro), ([], []))
 
 

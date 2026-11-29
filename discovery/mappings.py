@@ -4,7 +4,7 @@ Para cada combinação de normalização (valor, chave) e cada tipo do grafo, me
 parcela dos valores distintos que casam com alguma entidade do tipo (taxa) e com
 exatamente uma (taxa_unica). Nunca propõe tipo novo.
 """
-from ontologia import normalizacoes, validar
+from ontology import normalizations as normalizacoes, validate as validar
 
 # Classificações possíveis de um campo.
 PROPOSTA, FRACO, AMBIGUO, VALORES_AMBIGUOS, SEM_CASAMENTO, CARDINALIDADE, JA_MAPEADO = (

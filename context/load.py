@@ -2,13 +2,13 @@
 
 A carga completa lê o grafo de inventário, a planilha, os incidentes, os riscos
 e as fontes brutas. Cada fonte bruta vai para o índice bruto-<fonte>; as que
-têm adaptador em ontologia/adaptadores/ viram fatos e arestas pelo adaptador.
+têm adaptador em ontology/adapters/ viram fatos e arestas pelo adaptador.
 A cascata de dono e BU é aplicada e gravada nos dois armazenamentos.
 A carga completa substitui o que havia antes.
 
 recarregar_fonte reprocessa uma fonte só, sem apagar as outras (opção --fonte).
 
-Uso: python3 -m contexto.carga [--origem dados/sintetico] [--ontologia DIR] [--fonte FONTE]
+Uso: python3 -m context.load [--origem data/synthetic] [--ontologia DIR] [--fonte FONTE]
 """
 import argparse
 import csv
@@ -16,10 +16,10 @@ import json
 import sys
 from pathlib import Path
 
-from contexto import cascata
-from contexto.adaptar import IndiceDeEntidades, aplicar
-from contexto.armazenamentos import Fatos, Grafo
-from ontologia import validar
+from context import cascade as cascata
+from context.adapt import IndiceDeEntidades, aplicar
+from context.stores import Fatos, Grafo
+from ontology import validate as validar
 
 LOTE = 500
 
@@ -87,7 +87,7 @@ def aplicar_cascata(grafo_dados, planilha, tipos):
     derivados, pendencias_do_codigo = cascata.derivar_por_execucao(resolvidos, executa, construida)
     pendencias.update(pendencias_do_codigo)
 
-    from sintetico.gerar import id_bu  # mesma regra de id usada nos riscos
+    from synthetic.generate import id_bu  # mesma regra de id usada nos riscos
     nos, arestas = {}, []
     for entidade_id, resultado in {**resolvidos, **derivados}.items():
         for atributo, rel, tipo in (("bu", "PERTENCE_A", "BU"), ("dono", "TEM_DONO", "Responsavel")):
@@ -209,7 +209,7 @@ def carregar_fatos(fatos, por_indice, onto):
     return contagem
 
 
-def carregar(origem="dados/sintetico", grafo=None, fatos=None, ontologia=None):
+def carregar(origem="data/synthetic", grafo=None, fatos=None, ontologia=None):
     onto = validar.carregar_ontologia(ontologia)
     adaptadores = validar.carregar_adaptadores(ontologia)
     tipos = onto["tipos"]
@@ -303,7 +303,7 @@ def recarregar_fonte(fonte, grafo=None, fatos=None, ontologia=None, proposta=Non
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--origem", default="dados/sintetico")
+    p.add_argument("--origem", default="data/synthetic")
     p.add_argument("--ontologia", default=None, help="diretório da ontologia (padrão: ontologia/)")
     p.add_argument("--fonte", default=None, help="reprocessa só esta fonte")
     args = p.parse_args()

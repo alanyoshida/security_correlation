@@ -15,10 +15,10 @@ from pathlib import Path
 
 import yaml
 
-from contexto.carga import carregar
-from descoberta.descobrir import descobrir
-from descoberta.espaco import Espaco
-from ontologia import validar
+from context.load import carregar
+from discovery.discover import descobrir
+from discovery.workspace import Espaco
+from ontology import validate as validar
 
 
 def remover_relacao(texto, nome):
@@ -34,17 +34,17 @@ def preparar_copia(destino, gabarito, ontologia_origem=None):
     """Cria em destino um espaço com a ontologia copiada, as remoções do gabarito e um repositório git."""
     origem = Path(ontologia_origem) if ontologia_origem else Espaco().ontologia
     destino = Path(destino)
-    shutil.copytree(origem, destino / "ontologia")
+    shutil.copytree(origem, destino / "ontology")
     remover = gabarito["redescoberta"]["remover"]
-    arq = destino / "ontologia" / "ontologia.yaml"
+    arq = destino / "ontology" / "ontology.yaml"
     arq.write_text(remover_relacao(arq.read_text(encoding="utf-8"), remover["relacao"]), encoding="utf-8")
     fonte, regra = remover["regra"]
-    arq = destino / "ontologia" / "adaptadores" / f"{fonte}.yaml"
+    arq = destino / "ontology" / "adapters" / f"{fonte}.yaml"
     ad = yaml.safe_load(arq.read_text(encoding="utf-8"))
     ad["relacoes"] = [r for r in ad["relacoes"] if r["id"] != regra]
     arq.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
     fonte, entidade = remover["entidade"]
-    arq = destino / "ontologia" / "adaptadores" / f"{fonte}.yaml"
+    arq = destino / "ontology" / "adapters" / f"{fonte}.yaml"
     ad = yaml.safe_load(arq.read_text(encoding="utf-8"))
     del ad["entidades"][entidade]
     ad["fato"]["alvo"] = [a for a in validar.lista(ad["fato"].get("alvo")) if a != entidade]
@@ -97,8 +97,8 @@ def comparar(relatorio, geradas, gabarito, tipos):
             "armadilhas": armadilhas}
 
 
-def avaliar(origem="dados/sintetico", grafo=None, fatos=None, manter_copia=None):
-    from contexto.armazenamentos import Fatos, Grafo
+def avaliar(origem="data/synthetic", grafo=None, fatos=None, manter_copia=None):
+    from context.stores import Fatos, Grafo
     grafo, fatos = grafo or Grafo(), fatos or Fatos()
     gabarito = json.loads(Path(origem, "descoberta_gabarito.json").read_text(encoding="utf-8"))
     tmp = tempfile.TemporaryDirectory()
@@ -118,6 +118,6 @@ def avaliar(origem="dados/sintetico", grafo=None, fatos=None, manter_copia=None)
         try:
             restaurado = carregar(origem, grafo, fatos)
             if not restaurado["confere"]:
-                raise RuntimeError("a carga de restauração não conferiu; rode python3 -m contexto.carga")
+                raise RuntimeError("a carga de restauração não conferiu; rode python3 -m context.load")
         finally:
             tmp.cleanup()

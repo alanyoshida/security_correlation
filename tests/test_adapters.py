@@ -2,10 +2,10 @@
 import copy
 import unittest
 
-from contexto import adaptar
-from contexto.adaptar import IndiceDeEntidades
-from ontologia import normalizacoes as n
-from ontologia import validar
+from context import adapt as adaptar
+from context.adapt import IndiceDeEntidades
+from ontology import normalizations as n
+from ontology import validate as validar
 
 
 class Normalizacoes(unittest.TestCase):
@@ -47,7 +47,7 @@ class ValidacaoDeAdaptador(unittest.TestCase):
         self.ad = copy.deepcopy(validar.carregar_adaptadores()["inventario_computacao"])
 
     def erros(self):
-        return validar.validar_adaptador(self.onto, self.ad, "adaptadores/teste.yaml")
+        return validar.validar_adaptador(self.onto, self.ad, "adapters/teste.yaml")
 
     def test_adaptadores_do_projeto_sao_validos(self):
         for fonte, ad in validar.carregar_adaptadores().items():
@@ -56,7 +56,7 @@ class ValidacaoDeAdaptador(unittest.TestCase):
     def test_tipo_inexistente(self):
         self.ad["entidades"]["computacao"]["tipo"] = "Maquina"
         e = self.erros()
-        self.assertTrue(any("adaptadores/teste.yaml" in x and "compute_id" in x and "Maquina" in x for x in e), e)
+        self.assertTrue(any("adapters/teste.yaml" in x and "compute_id" in x and "Maquina" in x for x in e), e)
 
     def test_relacao_incompativel(self):
         self.ad["relacoes"][0]["rel"] = "RODA_EM"   # RODA_EM vai de Workload para Cluster

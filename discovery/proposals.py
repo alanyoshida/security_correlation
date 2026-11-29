@@ -8,7 +8,7 @@ import copy
 import hashlib
 import json
 
-from ontologia import validar
+from ontology import validate as validar
 
 ESPECIES = ("mapeamento", "regra", "relacao_nova")
 
@@ -175,4 +175,4 @@ def validar_diff(onto, adaptadores, proposta, por_id=None):
     erros = validar.validar_ontologia(o)
     if erros:
         return erros
-    return validar.validar_adaptador(o, ads[proposta["fonte"]], f"adaptadores/{proposta['fonte']}.yaml")
+    return validar.validar_adaptador(o, ads[proposta["fonte"]], f"adapters/{proposta['fonte']}.yaml")
