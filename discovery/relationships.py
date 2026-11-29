@@ -1,8 +1,9 @@
-"""Propõe ligações entre entidades que aparecem juntas nos documentos de uma fonte.
+"""Proposes links between entities that show up together in the documents of a source.
 
-Os candidatos são pares de entidades do mesmo documento: as do adaptador e as de
-propostas de mapeamento pendentes. Se a ontologia já tem uma relação que aceita os
-tipos do par, a proposta é só a regra do adaptador; se não tem, é uma relação nova.
+The candidates are pairs of entities of the same document: the adapter's and
+those of pending mapping proposals. If the ontology already has a relationship
+that accepts the types of the pair, the proposal is only the adapter rule; if
+not, it is a new relationship.
 """
 from collections import defaultdict
 
@@ -10,144 +11,144 @@ from context.adapt import get_path
 from ontology import validate
 
 
-def ancestral_comum(tipos, observados):
-    """O ancestral comum mais específico de um conjunto de tipos."""
-    observados = sorted(observados)
-    comuns = set(validate.ancestors(tipos, observados[0]))
-    for t in observados[1:]:
-        comuns &= set(validate.ancestors(tipos, t))
-    for t in validate.ancestors(tipos, observados[0]):
-        if t in comuns:
+def common_ancestor(types, observed):
+    """The most specific common ancestor of a set of types."""
+    observed = sorted(observed)
+    common = set(validate.ancestors(types, observed[0]))
+    for t in observed[1:]:
+        common &= set(validate.ancestors(types, t))
+    for t in validate.ancestors(types, observed[0]):
+        if t in common:
             return t
     return None
 
 
-def aceita(tipos, observados, permitidos):
-    """Todo tipo observado é um dos permitidos ou descende de um deles."""
-    return all(any(p in validate.ancestors(tipos, t) for p in permitidos) for t in observados)
+def accepts(types, observed, allowed):
+    """Every observed type is one of the allowed ones or descends from one of them."""
+    return all(any(p in validate.ancestors(types, t) for p in allowed) for t in observed)
 
 
-def entidades_da_fonte(adaptador, mapeamentos):
-    """[(nome local, campo, tipo, normalização, proposta)] na ordem de declaração."""
-    saida = []
-    for local, ent in ((adaptador or {}).get("entidades") or {}).items():
-        saida.append((local, ent["campo"], ent["tipo"], ent["normalizacao"], None))
-    for m in mapeamentos:
-        saida.append((m["local"], m["campo"], m["tipo"], {"valor": m["valor"], "chave": m["chave"]}, m["id"]))
-    return saida
+def source_entities(adapter, mappings):
+    """[(local name, field, type, normalization, proposal)] in declaration order."""
+    out = []
+    for local, ent in ((adapter or {}).get("entidades") or {}).items():
+        out.append((local, ent["campo"], ent["tipo"], ent["normalizacao"], None))
+    for m in mappings:
+        out.append((m["local"], m["campo"], m["tipo"], {"valor": m["valor"], "chave": m["chave"]}, m["id"]))
+    return out
 
 
-def cardinalidade(pares):
-    por_origem, por_destino = defaultdict(set), defaultdict(set)
-    for a, b in pares:
-        por_origem[a].add(b)
-        por_destino[b].add(a)
+def cardinality(pairs):
+    by_origin, by_destination = defaultdict(set), defaultdict(set)
+    for a, b in pairs:
+        by_origin[a].add(b)
+        by_destination[b].add(a)
     return {
-        "destinos_por_origem": {"max": max(len(v) for v in por_origem.values()),
-                                "media": round(sum(len(v) for v in por_origem.values()) / len(por_origem), 2)},
-        "origens_por_destino": {"max": max(len(v) for v in por_destino.values()),
-                                "media": round(sum(len(v) for v in por_destino.values()) / len(por_destino), 2)},
+        "destinos_por_origem": {"max": max(len(v) for v in by_origin.values()),
+                                "media": round(sum(len(v) for v in by_origin.values()) / len(by_origin), 2)},
+        "origens_por_destino": {"max": max(len(v) for v in by_destination.values()),
+                                "media": round(sum(len(v) for v in by_destination.values()) / len(by_destination), 2)},
     }
 
 
-def rotulo(c):
-    muitos_origem = c["origens_por_destino"]["max"] > 1
-    muitos_destino = c["destinos_por_origem"]["max"] > 1
+def label(c):
+    many_origins = c["origens_por_destino"]["max"] > 1
+    many_destinations = c["destinos_por_origem"]["max"] > 1
     return {(False, False): "um_para_um", (True, False): "muitos_para_um",
-            (False, True): "um_para_muitos", (True, True): "muitos_para_muitos"}[(muitos_origem, muitos_destino)]
+            (False, True): "um_para_muitos", (True, True): "muitos_para_muitos"}[(many_origins, many_destinations)]
 
 
-def uso_das_relacoes(grafo):
-    """{relação: {(tipo de, tipo para)}} das arestas definitivas do grafo."""
-    uso = {}
-    for l in grafo.cypher("MATCH (a:Entidade)-[r]->(b:Entidade) WHERE r.estado IS NULL "
+def relationship_usage(graph):
+    """{relationship: {(from type, to type)}} of the definitive edges of the graph."""
+    usage = {}
+    for l in graph.cypher("MATCH (a:Entidade)-[r]->(b:Entidade) WHERE r.estado IS NULL "
                           "RETURN DISTINCT type(r) AS rel, a.tipo AS de, b.tipo AS para"):
-        uso.setdefault(l["rel"], set()).add((l["de"], l["para"]))
-    return uso
+        usage.setdefault(l["rel"], set()).add((l["de"], l["para"]))
+    return usage
 
 
-def usada_entre(uso, rel, obs_de, obs_para):
-    """A relação já liga algum dos tipos observados, ou ainda não tem nenhuma aresta."""
-    pares = uso.get(rel)
-    return not pares or any((a, b) in pares for a in obs_de for b in obs_para)
+def used_between(usage, rel, observed_from, observed_to):
+    """The relationship already links some of the observed types, or has no edge yet."""
+    pairs = usage.get(rel)
+    return not pairs or any((a, b) in pairs for a in observed_from for b in observed_to)
 
 
-def candidatos(fonte, adaptador, mapeamentos, docs, indice, onto, limites, uso=None):
-    """Pares de entidades com suporte, sentido, tipos observados e a relação existente, se houver.
+def candidates(source, adapter, mappings, docs, index, onto, thresholds, usage=None):
+    """Entity pairs with support, direction, observed types and the existing relationship, if any.
 
-    Uma relação existente só é escolhida se os lados aceitam os tipos observados e o
-    grafo já a usa entre esses tipos (ou ainda não a usa). Só a compatibilidade de
-    tipos não basta: ACESSA (Identidade -> Recurso) aceitaria "identidade -> a
-    computação que a usa", que é outra coisa."""
-    uso = uso or {}
-    tipos = onto["tipos"]
-    entidades = entidades_da_fonte(adaptador, mapeamentos)
-    cobertos = {frozenset((r["de"], r["para"])) for r in (adaptador or {}).get("relacoes") or []}
-    resolvidos = []
+    An existing relationship is only chosen if its sides accept the observed types and
+    the graph already uses it between those types (or does not use it yet). Type
+    compatibility alone is not enough: ACESSA (Identidade -> Recurso) would accept
+    "identity -> the compute that uses it", which is something else."""
+    usage = usage or {}
+    types = onto["tipos"]
+    entities = source_entities(adapter, mappings)
+    covered = {frozenset((r["de"], r["para"])) for r in (adapter or {}).get("relacoes") or []}
+    resolved = []
     for doc in docs:
         r = {}
-        for local, campo, tipo, norm, _ in entidades:
-            bruto = get_path(doc, campo)
-            if bruto is None or isinstance(bruto, (dict, list)):
+        for local, field, type_, norm, _ in entities:
+            raw = get_path(doc, field)
+            if raw is None or isinstance(raw, (dict, list)):
                 continue
-            ids = indice.candidates(bruto, norm["valor"], norm["chave"], tipo)
+            ids = index.candidates(raw, norm["valor"], norm["chave"], type_)
             if len(ids) == 1:
                 r[local] = ids[0]
-        resolvidos.append(r)
+        resolved.append(r)
 
-    saida, descartados = [], []
-    for i, (la, ca, _, _, pa) in enumerate(entidades):
-        for lb, cb, _, _, pb in entidades[i + 1:]:
-            if frozenset((la, lb)) in cobertos:
+    out, discarded = [], []
+    for i, (la, ca, _, _, pa) in enumerate(entities):
+        for lb, cb, _, _, pb in entities[i + 1:]:
+            if frozenset((la, lb)) in covered:
                 continue
-            pares = [(r[la], r[lb]) for r in resolvidos if la in r and lb in r]
-            if len(pares) < limites["suporte_min"]:
-                descartados.append({"fonte": fonte, "par": [ca, cb], "motivo": "suporte", "suporte": len(pares)})
+            pairs = [(r[la], r[lb]) for r in resolved if la in r and lb in r]
+            if len(pairs) < thresholds["suporte_min"]:
+                discarded.append({"fonte": source, "par": [ca, cb], "motivo": "suporte", "suporte": len(pairs)})
                 continue
-            c = cardinalidade(pares)
-            # Sentido pela cardinalidade: de muitos para um. Empate: ordem de declaração.
-            if rotulo(c) == "um_para_muitos":
+            c = cardinality(pairs)
+            # Direction from the cardinality: from many to one. Tie: declaration order.
+            if label(c) == "um_para_muitos":
                 (la, ca, pa), (lb, cb, pb) = (lb, cb, pb), (la, ca, pa)
-                pares = [(b, a) for a, b in pares]
-                c = cardinalidade(pares)
-            distintos = sorted(set(pares))
-            obs_de = sorted({indice.nodes[a]["tipo"] for a, _ in distintos})
-            obs_para = sorted({indice.nodes[b]["tipo"] for _, b in distintos})
-            existente = None
+                pairs = [(b, a) for a, b in pairs]
+                c = cardinality(pairs)
+            distinct = sorted(set(pairs))
+            observed_from = sorted({index.nodes[a]["tipo"] for a, _ in distinct})
+            observed_to = sorted({index.nodes[b]["tipo"] for _, b in distinct})
+            existing = None
             for rel in onto["relacoes"]:
                 if rel.get("armazenamento") == "fatos":
                     continue
-                if (aceita(tipos, obs_de, rel["de"]) and aceita(tipos, obs_para, rel["para"])
-                        and usada_entre(uso, rel["nome"], obs_de, obs_para)):
-                    existente = (rel["nome"], False)
+                if (accepts(types, observed_from, rel["de"]) and accepts(types, observed_to, rel["para"])
+                        and used_between(usage, rel["nome"], observed_from, observed_to)):
+                    existing = (rel["nome"], False)
                     break
-                if (aceita(tipos, obs_para, rel["de"]) and aceita(tipos, obs_de, rel["para"])
-                        and usada_entre(uso, rel["nome"], obs_para, obs_de)):
-                    existente = (rel["nome"], True)
+                if (accepts(types, observed_to, rel["de"]) and accepts(types, observed_from, rel["para"])
+                        and used_between(usage, rel["nome"], observed_to, observed_from)):
+                    existing = (rel["nome"], True)
                     break
-            if existente and existente[1]:
+            if existing and existing[1]:
                 (la, ca, pa), (lb, cb, pb) = (lb, cb, pb), (la, ca, pa)
-                distintos = sorted((b, a) for a, b in distintos)
-                obs_de, obs_para = obs_para, obs_de
-                c = cardinalidade(distintos)
-            saida.append({
-                "fonte": fonte, "de": {"local": la, "campo": ca, "proposta": pa},
+                distinct = sorted((b, a) for a, b in distinct)
+                observed_from, observed_to = observed_to, observed_from
+                c = cardinality(distinct)
+            out.append({
+                "fonte": source, "de": {"local": la, "campo": ca, "proposta": pa},
                 "para": {"local": lb, "campo": cb, "proposta": pb},
-                "suporte": len(pares), "pares": distintos,
-                "tipos_observados": {"de": obs_de, "para": obs_para},
-                "tipo_de": ancestral_comum(tipos, obs_de), "tipo_para": ancestral_comum(tipos, obs_para),
-                "cardinalidade": {**c, "rotulo": rotulo(c)},
-                "relacao_existente": existente[0] if existente else None,
+                "suporte": len(pairs), "pares": distinct,
+                "tipos_observados": {"de": observed_from, "para": observed_to},
+                "tipo_de": common_ancestor(types, observed_from), "tipo_para": common_ancestor(types, observed_to),
+                "cardinalidade": {**c, "rotulo": label(c)},
+                "relacao_existente": existing[0] if existing else None,
             })
-    return saida, descartados
+    return out, discarded
 
 
-def sobreposicao(grafo, rel, pares):
-    """Quantos dos pares já têm a aresta no grafo, e de quais fontes."""
-    if not pares:
+def overlap(graph, rel, pairs):
+    """How many of the pairs already have the edge in the graph, and from which sources."""
+    if not pairs:
         return {"existentes": 0, "fontes": []}
-    linhas = grafo.cypher(
+    rows = graph.cypher(
         f"UNWIND $pares AS p MATCH (a:Entidade {{id: p[0]}})-[r:`{rel}`]->(b:Entidade {{id: p[1]}}) "
         "WHERE r.estado IS NULL RETURN count(DISTINCT p) AS n, collect(DISTINCT r.fonte) AS fontes",
-        pares=[list(p) for p in pares])
-    return {"existentes": linhas[0]["n"], "fontes": sorted(f for f in linhas[0]["fontes"] if f)}
+        pares=[list(p) for p in pairs])
+    return {"existentes": rows[0]["n"], "fontes": sorted(f for f in rows[0]["fontes"] if f)}

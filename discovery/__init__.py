@@ -1,5 +1,5 @@
-"""Descoberta de ontologia: propõe mapeamentos de campos e relações a partir dos dados.
+"""Ontology discovery: proposes field mappings and relationships from the data.
 
-Nada aqui grava nos armazenamentos, a não ser o teste isolado (descoberta.teste)
-e a aprovação (descoberta.decisao), que são acionados por uma pessoa.
+Nothing here writes to the stores, except the isolated trial (discovery.trial)
+and the approval (discovery.decision), which are triggered by a person.
 """

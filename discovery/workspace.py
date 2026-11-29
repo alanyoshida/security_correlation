@@ -1,51 +1,50 @@
-"""Onde ficam a ontologia, os adaptadores e as propostas.
+"""Where the ontology, the adapters and the proposals live.
 
-O espaço padrão é a raiz do projeto. Testes e a avaliação usam uma cópia.
+The default workspace is the project root. Tests and the evaluation use a copy.
 """
 from pathlib import Path
 
 import yaml
 
-RAIZ_DO_PROJETO = Path(__file__).resolve().parent.parent
-ESTADOS = ("pendentes", "aprovadas", "rejeitadas", "invalidas")
-PASTAS = {"pendentes": "pending", "aprovadas": "approved", "rejeitadas": "rejected", "invalidas": "invalid"}
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+STATES = ("pending", "approved", "rejected", "invalid")
 
 
-class Espaco:
-    def __init__(self, raiz=None):
-        self.raiz = Path(raiz) if raiz else RAIZ_DO_PROJETO
-        self.ontologia = self.raiz / "ontology"
-        self.adaptadores = self.ontologia / "adapters"
-        self.propostas = self.raiz / "proposals"
-        self.historico = self.ontologia / "history.yaml"
+class Workspace:
+    def __init__(self, root=None):
+        self.root = Path(root) if root else PROJECT_ROOT
+        self.ontology = self.root / "ontology"
+        self.adapters = self.ontology / "adapters"
+        self.proposals = self.root / "proposals"
+        self.history = self.ontology / "history.yaml"
 
-    def pasta(self, estado):
-        caminho = self.propostas / PASTAS[estado]
-        caminho.mkdir(parents=True, exist_ok=True)
-        return caminho
+    def folder(self, state):
+        path = self.proposals / state
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
-    def onde_esta(self, id_):
-        for estado in ESTADOS:
-            caminho = self.propostas / PASTAS[estado] / f"{id_}.yaml"
-            if caminho.exists():
-                return estado, caminho
+    def locate(self, id_):
+        for state in STATES:
+            path = self.proposals / state / f"{id_}.yaml"
+            if path.exists():
+                return state, path
         return None, None
 
-    def ler(self, id_):
-        estado, caminho = self.onde_esta(id_)
-        if not caminho:
-            raise KeyError(f"proposta {id_} não existe")
-        return yaml.safe_load(caminho.read_text(encoding="utf-8"))
+    def read(self, id_):
+        state, path = self.locate(id_)
+        if not path:
+            raise KeyError(f"proposal {id_} does not exist")
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
 
-    def todas(self, estado):
-        pasta = self.propostas / PASTAS[estado]
-        return [yaml.safe_load(c.read_text(encoding="utf-8")) for c in sorted(pasta.glob("*.yaml"))]
+    def all_in(self, state):
+        folder = self.proposals / state
+        return [yaml.safe_load(c.read_text(encoding="utf-8")) for c in sorted(folder.glob("*.yaml"))]
 
 
-def limites():
+def thresholds():
     return yaml.safe_load((Path(__file__).resolve().parent / "thresholds.yaml").read_text(encoding="utf-8"))
 
 
-def gravar_yaml(caminho, conteudo):
-    caminho.parent.mkdir(parents=True, exist_ok=True)
-    caminho.write_text(yaml.safe_dump(conteudo, allow_unicode=True, sort_keys=False, width=110), encoding="utf-8")
+def write_yaml(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(content, allow_unicode=True, sort_keys=False, width=110), encoding="utf-8")

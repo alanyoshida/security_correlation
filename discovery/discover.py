@@ -1,7 +1,7 @@
-"""Roda a descoberta sobre todos os índices bruto-* e grava as propostas.
+"""Runs the discovery over every bruto-* index and writes the proposals.
 
-Lê do Elasticsearch e do Neo4j; não grava nada nos armazenamentos. Escreve só em
-propostas/ (e o relatório em proposals/report.yaml).
+Reads from Elasticsearch and Neo4j; writes nothing to the stores. Writes only
+in proposals/ (and the report in proposals/report.yaml).
 """
 import time
 import tracemalloc
@@ -9,129 +9,129 @@ import tracemalloc
 from context import adapt
 from context.adapt import EntityIndex
 from context.load import bu_and_owner_from_graph, raw_index, read_index
-from discovery import mappings as mapeamentos, profile as perfil, proposals as propostas, relationships as relacoes
-from discovery.workspace import Espaco, gravar_yaml, limites as ler_limites
+from discovery import mappings, profile, proposals, relationships
+from discovery.workspace import Workspace, thresholds as read_thresholds, write_yaml
 from ontology import validate
 
 
-def fontes_brutas(fatos):
+def raw_sources(facts):
     try:
-        return sorted(i.removeprefix("bruto-") for i in fatos.call("GET", "bruto-*/_mapping"))
-    except Exception:  # nenhum índice bruto
+        return sorted(i.removeprefix("bruto-") for i in facts.call("GET", "bruto-*/_mapping"))
+    except Exception:  # no raw index
         return []
 
 
-def impacto_de_mapeamento(p, adaptador, docs, indice, onto, grafo):
-    """Quantos fatos ganham alvo, quantos achados abertos ganham BU e quantos valores resolvem."""
-    impacto = {}
-    _, ads = propostas.aplicar_diff(onto, {p["fonte"]: adaptador} if adaptador else {}, p)
-    novo = ads[p["fonte"]]
-    impacto["valores_resolvidos"] = round(p["evidencia"]["taxa_unica"] * p["evidencia"]["distintos"])
-    if not (adaptador or {}).get("fato") or not p["diff"]["adaptador"]["vira_alvo_do_fato"]:
-        return {**impacto, "fatos_que_ganham_alvo": 0, "achados_que_ganham_bu": 0}
-    antes = adapt.apply(adaptador, docs, indice, onto["versao"])[0]
-    depois = adapt.apply(novo, docs, indice, onto["versao"])[0]
-    ganharam = [d for a, d in zip(antes, depois) if not a["contexto"].get("alvo") and d["contexto"].get("alvo")]
-    com_bu = bu_and_owner_from_graph(grafo, {d["contexto"]["alvo"]["id"] for d in ganharam})
-    abertos = [d for d in ganharam if d["contexto"].get("estado") == "aberto"
-               and "bu" in com_bu.get(d["contexto"]["alvo"]["id"], {})]
-    return {**impacto, "fatos_que_ganham_alvo": len(ganharam), "achados_que_ganham_bu": len(abertos)}
+def mapping_impact(p, adapter, docs, index, onto, graph):
+    """How many facts gain a target, how many open findings gain a BU and how many values resolve."""
+    impact = {}
+    _, ads = proposals.apply_diff(onto, {p["fonte"]: adapter} if adapter else {}, p)
+    new = ads[p["fonte"]]
+    impact["valores_resolvidos"] = round(p["evidencia"]["taxa_unica"] * p["evidencia"]["distintos"])
+    if not (adapter or {}).get("fato") or not p["diff"]["adaptador"]["vira_alvo_do_fato"]:
+        return {**impact, "fatos_que_ganham_alvo": 0, "achados_que_ganham_bu": 0}
+    before = adapt.apply(adapter, docs, index, onto["versao"])[0]
+    after = adapt.apply(new, docs, index, onto["versao"])[0]
+    gained = [d for a, d in zip(before, after) if not a["contexto"].get("alvo") and d["contexto"].get("alvo")]
+    with_bu = bu_and_owner_from_graph(graph, {d["contexto"]["alvo"]["id"] for d in gained})
+    open_ = [d for d in gained if d["contexto"].get("estado") == "aberto"
+             and "bu" in with_bu.get(d["contexto"]["alvo"]["id"], {})]
+    return {**impact, "fatos_que_ganham_alvo": len(gained), "achados_que_ganham_bu": len(open_)}
 
 
-def descobrir(espaco=None, grafo=None, fatos=None, gravar=True):
-    """Devolve (relatório, propostas). Com gravar=True, atualiza os arquivos em propostas/."""
+def discover(workspace=None, graph=None, facts=None, write=True):
+    """Returns (report, proposals). With write=True, updates the files in proposals/."""
     from context.stores import Facts, Graph
-    espaco = espaco or Espaco()
-    grafo, fatos = grafo or Graph(), fatos or Facts()
-    inicio = time.perf_counter()
+    workspace = workspace or Workspace()
+    graph, facts = graph or Graph(), facts or Facts()
+    start = time.perf_counter()
     tracemalloc.start()
-    onto = validate.load_ontology(espaco.ontologia)
-    adaptadores = validate.load_adapters(espaco.ontologia)
-    limites = ler_limites()
-    indice = EntityIndex.from_graph(grafo, onto["tipos"])
-    uso = relacoes.uso_das_relacoes(grafo)
+    onto = validate.load_ontology(workspace.ontology)
+    adapters = validate.load_adapters(workspace.ontology)
+    thresholds = read_thresholds()
+    index = EntityIndex.from_graph(graph, onto["tipos"])
+    usage = relationships.relationship_usage(graph)
 
-    relatorio, geradas = {"fontes": {}}, []
-    for fonte in fontes_brutas(fatos):
-        ad = adaptadores.get(fonte)
-        perfis, datas = perfil.perfilar(fatos, raw_index(fonte), limites)
-        ja = {e["campo"] for e in ((ad or {}).get("entidades") or {}).values()}
-        campos, maps = [], []
-        for campo, pf in perfis.items():
-            r = mapeamentos.classificar(pf, indice, onto["tipos"], limites, ja)
-            linha = {"campo": campo, "classe": r["classe"], "distintos": pf["distintos"], "forma": pf["forma"]}
+    report, generated = {"fontes": {}}, []
+    for source in raw_sources(facts):
+        ad = adapters.get(source)
+        profiles, dates = profile.profile_index(facts, raw_index(source), thresholds)
+        already = {e["campo"] for e in ((ad or {}).get("entidades") or {}).values()}
+        fields, maps = [], []
+        for field, pf in profiles.items():
+            r = mappings.classify(pf, index, onto["tipos"], thresholds, already)
+            row = {"campo": field, "classe": r["classe"], "distintos": pf["distintos"], "forma": pf["forma"]}
             if r.get("medida"):
-                linha.update({"tipo": r["medida"]["tipo"], "taxa": r["medida"]["taxa"],
-                              "taxa_unica": r["medida"]["taxa_unica"]})
+                row.update({"tipo": r["medida"]["tipo"], "taxa": r["medida"]["taxa"],
+                            "taxa_unica": r["medida"]["taxa_unica"]})
             for k in ("tipos", "motivo"):
                 if r.get(k):
-                    linha[k] = r[k]
-            campos.append(linha)
-            if r["classe"] == mapeamentos.PROPOSTA:
-                maps.append(propostas.de_mapeamento(fonte, ad, r, onto, limites))
-        docs = read_index(fatos, raw_index(fonte))
+                    row[k] = r[k]
+            fields.append(row)
+            if r["classe"] == mappings.PROPOSAL:
+                maps.append(proposals.from_mapping(source, ad, r, onto, thresholds))
+        docs = read_index(facts, raw_index(source))
         for p in maps:
-            p["impacto"] = impacto_de_mapeamento(p, ad, docs, indice, onto, grafo)
-        cands, descartados = relacoes.candidatos(fonte, ad, maps, docs, indice, onto, limites, uso)
+            p["impacto"] = mapping_impact(p, ad, docs, index, onto, graph)
+        cands, discarded = relationships.candidates(source, ad, maps, docs, index, onto, thresholds, usage)
         rels = []
         for c in cands:
-            sobre = relacoes.sobreposicao(grafo, c["relacao_existente"], c["pares"]) if c["relacao_existente"] \
+            over = relationships.overlap(graph, c["relacao_existente"], c["pares"]) if c["relacao_existente"] \
                 else {"existentes": 0, "fontes": []}
-            rels.append(propostas.de_relacao(c, datas, onto, limites, sobre))
-        relatorio["fontes"][fonte] = {
-            "adaptador": bool(ad), "campos": campos,
+            rels.append(proposals.from_relationship(c, dates, onto, thresholds, over))
+        report["fontes"][source] = {
+            "adaptador": bool(ad), "campos": fields,
             "pares": [{"de": c["de"]["campo"], "para": c["para"]["campo"], "suporte": c["suporte"],
                        "relacao_existente": c["relacao_existente"]} for c in cands],
-            "pares_descartados": descartados,
+            "pares_descartados": discarded,
         }
-        geradas += maps + rels
+        generated += maps + rels
 
-    por_id = {p["id"]: p for p in geradas}
-    for p in geradas:
-        erros = propostas.validar_diff(onto, adaptadores, p, por_id)
-        if erros:
-            p["estado"], p["erros"] = "invalida", erros
-        p["assinatura"] = propostas.assinatura(p)
-    geradas.sort(key=propostas.chave_de_ordem)
-    _, pico = tracemalloc.get_traced_memory()
+    by_id = {p["id"]: p for p in generated}
+    for p in generated:
+        errors = proposals.validate_diff(onto, adapters, p, by_id)
+        if errors:
+            p["estado"], p["erros"] = "invalida", errors
+        p["assinatura"] = proposals.signature(p)
+    generated.sort(key=proposals.sort_key)
+    _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    relatorio["medidas"] = {"segundos": round(time.perf_counter() - inicio, 2), "memoria_pico_mb": round(pico / 2**20, 1)}
-    if gravar:
-        geradas = gravar_propostas(espaco, geradas)
-        gravar_yaml(espaco.propostas / "report.yaml",
-                    {k: v for k, v in relatorio.items() if k != "medidas"})
-    relatorio["propostas"] = [p["id"] for p in geradas]
-    return relatorio, geradas
+    report["medidas"] = {"segundos": round(time.perf_counter() - start, 2), "memoria_pico_mb": round(peak / 2**20, 1)}
+    if write:
+        generated = write_proposals(workspace, generated)
+        write_yaml(workspace.proposals / "report.yaml",
+                   {k: v for k, v in report.items() if k != "medidas"})
+    report["propostas"] = [p["id"] for p in generated]
+    return report, generated
 
 
-def gravar_propostas(espaco, geradas):
-    """Grava as novas propostas, mantém julgamentos e testes das pendentes e respeita as decisões.
+def write_proposals(workspace, generated):
+    """Writes the new proposals, keeps judgments and trials of the pending ones and respects the decisions.
 
-    Uma proposta aprovada não volta. Uma rejeitada só volta se a assinatura da evidência mudar.
-    Pendentes que a descoberta não gerou de novo são retiradas, a não ser que estejam em teste.
+    An approved proposal does not come back. A rejected one only comes back if the evidence signature changes.
+    Pending proposals that the discovery did not generate again are removed, unless they are under trial.
     """
-    mantidas = []
-    vistas = set()
-    for p in geradas:
-        estado, _ = espaco.onde_esta(p["id"])
-        if estado == "aprovadas":
+    kept = []
+    seen = set()
+    for p in generated:
+        state, _ = workspace.locate(p["id"])
+        if state == "approved":
             continue
-        if estado == "rejeitadas" and espaco.ler(p["id"]).get("assinatura") == p["assinatura"]:
+        if state == "rejected" and workspace.read(p["id"]).get("assinatura") == p["assinatura"]:
             continue
-        if estado in ("pendentes", "invalidas"):
-            anterior = espaco.ler(p["id"])
-            p["julgamentos"] = anterior.get("julgamentos") or []
-            p["teste"] = anterior.get("teste")
-        for outro in ("pendentes", "invalidas"):
-            caminho = espaco.propostas / outro / f"{p['id']}.yaml"
-            if caminho.exists():
-                caminho.unlink()
-        destino = "invalidas" if p["estado"] == "invalida" else "pendentes"
-        gravar_yaml(espaco.pasta(destino) / f"{p['id']}.yaml", p)
-        vistas.add(p["id"])
-        mantidas.append(p)
-    for estado in ("pendentes", "invalidas"):
-        for caminho in sorted((espaco.propostas / estado).glob("*.yaml")) if (espaco.propostas / estado).exists() else []:
-            if caminho.stem not in vistas and not (espaco.ler(caminho.stem).get("teste") or {}).get("ativo"):
-                caminho.unlink()
-    return mantidas
+        if state in ("pending", "invalid"):
+            previous = workspace.read(p["id"])
+            p["julgamentos"] = previous.get("julgamentos") or []
+            p["teste"] = previous.get("teste")
+        for other in ("pending", "invalid"):
+            path = workspace.proposals / other / f"{p['id']}.yaml"
+            if path.exists():
+                path.unlink()
+        destination = "invalid" if p["estado"] == "invalida" else "pending"
+        write_yaml(workspace.folder(destination) / f"{p['id']}.yaml", p)
+        seen.add(p["id"])
+        kept.append(p)
+    for state in ("pending", "invalid"):
+        for path in sorted((workspace.proposals / state).glob("*.yaml")) if (workspace.proposals / state).exists() else []:
+            if path.stem not in seen and not (workspace.read(path.stem).get("teste") or {}).get("ativo"):
+                path.unlink()
+    return kept

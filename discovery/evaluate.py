@@ -1,10 +1,10 @@
-"""Avaliação contra o gabarito dos dados sintéticos: tirar e redescobrir.
+"""Evaluation against the answer key of the synthetic data: remove and rediscover.
 
-Numa cópia da ontologia, remove uma relação, a regra que a usa e um mapeamento
-conhecido; recarrega os armazenamentos com essa cópia; roda a descoberta; compara
-com o gabarito; e recarrega o estado normal no fim, mesmo em caso de erro.
+In a copy of the ontology, removes a relationship, the rule that uses it and a
+known mapping; reloads the stores with that copy; runs the discovery; compares
+with the answer key; and reloads the normal state at the end, even on error.
 
-ATENÇÃO: recarrega os bancos locais por inteiro (duas vezes).
+WARNING: reloads the local databases entirely (twice).
 """
 import json
 import re
@@ -16,108 +16,108 @@ from pathlib import Path
 import yaml
 
 from context.load import load
-from discovery.discover import descobrir
-from discovery.workspace import Espaco
+from discovery.discover import discover
+from discovery.workspace import Workspace
 from ontology import validate
 
 
-def remover_relacao(texto, nome):
-    """Retira o bloco "- nome: X" da lista de relações, sem mexer no resto do arquivo."""
-    padrao = re.compile(rf"^  - nome: {re.escape(nome)}\n(?:    .*\n)*", re.M)
-    novo, n = padrao.subn("", texto)
+def remove_relationship(text, name):
+    """Takes the "- nome: X" block out of the relationship list, without touching the rest of the file."""
+    pattern = re.compile(rf"^  - nome: {re.escape(name)}\n(?:    .*\n)*", re.M)
+    new, n = pattern.subn("", text)
     if n != 1:
-        raise ValueError(f"relação {nome} não encontrada")
-    return novo
+        raise ValueError(f"relationship {name} not found")
+    return new
 
 
-def preparar_copia(destino, gabarito, ontologia_origem=None):
-    """Cria em destino um espaço com a ontologia copiada, as remoções do gabarito e um repositório git."""
-    origem = Path(ontologia_origem) if ontologia_origem else Espaco().ontologia
-    destino = Path(destino)
-    shutil.copytree(origem, destino / "ontology")
-    remover = gabarito["redescoberta"]["remover"]
-    arq = destino / "ontology" / "ontology.yaml"
-    arq.write_text(remover_relacao(arq.read_text(encoding="utf-8"), remover["relacao"]), encoding="utf-8")
-    fonte, regra = remover["regra"]
-    arq = destino / "ontology" / "adapters" / f"{fonte}.yaml"
-    ad = yaml.safe_load(arq.read_text(encoding="utf-8"))
-    ad["relacoes"] = [r for r in ad["relacoes"] if r["id"] != regra]
-    arq.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    fonte, entidade = remover["entidade"]
-    arq = destino / "ontology" / "adapters" / f"{fonte}.yaml"
-    ad = yaml.safe_load(arq.read_text(encoding="utf-8"))
-    del ad["entidades"][entidade]
-    ad["fato"]["alvo"] = [a for a in validate.as_list(ad["fato"].get("alvo")) if a != entidade]
-    arq.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
+def prepare_copy(destination, answer_key, ontology_source=None):
+    """Creates at destination a workspace with the copied ontology, the answer key's removals and a git repository."""
+    source = Path(ontology_source) if ontology_source else Workspace().ontology
+    destination = Path(destination)
+    shutil.copytree(source, destination / "ontology")
+    remove = answer_key["redescoberta"]["remover"]
+    path = destination / "ontology" / "ontology.yaml"
+    path.write_text(remove_relationship(path.read_text(encoding="utf-8"), remove["relacao"]), encoding="utf-8")
+    source_name, rule = remove["regra"]
+    path = destination / "ontology" / "adapters" / f"{source_name}.yaml"
+    ad = yaml.safe_load(path.read_text(encoding="utf-8"))
+    ad["relacoes"] = [r for r in ad["relacoes"] if r["id"] != rule]
+    path.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    source_name, entity = remove["entidade"]
+    path = destination / "ontology" / "adapters" / f"{source_name}.yaml"
+    ad = yaml.safe_load(path.read_text(encoding="utf-8"))
+    del ad["entidades"][entity]
+    ad["fato"]["alvo"] = [a for a in validate.as_list(ad["fato"].get("alvo")) if a != entity]
+    path.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
     for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "cópia para avaliação"]):
-        subprocess.run(["git", "-C", str(destino), *args], check=True, capture_output=True,
+        subprocess.run(["git", "-C", str(destination), *args], check=True, capture_output=True,
                        env={"GIT_AUTHOR_NAME": "avaliacao", "GIT_AUTHOR_EMAIL": "avaliacao@localhost",
                             "GIT_COMMITTER_NAME": "avaliacao", "GIT_COMMITTER_EMAIL": "avaliacao@localhost",
-                            "PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": str(destino)})
-    return Espaco(destino)
+                            "PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": str(destination)})
+    return Workspace(destination)
 
 
-def comparar(relatorio, geradas, gabarito, tipos):
-    """Acertos, propostas que faltaram, falsas e o resultado de cada armadilha."""
-    esperados_map = gabarito["mapeamentos"] + gabarito["redescoberta"]["mapeamentos"]
-    esperados_rel = gabarito["relacoes"] + gabarito["redescoberta"]["relacoes"]
-    aceitaveis = gabarito["aceitaveis"]
-    acertos, falsas, aceitas = [], [], []
-    encontrados = set()
-    for p in geradas:
+def compare(report, generated, answer_key, types):
+    """Hits, proposals that were missing, false ones and the result of each trap."""
+    expected_maps = answer_key["mapeamentos"] + answer_key["redescoberta"]["mapeamentos"]
+    expected_rels = answer_key["relacoes"] + answer_key["redescoberta"]["relacoes"]
+    acceptable = answer_key["aceitaveis"]
+    hits, false_positives, accepted = [], [], []
+    found = set()
+    for p in generated:
         if p["especie"] == "mapeamento":
-            alvo = next((i for i, e in enumerate(esperados_map) if (e["fonte"], e["campo"], e["tipo"])
-                         == (p["fonte"], p["campo"], p["tipo"])), None)
-            if alvo is not None:
-                encontrados.add(("map", alvo))
-                acertos.append(p["resumo"])
-            elif any((a["campo"], a["tipo"]) == (p["campo"], p["tipo"]) for a in aceitaveis["mapeamentos"]):
-                aceitas.append(p["resumo"])
+            target = next((i for i, e in enumerate(expected_maps) if (e["fonte"], e["campo"], e["tipo"])
+                           == (p["fonte"], p["campo"], p["tipo"])), None)
+            if target is not None:
+                found.add(("map", target))
+                hits.append(p["resumo"])
+            elif any((a["campo"], a["tipo"]) == (p["campo"], p["tipo"]) for a in acceptable["mapeamentos"]):
+                accepted.append(p["resumo"])
             else:
-                falsas.append(p["resumo"])
+                false_positives.append(p["resumo"])
             continue
-        alvo = next((i for i, e in enumerate(esperados_rel) if e["fonte"] == p["fonte"] and e["especie"] == p["especie"]
-                     and validate.same_lineage(tipos, e["de"], p["de"]["tipo"])
-                     and validate.same_lineage(tipos, e["para"], p["para"]["tipo"])), None)
-        if alvo is not None:
-            encontrados.add(("rel", alvo))
-            acertos.append(p["resumo"])
-        elif any(a["especie"] == p["especie"] and a["rel"] == p["relacao"] for a in aceitaveis["relacoes"]):
-            aceitas.append(p["resumo"])
+        target = next((i for i, e in enumerate(expected_rels) if e["fonte"] == p["fonte"] and e["especie"] == p["especie"]
+                       and validate.same_lineage(types, e["de"], p["de"]["tipo"])
+                       and validate.same_lineage(types, e["para"], p["para"]["tipo"])), None)
+        if target is not None:
+            found.add(("rel", target))
+            hits.append(p["resumo"])
+        elif any(a["especie"] == p["especie"] and a["rel"] == p["relacao"] for a in acceptable["relacoes"]):
+            accepted.append(p["resumo"])
         else:
-            falsas.append(p["resumo"])
-    faltaram = [f"{e['fonte']}.{e['campo']} -> {e['tipo']}" for i, e in enumerate(esperados_map) if ("map", i) not in encontrados]
-    faltaram += [f"{e['fonte']}: {e['de']} -> {e['para']}" for i, e in enumerate(esperados_rel) if ("rel", i) not in encontrados]
-    armadilhas = []
-    for a in gabarito["armadilhas"]:
-        campo = next((c for c in relatorio["fontes"].get(a["fonte"], {}).get("campos", []) if c["campo"] == a["campo"]), None)
-        obtido = campo["classe"] if campo else "ausente"
-        armadilhas.append({**a, "obtido": obtido, "ok": obtido == a["motivo"]})
-    return {"acertos": acertos, "faltaram": faltaram, "aceitaveis": aceitas, "falsas": falsas,
-            "armadilhas": armadilhas}
+            false_positives.append(p["resumo"])
+    missing = [f"{e['fonte']}.{e['campo']} -> {e['tipo']}" for i, e in enumerate(expected_maps) if ("map", i) not in found]
+    missing += [f"{e['fonte']}: {e['de']} -> {e['para']}" for i, e in enumerate(expected_rels) if ("rel", i) not in found]
+    traps = []
+    for a in answer_key["armadilhas"]:
+        field = next((c for c in report["fontes"].get(a["fonte"], {}).get("campos", []) if c["campo"] == a["campo"]), None)
+        obtained = field["classe"] if field else "ausente"
+        traps.append({**a, "obtained": obtained, "ok": obtained == a["motivo"]})
+    return {"hits": hits, "missing": missing, "acceptable": accepted, "false_positives": false_positives,
+            "traps": traps}
 
 
-def avaliar(origem="data/synthetic", grafo=None, fatos=None, manter_copia=None):
+def evaluate(source_dir="data/synthetic", graph=None, facts=None, keep_copy=None):
     from context.stores import Facts, Graph
-    grafo, fatos = grafo or Graph(), fatos or Facts()
-    gabarito = json.loads(Path(origem, "descoberta_gabarito.json").read_text(encoding="utf-8"))
+    graph, facts = graph or Graph(), facts or Facts()
+    answer_key = json.loads(Path(source_dir, "descoberta_gabarito.json").read_text(encoding="utf-8"))
     tmp = tempfile.TemporaryDirectory()
     try:
-        espaco = preparar_copia(Path(tmp.name) / "espaco", gabarito)
-        carga = load(origem, grafo, fatos, espaco.ontologia)
-        relatorio, geradas = descobrir(espaco, grafo, fatos)
-        onto = validate.load_ontology(espaco.ontologia)
-        resultado = comparar(relatorio, geradas, gabarito, onto["tipos"])
-        resultado["medidas"] = relatorio["medidas"]
-        resultado["carga_da_copia_confere"] = carga["consistent"]
-        resultado["removido"] = gabarito["redescoberta"]["remover"]
-        if manter_copia:
-            shutil.copytree(espaco.raiz, manter_copia, dirs_exist_ok=True)
-        return resultado
+        workspace = prepare_copy(Path(tmp.name) / "espaco", answer_key)
+        copy_load = load(source_dir, graph, facts, workspace.ontology)
+        report, generated = discover(workspace, graph, facts)
+        onto = validate.load_ontology(workspace.ontology)
+        result = compare(report, generated, answer_key, onto["tipos"])
+        result["measures"] = report["medidas"]
+        result["copy_load_consistent"] = copy_load["consistent"]
+        result["removed"] = answer_key["redescoberta"]["remover"]
+        if keep_copy:
+            shutil.copytree(workspace.root, keep_copy, dirs_exist_ok=True)
+        return result
     finally:
         try:
-            restaurado = load(origem, grafo, fatos)
-            if not restaurado["consistent"]:
-                raise RuntimeError("a carga de restauração não conferiu; rode python3 -m context.load")
+            restored = load(source_dir, graph, facts)
+            if not restored["consistent"]:
+                raise RuntimeError("the restore load did not match; run python3 -m context.load")
         finally:
             tmp.cleanup()

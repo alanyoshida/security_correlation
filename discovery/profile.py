@@ -1,8 +1,8 @@
-"""Perfil dos campos de um índice bruto, lido do Elasticsearch por mapping e agregações."""
+"""Profile of the fields of a raw index, read from Elasticsearch through mapping and aggregations."""
 import re
 from collections import Counter
 
-FORMAS = [
+SHAPES = [
     ("arn_aws", re.compile(r"^arn:aws:", re.I)),
     ("recurso_gcp", re.compile(r"^//[\w.-]+\.googleapis\.com/", re.I)),
     ("id_instancia_aws", re.compile(r"^i-[0-9a-f]{8,}$")),
@@ -14,80 +14,80 @@ FORMAS = [
     ("numero", re.compile(r"^\d+$")),
 ]
 
-TIPOS_ACEITOS = {"keyword", "long", "integer", "short"}
-PREFIXOS_IGNORADOS = ("carga.",)  # metadados da carga, não da fonte
+ACCEPTED_TYPES = {"keyword", "long", "integer", "short"}
+IGNORED_PREFIXES = ("carga.",)  # load metadata, not from the source
 
 
-def forma(valor):
-    for nome, padrao in FORMAS:
-        if padrao.search(valor):
-            return nome
+def shape(value):
+    for name, pattern in SHAPES:
+        if pattern.search(value):
+            return name
     return "texto"
 
 
-def campos(fatos, indice):
-    """[(campo, campo agregável, tipo)] dos campos folha que podem identificar algo, e os campos de data."""
-    mapping = fatos.call("GET", f"{indice}/_mapping")
+def fields(facts, index):
+    """[(field, aggregatable field, type)] of the leaf fields that may identify something, and the date fields."""
+    mapping = facts.call("GET", f"{index}/_mapping")
     props = next(iter(mapping.values()))["mappings"].get("properties", {})
-    saida, datas = [], []
+    out, dates = [], []
 
-    def andar(prefixo, ps):
-        for nome, spec in sorted(ps.items()):
-            caminho = f"{prefixo}{nome}"
+    def walk(prefix, ps):
+        for name, spec in sorted(ps.items()):
+            path = f"{prefix}{name}"
             if "properties" in spec:
-                andar(f"{caminho}.", spec["properties"])
+                walk(f"{path}.", spec["properties"])
                 continue
-            if caminho.startswith(PREFIXOS_IGNORADOS):
+            if path.startswith(IGNORED_PREFIXES):
                 continue
-            tipo = spec.get("type")
-            if tipo == "date":
-                datas.append(caminho)
-            elif tipo in TIPOS_ACEITOS:
-                saida.append((caminho, caminho, tipo))
-            elif tipo == "text" and "keyword" in (spec.get("fields") or {}):
-                saida.append((caminho, f"{caminho}.keyword", "text"))
+            type_ = spec.get("type")
+            if type_ == "date":
+                dates.append(path)
+            elif type_ in ACCEPTED_TYPES:
+                out.append((path, path, type_))
+            elif type_ == "text" and "keyword" in (spec.get("fields") or {}):
+                out.append((path, f"{path}.keyword", "text"))
 
-    andar("", props)
-    return saida, datas
+    walk("", props)
+    return out, dates
 
 
-def valores_distintos(fatos, indice, campo_agregavel, maximo):
-    valores, depois = [], None
-    while len(valores) < maximo:
-        comp = {"size": min(1000, maximo - len(valores)), "sources": [{"v": {"terms": {"field": campo_agregavel}}}]}
-        if depois:
-            comp["after"] = depois
-        resp = fatos.call("POST", f"{indice}/_search", {"size": 0, "aggs": {"c": {"composite": comp}}})
-        baldes = resp["aggregations"]["c"]["buckets"]
-        valores += [str(b["key"]["v"]) for b in baldes]
-        depois = resp["aggregations"]["c"].get("after_key")
-        if not depois or not baldes:
+def distinct_values(facts, index, aggregatable_field, maximum):
+    values, after = [], None
+    while len(values) < maximum:
+        comp = {"size": min(1000, maximum - len(values)), "sources": [{"v": {"terms": {"field": aggregatable_field}}}]}
+        if after:
+            comp["after"] = after
+        resp = facts.call("POST", f"{index}/_search", {"size": 0, "aggs": {"c": {"composite": comp}}})
+        buckets = resp["aggregations"]["c"]["buckets"]
+        values += [str(b["key"]["v"]) for b in buckets]
+        after = resp["aggregations"]["c"].get("after_key")
+        if not after or not buckets:
             break
-    return sorted(valores)
+    return sorted(values)
 
 
-def perfilar(fatos, indice, limites):
-    """{campo: perfil} de todos os campos candidatos do índice. Determinístico para os mesmos dados."""
-    lista, datas = campos(fatos, indice)
-    total = fatos.call("GET", f"{indice}/_count")["count"]
-    perfis = {}
-    for campo, agregavel, tipo in lista:
-        resp = fatos.call("POST", f"{indice}/_search", {"size": 0, "aggs": {
-            "presentes": {"value_count": {"field": agregavel}}}})
-        presentes = resp["aggregations"]["presentes"]["value"]
-        valores = valores_distintos(fatos, indice, agregavel, limites["max_distintos"])
-        formas = Counter(forma(v) for v in valores)
-        principal, quantos = (formas.most_common(1)[0] if formas else ("vazio", 0))
-        perfis[campo] = {
-            "campo": campo,
-            "tipo_es": tipo,
+def profile_index(facts, index, thresholds):
+    """{field: profile} of every candidate field of the index. Deterministic for the same data."""
+    candidates, dates = fields(facts, index)
+    total = facts.call("GET", f"{index}/_count")["count"]
+    profiles = {}
+    for field, aggregatable, type_ in candidates:
+        resp = facts.call("POST", f"{index}/_search", {"size": 0, "aggs": {
+            "presentes": {"value_count": {"field": aggregatable}}}})
+        present = resp["aggregations"]["presentes"]["value"]
+        values = distinct_values(facts, index, aggregatable, thresholds["max_distintos"])
+        shapes = Counter(shape(v) for v in values)
+        main_shape, how_many = (shapes.most_common(1)[0] if shapes else ("vazio", 0))
+        profiles[field] = {
+            "campo": field,
+            "tipo_es": type_,
             "documentos": total,
-            "presentes": presentes,
-            "ausencia": round(1 - presentes / total, 3) if total else 1.0,
-            "distintos": len(valores),
-            "forma": principal,
-            "parcela_da_forma": round(quantos / len(valores), 3) if valores else 0.0,
-            "amostra": valores[: limites["amostras"]],
-            "valores": valores,
+            "presentes": present,
+            "ausencia": round(1 - present / total, 3) if total else 1.0,
+            "distintos": len(values),
+            "forma": main_shape,
+            "parcela_da_forma": round(how_many / len(values), 3) if values else 0.0,
+            "amostra": values[: thresholds["amostras"]],
+            "valores": values,
         }
-    return perfis, datas
+    return profiles, dates

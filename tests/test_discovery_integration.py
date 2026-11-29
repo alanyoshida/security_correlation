@@ -17,10 +17,10 @@ from context.load import load
 from context.tools import search_facts, traverse
 from context.investigate import investigate
 from discovery import __main__ as cli
-from discovery import decision as decisao, mappings as mapeamentos, profile as perfil, trial as teste
-from discovery.evaluate import preparar_copia
-from discovery.discover import descobrir
-from discovery.workspace import Espaco, limites
+from discovery import decision, mappings, profile, trial
+from discovery.evaluate import prepare_copy
+from discovery.discover import discover
+from discovery.workspace import Workspace, thresholds
 from ontology import validate
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -56,47 +56,47 @@ class Descoberta(unittest.TestCase):
     def setUpClass(cls):
         cls.grafo, cls.fatos = armazenamentos()
         cls.onto = validate.load_ontology()
-        cls.limites = limites()
+        cls.limites = thresholds()
         cls.indice = EntityIndex.from_graph(cls.grafo, cls.onto["tipos"])
-        cls.perfis = {f: perfil.perfilar(cls.fatos, f"bruto-{f}", cls.limites)[0] for f in ("tenable_vm", "fonte_x")}
+        cls.perfis = {f: profile.profile_index(cls.fatos, f"bruto-{f}", cls.limites)[0] for f in ("tenable_vm", "fonte_x")}
 
     def classe(self, fonte, campo, ja=()):
-        return mapeamentos.classificar(self.perfis[fonte][campo], self.indice, self.onto["tipos"], self.limites, ja)
+        return mappings.classify(self.perfis[fonte][campo], self.indice, self.onto["tipos"], self.limites, ja)
 
     def test_perfil(self):
         self.assertEqual(self.perfis["tenable_vm"]["asset.cloud.instance_id"]["forma"], "id_instancia_aws")
         self.assertEqual(self.perfis["fonte_x"]["tier"]["distintos"], 2)
-        self.assertEqual(perfil.perfilar(self.fatos, "bruto-fonte_x", self.limites)[0], self.perfis["fonte_x"])
+        self.assertEqual(profile.profile_index(self.fatos, "bruto-fonte_x", self.limites)[0], self.perfis["fonte_x"])
 
     def test_baixa_cardinalidade_e_descartada(self):
         r = self.classe("fonte_x", "tier")
-        self.assertEqual(r["classe"], mapeamentos.CARDINALIDADE)
+        self.assertEqual(r["classe"], mappings.CARDINALITY)
         self.assertIn("2 valores distintos", r["motivo"])
 
     def test_casamento_por_normalizacao(self):
         r = self.classe("tenable_vm", "asset.cloud.instance_id")
         self.assertEqual((r["classe"], r["medida"]["tipo"], r["medida"]["chave"]),
-                         (mapeamentos.PROPOSTA, "MaquinaVirtual", "ultimo_segmento"))
+                         (mappings.PROPOSAL, "MaquinaVirtual", "ultimo_segmento"))
         amostra = self.perfis["tenable_vm"]["asset.cloud.instance_id"]["valores"][0]
         self.assertEqual(self.indice.candidates(amostra, "identidade", "id", "MaquinaVirtual"), [])
-        self.assertEqual(self.classe("tenable_vm", "asset.ipv4")["classe"], mapeamentos.VALORES_AMBIGUOS)
+        self.assertEqual(self.classe("tenable_vm", "asset.ipv4")["classe"], mappings.AMBIGUOUS_VALUES)
 
     def test_decisao_de_mapeamento(self):
         r = self.classe("fonte_x", "hx_ref")
         self.assertEqual((r["classe"], r["medida"]["tipo"], r["medida"]["valor"]),
-                         (mapeamentos.PROPOSTA, "Computacao", "minusculas"))
+                         (mappings.PROPOSAL, "Computacao", "minusculas"))
         r = self.classe("fonte_x", "nm")
-        self.assertEqual(r["classe"], mapeamentos.AMBIGUO)
+        self.assertEqual(r["classe"], mappings.AMBIGUOUS)
         self.assertTrue({"Repo", "Workload"} <= set(r["tipos"]))
-        self.assertEqual(self.classe("tenable_vm", "asset.uuid")["classe"], mapeamentos.SEM_CASAMENTO)
+        self.assertEqual(self.classe("tenable_vm", "asset.uuid")["classe"], mappings.NO_MATCH)
         self.assertEqual(self.classe("tenable_vm", "asset.cloud.instance_id", {"asset.cloud.instance_id"})["classe"],
-                         mapeamentos.JA_MAPEADO)
+                         mappings.ALREADY_MAPPED)
 
     def test_relacao_nova_da_fonte_x_e_nao_escreve(self):
         antes = contagem(self.grafo, self.fatos)
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(RAIZ / "ontology", Path(tmp) / "ontology")
-            relatorio, geradas = descobrir(Espaco(tmp), self.grafo, self.fatos, gravar=False)
+            relatorio, geradas = discover(Workspace(tmp), self.grafo, self.fatos, write=False)
         self.assertEqual(contagem(self.grafo, self.fatos), antes)
         rel = next(p for p in geradas if p["fonte"] == "fonte_x" and p["especie"] == "relacao_nova")
         self.assertEqual((rel["de"]["tipo"], rel["para"]["tipo"]), ("Computacao", "Banco"))
@@ -110,7 +110,7 @@ class Descoberta(unittest.TestCase):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             for d in (a, b):
                 shutil.copytree(RAIZ / "ontology", Path(d) / "ontology")
-                descobrir(Espaco(d), self.grafo, self.fatos)
+                discover(Workspace(d), self.grafo, self.fatos)
             nomes = sorted(str(p.relative_to(Path(a) / "proposals")) for p in (Path(a) / "proposals").rglob("*.yaml"))
             self.assertTrue(nomes)
             _, dif, erro = filecmp.cmpfiles(Path(a) / "proposals", Path(b) / "proposals", nomes, shallow=False)
@@ -132,9 +132,9 @@ class CicloNaCopia(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.espaco = preparar_copia(Path(self.tmp.name) / "espaco", self.gabarito)
-        self.assertTrue(load(ORIGEM, self.grafo, self.fatos, self.espaco.ontologia)["consistent"])
-        _, self.geradas = descobrir(self.espaco, self.grafo, self.fatos)
+        self.espaco = prepare_copy(Path(self.tmp.name) / "espaco", self.gabarito)
+        self.assertTrue(load(ORIGEM, self.grafo, self.fatos, self.espaco.ontology)["consistent"])
+        _, self.geradas = discover(self.espaco, self.grafo, self.fatos)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -155,16 +155,16 @@ class CicloNaCopia(unittest.TestCase):
     def test_teste_isolado(self):
         inv = self.achar("inventario_computacao", "relacao_nova")
         fx = self.achar("fonte_x", "relacao_nova")
-        teste.preparar(inv["id"], self.espaco, self.grafo, self.fatos, nome_relacao="USA_IDENTIDADE")
-        teste.preparar(fx["id"], self.espaco, self.grafo, self.fatos, nome_relacao="CONECTA_A")
+        trial.prepare(inv["id"], self.espaco, self.grafo, self.fatos, relationship_name="USA_IDENTIDADE")
+        trial.prepare(fx["id"], self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
         e = self.cenario["esperado"]
         self.assertEqual(self.investigate()["traversal"]["identidade"], [])
         com = self.investigate(inv["id"])["traversal"]
         self.assertEqual(ids(com["identidade"]), [e["identidade"]])
         self.assertEqual(ids(com["alcance"]), e["alcance"])
         self.assertEqual(self.investigate(fx["id"])["traversal"]["identidade"], [])  # só os dados dela
-        self.assertEqual(teste.descartar(inv["id"], self.espaco, self.grafo, self.fatos)["arestas"], 14)
-        teste.descartar(fx["id"], self.espaco, self.grafo, self.fatos)
+        self.assertEqual(trial.discard(inv["id"], self.espaco, self.grafo, self.fatos)["edges"], 14)
+        trial.discard(fx["id"], self.espaco, self.grafo, self.fatos)
         resto = self.grafo.cypher("MATCH ()-[r {estado: 'em_teste'}]->() RETURN count(r) AS n")[0]["n"]
         self.assertEqual(resto, 0)
 
@@ -173,7 +173,7 @@ class CicloNaCopia(unittest.TestCase):
         onto, padrao = validate.load_ontology(), validate.load_pattern("T1071")
         travessia = traverse(self.grafo, padrao, [self.cenario["esperado"]["endereco"]], self.cenario["quando"])
         self.assertEqual(search_facts(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
-        resumo = teste.preparar(snyk["id"], self.espaco, self.grafo, self.fatos)
+        resumo = trial.prepare(snyk["id"], self.espaco, self.grafo, self.fatos)
         self.assertEqual(resumo["fatos"], 63)
         com = search_facts(self.fatos, onto, padrao, travessia, proposal=snyk["id"])
         self.assertEqual(sorted(d["contexto"]["id"] for d in com["achados_do_repo"]),
@@ -186,13 +186,13 @@ class CicloNaCopia(unittest.TestCase):
         m1 = self.achar("fonte_x", "mapeamento", "hx_ref")
         m2 = self.achar("fonte_x", "mapeamento", "dbx")
         rel = self.achar("fonte_x", "relacao_nova")
-        teste.preparar(rel["id"], self.espaco, self.grafo, self.fatos, nome_relacao="CONECTA_A")
-        with self.assertRaises(decisao.Recusa):
-            decisao.aprovar(rel["id"], REVISOR, self.espaco, self.grafo, self.fatos, nome_relacao="CONECTA_A")
-        decisao.aprovar(m1["id"], REVISOR, self.espaco, self.grafo, self.fatos)
-        decisao.aprovar(m2["id"], REVISOR, self.espaco, self.grafo, self.fatos)
-        r = decisao.aprovar(rel["id"], REVISOR, self.espaco, self.grafo, self.fatos, nome_relacao="CONECTA_A")
-        self.assertEqual(r["ontologia_versao"], "0.2.0")
+        trial.prepare(rel["id"], self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
+        with self.assertRaises(decision.Refusal):
+            decision.approve(rel["id"], REVISOR, self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
+        decision.approve(m1["id"], REVISOR, self.espaco, self.grafo, self.fatos)
+        decision.approve(m2["id"], REVISOR, self.espaco, self.grafo, self.fatos)
+        r = decision.approve(rel["id"], REVISOR, self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
+        self.assertEqual(r["ontology_version"], "0.2.0")
         arestas = self.grafo.cypher("MATCH ()-[r:CONECTA_A]->() RETURN r.estado AS estado, r.proposta AS p, "
                                     "r.ontologia_versao AS v")
         self.assertEqual(len(arestas), 6)
@@ -205,9 +205,9 @@ class CicloNaCopia(unittest.TestCase):
 
     def test_aprovar_relacao_redescoberta_vale_sem_proposta(self):
         inv = self.achar("inventario_computacao", "relacao_nova")
-        teste.preparar(inv["id"], self.espaco, self.grafo, self.fatos, nome_relacao="USA_IDENTIDADE")
-        codigo = cli.main(["--espaco", str(self.espaco.raiz), "aprovar", inv["id"], "--revisor", REVISOR,
-                           "--nome-relacao", "USA_IDENTIDADE"])
+        trial.prepare(inv["id"], self.espaco, self.grafo, self.fatos, relationship_name="USA_IDENTIDADE")
+        codigo = cli.main(["--workspace", str(self.espaco.root), "approve", inv["id"], "--reviewer", REVISOR,
+                           "--relationship-name", "USA_IDENTIDADE"])
         self.assertEqual(codigo, 0)
         e = self.cenario["esperado"]
         t = self.investigate()["traversal"]
@@ -218,11 +218,11 @@ class CicloNaCopia(unittest.TestCase):
 
     def test_rejeitar_descarta_o_teste(self):
         regra = self.achar("tenable_cs", "regra")
-        teste.preparar(regra["id"], self.espaco, self.grafo, self.fatos)
-        decisao.rejeitar(regra["id"], REVISOR, "a conta já vem do inventário", self.espaco, self.grafo, self.fatos)
+        trial.prepare(regra["id"], self.espaco, self.grafo, self.fatos)
+        decision.reject(regra["id"], REVISOR, "a conta já vem do inventário", self.espaco, self.grafo, self.fatos)
         n = self.grafo.cypher("MATCH ()-[r {proposta: $p}]->() RETURN count(r) AS n", p=regra["id"])[0]["n"]
         self.assertEqual(n, 0)
-        _, de_novo = descobrir(self.espaco, self.grafo, self.fatos)
+        _, de_novo = discover(self.espaco, self.grafo, self.fatos)
         self.assertNotIn(regra["id"], [p["id"] for p in de_novo])
 
 
