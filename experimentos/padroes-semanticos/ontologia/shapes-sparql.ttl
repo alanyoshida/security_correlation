@@ -1,0 +1,39 @@
+@prefix sec:  <https://example.org/security#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+
+# Rules that SHACL Core cannot express. They compare two different nodes, so they
+# need SHACL-SPARQL (part of the 2017 Recommendation). Written by hand.
+
+sec:prefixes sh:declare
+    [ sh:prefix "sec" ; sh:namespace "https://example.org/security#"^^<http://www.w3.org/2001/XMLSchema#anyURI> ] ,
+    [ sh:prefix "rdf" ; sh:namespace "http://www.w3.org/1999/02/22-rdf-syntax-ns#"^^<http://www.w3.org/2001/XMLSchema#anyURI> ] .
+
+# Two images cannot share a digest.
+sec:Image-unique-digest a sh:NodeShape ;
+    sh:targetClass sec:Image ;
+    sh:sparql [
+        sh:message "Another image has the same digest." ;
+        sh:prefixes sec:prefixes ;
+        sh:select """
+            SELECT $this WHERE {
+                $this sec:digest ?d .
+                ?other a sec:Image ; sec:digest ?d .
+                FILTER (?other != $this)
+            }""" ] .
+
+# A network address belongs to one resource at a time.
+sec:Address-one-owner-at-a-time a sh:NodeShape ;
+    sh:targetClass sec:NetworkAddress ;
+    sh:sparql [
+        sh:message "The same address is assigned to two resources in overlapping periods." ;
+        sh:prefixes sec:prefixes ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                ?e1 rdf:object $this ; rdf:predicate sec:hasAddress ; rdf:subject ?r1 ; sec:since ?s1 .
+                ?e2 rdf:object $this ; rdf:predicate sec:hasAddress ; rdf:subject ?r2 ; sec:since ?s2 .
+                FILTER (STR(?r1) < STR(?r2))
+                OPTIONAL { ?e1 sec:until ?u1 }
+                OPTIONAL { ?e2 sec:until ?u2 }
+                FILTER ( (!BOUND(?u2) || ?s1 < ?u2) && (!BOUND(?u1) || ?s2 < ?u1) )
+            }""" ] .

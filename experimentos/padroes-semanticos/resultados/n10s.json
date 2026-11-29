@@ -1,0 +1,150 @@
+{
+ "ambiente": {
+  "neo4j": {
+   "v": "5.26.34",
+   "edition": "community"
+  },
+  "procedimentos_n10s": 55,
+  "restricoes_importadas": 30,
+  "segundos_no_lote": 58.1,
+  "arestas_carregadas_no_controle": 236,
+  "regras_completas": {
+   "erro": "Cypher: Failed to invoke procedure `n10s.validation.shacl.import.inline`: Caused by: n10s.utils.UriUtils$UriNamespaceHasNoAssociatedPrefix: The graph is not namespace aware. Use <neo4j://graph.schema#> instead of namespaces like <http://www.w3.org/1999/02/22-rdf-syntax-ns#> that will be stripped off"
+  }
+ },
+ "matriz": {
+  "N0": {
+   "reprovados": 0,
+   "total": 1
+  },
+  "N1": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "N2": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "N3": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "N4": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D01": {
+   "reprovados": 10,
+   "total": 10
+  },
+  "D02": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D03": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D04": {
+   "reprovados": 10,
+   "total": 10
+  },
+  "D05": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D06": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D07": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D08": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D09": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D10": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D11": {
+   "reprovados": 10,
+   "total": 10
+  },
+  "D12": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D13": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D14": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D15": {
+   "reprovados": 0,
+   "total": 10
+  },
+  "D16": {
+   "reprovados": 4,
+   "total": 10
+  },
+  "D17": {
+   "reprovados": 10,
+   "total": 10
+  },
+  "D18": {
+   "reprovados": 0,
+   "total": 10
+  }
+ },
+ "resumo": {
+  "classes_detectadas_por_completo": 4,
+  "classes_detectadas_em_parte": 1,
+  "classes": 18,
+  "mutantes_detectados": 44,
+  "mutantes": 180,
+  "alarmes_falsos": 0,
+  "controles": 41
+ },
+ "exemplos": {
+  "D01": {
+   "nodeType": "Resource",
+   "propertyShape": "http://www.w3.org/ns/shacl#ClassConstraintComponent",
+   "resultPath": "hasAddress",
+   "resultMessage": "value should be of type NetworkAddress"
+  },
+  "D04": {
+   "nodeType": "Resource",
+   "propertyShape": "http://www.w3.org/ns/shacl#ClassConstraintComponent",
+   "resultPath": "locatedIn",
+   "resultMessage": "value should be of type Scope"
+  },
+  "D11": {
+   "nodeType": "NetworkAddress",
+   "propertyShape": "http://www.w3.org/ns/shacl#CountConstraintComponent",
+   "resultPath": "network",
+   "resultMessage": "cardinality (0) is outside the defined min-max limits"
+  },
+  "D16": {
+   "nodeType": "Scope",
+   "propertyShape": "http://www.w3.org/ns/shacl#InConstraintComponent",
+   "resultPath": "level",
+   "resultMessage": "The value \"regiao\" in property levelis not in  the accepted list"
+  },
+  "D17": {
+   "nodeType": "Identity",
+   "propertyShape": "http://www.w3.org/ns/shacl#MinCountConstraintComponent",
+   "resultPath": "locatedIn",
+   "resultMessage": "cardinality (0) is outside the defined min-max limits"
+  }
+ }
+}

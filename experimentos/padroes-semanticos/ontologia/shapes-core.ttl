@@ -1,0 +1,78 @@
+@prefix sec:  <https://example.org/security#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL Core shapes for the property graph exported as RDF.
+# Each relationship is a direct triple plus an rdf:Statement that carries its metadata.
+
+# Every node has a known, concrete type.
+sec:NodeShape a sh:NodeShape ;
+    sh:targetSubjectsOf sec:id ;
+    sh:property [ sh:path rdf:type ; sh:minCount 1 ;
+        sh:in ( sec:VirtualMachine sec:Workload sec:Function sec:Cluster sec:Database sec:Bucket sec:Network sec:HumanIdentity sec:WorkloadIdentity sec:Credential sec:Scope sec:BusinessUnit sec:Owner sec:Repository sec:Image sec:Service sec:NetworkAddress ) ] .
+
+# Every relationship is declared, lives in the graph and carries its metadata.
+sec:EdgeShape a sh:NodeShape ;
+    sh:targetClass rdf:Statement ;
+    sh:property [ sh:path rdf:predicate ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( sec:authenticatesAs sec:canAssume sec:accesses sec:locatedIn sec:childOf sec:belongsTo sec:ownedBy sec:runsImage sec:runsOn sec:usesIdentity sec:builtFrom sec:partOf sec:hasAddress ) ] ;
+    sh:property [ sh:path ( rdf:subject sec:id ) ; sh:minCount 1 ] ;
+    sh:property [ sh:path ( rdf:object sec:id ) ; sh:minCount 1 ] ;
+    sh:property [ sh:path sec:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path sec:since ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ;
+        sh:lessThan sec:until ] ;
+    sh:property [ sh:path sec:until ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path sec:confidence ; sh:maxCount 1 ; sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ; sh:maxInclusive 1 ] ;
+    # an inferred relationship must say how confident it is
+    sh:or ( [ sh:not [ sh:property [ sh:path sec:source ; sh:hasValue "inferido" ] ] ]
+            [ sh:property [ sh:path sec:confidence ; sh:minCount 1 ] ] ) ;
+    # access level is a closed list
+    sh:or ( [ sh:not [ sh:property [ sh:path rdf:predicate ; sh:hasValue sec:accesses ] ] ]
+            [ sh:property [ sh:path sec:level ; sh:minCount 1 ; sh:in ( "leitura" "escrita" "administracao" ) ] ] ) .
+
+# Domain and range of each relationship.
+sec:authenticatesAs-domain a sh:NodeShape ; sh:targetSubjectsOf sec:authenticatesAs ; sh:class sec:Credential .
+sec:authenticatesAs-range  a sh:NodeShape ; sh:targetObjectsOf  sec:authenticatesAs ; sh:class sec:Identity .
+sec:canAssume-domain a sh:NodeShape ; sh:targetSubjectsOf sec:canAssume ; sh:class sec:Identity .
+sec:canAssume-range  a sh:NodeShape ; sh:targetObjectsOf  sec:canAssume ; sh:class sec:Identity .
+sec:accesses-domain a sh:NodeShape ; sh:targetSubjectsOf sec:accesses ; sh:class sec:Identity .
+sec:accesses-range  a sh:NodeShape ; sh:targetObjectsOf  sec:accesses ; sh:class sec:Resource .
+sec:locatedIn-domain a sh:NodeShape ; sh:targetSubjectsOf sec:locatedIn ; sh:or ( [ sh:class sec:Resource ] [ sh:class sec:Identity ] ) .
+sec:locatedIn-range  a sh:NodeShape ; sh:targetObjectsOf  sec:locatedIn ; sh:class sec:Scope .
+sec:childOf-domain a sh:NodeShape ; sh:targetSubjectsOf sec:childOf ; sh:class sec:Scope .
+sec:childOf-range  a sh:NodeShape ; sh:targetObjectsOf  sec:childOf ; sh:class sec:Scope .
+sec:belongsTo-domain a sh:NodeShape ; sh:targetSubjectsOf sec:belongsTo ; sh:or ( [ sh:class sec:Resource ] [ sh:class sec:Scope ] [ sh:class sec:Image ] [ sh:class sec:Repository ] ) .
+sec:belongsTo-range  a sh:NodeShape ; sh:targetObjectsOf  sec:belongsTo ; sh:class sec:BusinessUnit .
+sec:ownedBy-domain a sh:NodeShape ; sh:targetSubjectsOf sec:ownedBy ; sh:or ( [ sh:class sec:Resource ] [ sh:class sec:Scope ] [ sh:class sec:Image ] [ sh:class sec:Repository ] [ sh:class sec:Service ] ) .
+sec:ownedBy-range  a sh:NodeShape ; sh:targetObjectsOf  sec:ownedBy ; sh:class sec:Owner .
+sec:runsImage-domain a sh:NodeShape ; sh:targetSubjectsOf sec:runsImage ; sh:class sec:Compute .
+sec:runsImage-range  a sh:NodeShape ; sh:targetObjectsOf  sec:runsImage ; sh:class sec:Image .
+sec:runsOn-domain a sh:NodeShape ; sh:targetSubjectsOf sec:runsOn ; sh:class sec:Workload .
+sec:runsOn-range  a sh:NodeShape ; sh:targetObjectsOf  sec:runsOn ; sh:class sec:Cluster .
+sec:usesIdentity-domain a sh:NodeShape ; sh:targetSubjectsOf sec:usesIdentity ; sh:class sec:Compute .
+sec:usesIdentity-range  a sh:NodeShape ; sh:targetObjectsOf  sec:usesIdentity ; sh:class sec:Identity .
+sec:builtFrom-domain a sh:NodeShape ; sh:targetSubjectsOf sec:builtFrom ; sh:class sec:Image .
+sec:builtFrom-range  a sh:NodeShape ; sh:targetObjectsOf  sec:builtFrom ; sh:class sec:Repository .
+sec:partOf-domain a sh:NodeShape ; sh:targetSubjectsOf sec:partOf ; sh:or ( [ sh:class sec:Resource ] [ sh:class sec:Repository ] ) .
+sec:partOf-range  a sh:NodeShape ; sh:targetObjectsOf  sec:partOf ; sh:class sec:Service .
+sec:hasAddress-domain a sh:NodeShape ; sh:targetSubjectsOf sec:hasAddress ; sh:class sec:Resource .
+sec:hasAddress-range  a sh:NodeShape ; sh:targetObjectsOf  sec:hasAddress ; sh:class sec:NetworkAddress .
+
+# Key properties.
+sec:Image-key a sh:NodeShape ; sh:targetClass sec:Image ;
+    sh:property [ sh:path sec:digest ; sh:minCount 1 ; sh:maxCount 1 ] .
+sec:NetworkAddress-key a sh:NodeShape ; sh:targetClass sec:NetworkAddress ;
+    sh:property [ sh:path sec:network ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sec:value ; sh:minCount 1 ; sh:maxCount 1 ] .
+sec:Repository-key a sh:NodeShape ; sh:targetClass sec:Repository ;
+    sh:property [ sh:path sec:url ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# Closed lists and cardinality.
+sec:Scope-level a sh:NodeShape ; sh:targetClass sec:Scope ;
+    sh:property [ sh:path sec:level ; sh:minCount 1 ; sh:in ( "organizacao" "agrupador" "escopo" ) ] .
+sec:Resource-scope a sh:NodeShape ; sh:targetClass sec:Resource, sec:Identity ;
+    sh:property [ sh:path sec:locatedIn ; sh:minCount 1 ] .

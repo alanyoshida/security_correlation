@@ -1,0 +1,625 @@
+<title>Grafo de Contexto de Segurança</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: documento de uma coluna (max 60rem), secoes separadas por espaco; cor so carrega significado:
+   violeta = grafo, verde-azulado = fatos no Elastic, ambar = eventos no SecOps. */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --fg: #1a2030; --muted: #5a6478; --line: #d9dde5;
+  --accent: #2f4fd8; --graph: #7a3fc4; --facts: #0d7f78; --events: #a85a08;
+  --ok: #1b7a3d; --code-bg: #eceef3;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151c; --surface: #1a1f2a; --fg: #e6e9f0; --muted: #9aa4b8; --line: #2c3443;
+    --accent: #8ea2ff; --graph: #b990f5; --facts: #4cc9bd; --events: #f0a24a;
+    --ok: #5fd08a; --code-bg: #232a38; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151c; --surface: #1a1f2a; --fg: #e6e9f0; --muted: #9aa4b8; --line: #2c3443;
+  --accent: #8ea2ff; --graph: #b990f5; --facts: #4cc9bd; --events: #f0a24a;
+  --ok: #5fd08a; --code-bg: #232a38; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.6; }
+.page { max-width: 60rem; margin: 0 auto; padding-block: 3rem 5rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 3.5rem; }
+header { display: flex; flex-direction: column; gap: 1rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.9rem); line-height: 1.1; margin: 0; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: 1.55rem; line-height: 1.2; margin: 0; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+h3 { font-size: 1.08rem; margin: 0; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.lead { font-size: 1.15rem; color: var(--fg); }
+.muted { color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+ul, ol { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: .4rem; max-width: 68ch; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.store { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 6px; padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.store .q { font-size: 1.05rem; font-weight: 600; color: var(--c); }
+.store p { font-size: .95rem; }
+.c-graph { --c: var(--graph); } .c-facts { --c: var(--facts); } .c-events { --c: var(--events); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .93rem; min-width: 38rem; }
+th, td { text-align: left; vertical-align: top; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
+th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.pill { display: inline-block; font-family: var(--mono); font-size: .72rem; padding: .12rem .5rem; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.p-ok { color: var(--ok); } .p-test { color: var(--events); } .p-no { color: var(--muted); } .p-src { color: var(--accent); }
+figure { margin: 0; display: flex; flex-direction: column; gap: .75rem; }
+figcaption { font-size: .9rem; color: var(--muted); max-width: 68ch; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 44rem; height: auto; color: var(--fg); font-family: var(--sans); }
+svg text { fill: currentColor; }
+svg .sub { fill: var(--muted); font-size: 12px; }
+svg .ttl { font-size: 14px; font-weight: 600; }
+svg .lbl { font-size: 11.5px; font-family: var(--mono); fill: var(--muted); }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .b-graph { stroke: var(--graph); stroke-width: 2; } svg .b-facts { stroke: var(--facts); stroke-width: 2; } svg .b-events { stroke: var(--events); stroke-width: 2; }
+svg .t-graph { fill: var(--graph); } svg .t-facts { fill: var(--facts); } svg .t-events { fill: var(--events); }
+svg .arr { stroke: currentColor; stroke-width: 1.4; fill: none; }
+svg .dash { stroke-dasharray: 5 4; }
+.steps { list-style: none; padding: 0; counter-reset: s; max-width: none; gap: .75rem; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2.2rem 1fr; gap: .75rem; align-items: start; }
+.steps li::before { content: counter(s); font-family: var(--mono); font-size: .85rem; width: 2rem; height: 2rem; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
+.steps strong { display: block; }
+.case { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.case .ask { font-size: 1.1rem; font-weight: 500; }
+.case .tag { font-family: var(--mono); font-size: .76rem; color: var(--muted); }
+.answer { border-left: 3px solid var(--accent); padding: .25rem 0 .25rem 1rem; display: flex; flex-direction: column; gap: .5rem; font-size: .95rem; }
+.answer p, .answer ul { max-width: 70ch; }
+.note { font-size: .9rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: .75rem 1rem; max-width: 68ch; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 2rem; }
+.two > div { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 1.25rem; }
+@page { size: A4; margin: 12mm; }
+@media print {
+  html { font-size: 11px; }
+  body { font-size: 11px; }
+  .page { padding-block: 0; gap: 2rem; }
+  table, .diagram svg { min-width: 0; }
+  .case, figure, tr { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
+</style>
+
+<div class="page">
+
+<header>
+  <p class="eyebrow">Plano de arquitetura · resposta a incidentes · versão 2 · 29 nov 2026</p>
+  <h1>Grafo de Contexto de Segurança</h1>
+  <p class="lead">Um agente de IA recebe um alerta do Google SecOps e responde, em uma passada, de quem é o recurso ou a identidade envolvida, o que ela alcança, qual código roda ali e quais vulnerabilidades, falhas de postura e riscos já são conhecidos. A partir disso ele propõe um plano de atuação, citando a fonte de cada fato.</p>
+  <p class="muted">Este documento registra o que foi decidido, o que foi descartado e por quê, o que a primeira etapa do experimento já provou e o que vem a seguir.</p>
+</header>
+
+<section>
+  <h2>O que mudou desde a versão 1</h2>
+  <p>A versão 1, de 28 de novembro, propunha começar por uma conta AWS e pelo cenário de chave comprometida. Sem conta de cloud disponível, a primeira etapa foi feita com dados sintéticos e com o cenário do IP. Ela terminou e mudou três pontos do desenho. Depois disso entraram duas ideias novas: a descoberta automática de ontologia e um portal para revisá-la.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Tema</th><th>Versão 1</th><th>Versão 2</th></tr></thead>
+    <tbody>
+      <tr><td>Primeira entrega</td><td>Conta AWS real, cenário T1078.004</td><td>Etapa 1 com dados sintéticos e cenário do IP (T1071), <span class="pill p-ok">concluída</span>. Cartography e dados reais ficam para a etapa 2.</td></tr>
+      <tr><td>Endereço de rede</td><td>Identificado pelo IP</td><td>Identificado pela rede e pelo IP (<code>vpc-pagamentos-prod/10.20.3.17</code>). IPs privados se repetem entre redes.</td></tr>
+      <tr><td>BU de código</td><td>Só recursos tinham BU</td><td>Repositórios e imagens herdam a BU de quem executa o código (nível <code>execucao</code>). Achados abertos sem BU caíram de 68 para 7.</td></tr>
+      <tr><td>Herança</td><td>Dono e BU resolvidos juntos</td><td>Cada atributo sobe a hierarquia por conta própria.</td></tr>
+      <tr><td>Ontologia</td><td>Escrita à mão</td><td>Também proposta automaticamente a partir dos dados no Elastic, com aprovação humana. Change <code>descoberta-de-ontologia</code>.</td></tr>
+      <tr><td>Fontes</td><td>Adaptador como código</td><td>Adaptador declarativo em YAML por fonte, que uma proposta aprovada altera sem código novo.</td></tr>
+      <tr><td>Revisão</td><td>Pelo git</td><td>Portal com login para ver o grafo, testar propostas e aprová-las. A aprovação grava direto, com commit automático. Change <code>portal-de-ontologia</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>A ideia central</h2>
+  <p>O problema não é fazer join entre índices. É <strong>resolução de entidades</strong>: o mesmo recurso aparece como ARN no CSPM, hostname no scanner, IP no alerta e nome de projeto no Snyk. Enquanto cada fonte não apontar para um mesmo identificador, nenhuma consulta correlaciona nada.</p>
+  <p>A solução divide o trabalho em três armazenamentos, cada um respondendo a um tipo de pergunta, e põe uma ontologia pequena por cima como contrato comum.</p>
+  <div class="three">
+    <div class="store c-events"><span class="q">O que aconteceu?</span><h3>Google SecOps</h3><p>Eventos, detecções e histórico de atividade. Fica onde está e é consultado ao vivo. Nada é copiado.</p></div>
+    <div class="store c-graph"><span class="q">Como as coisas se ligam?</span><h3>Neo4j</h3><p>Recursos, identidades, escopos, repositórios e BUs, com as relações entre eles. É onde a correlação acontece.</p></div>
+    <div class="store c-facts"><span class="q">O que se sabe sobre cada coisa?</span><h3>Elastic</h3><p>Achados, incidentes e riscos em grande volume, com busca em texto, agregações, histórico e busca por semelhança.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Arquitetura</h2>
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 960 610" role="img" aria-label="O agente chama ferramentas que percorrem o grafo no Neo4j, filtram fatos por ID no Elastic e consultam o SecOps ao vivo. As fontes carregam o grafo e o Elastic por adaptadores, e a ontologia orienta tudo.">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+
+        <rect class="box" x="60" y="20" width="200" height="56" rx="6"/>
+        <text class="ttl" x="160" y="45" text-anchor="middle">Analista</text><text class="sub" x="160" y="63" text-anchor="middle">resposta a incidentes</text>
+        <rect class="box" x="360" y="20" width="240" height="56" rx="6" style="stroke:var(--accent);stroke-width:2"/>
+        <text class="ttl" x="480" y="45" text-anchor="middle">Agente de IA</text><text class="sub" x="480" y="63" text-anchor="middle">segue padrões ATT&amp;CK</text>
+        <rect class="box" x="700" y="20" width="200" height="56" rx="6"/>
+        <text class="ttl" x="800" y="45" text-anchor="middle">Plano de atuação</text><text class="sub" x="800" y="63" text-anchor="middle">com fonte de cada fato</text>
+        <line class="arr" x1="260" y1="48" x2="358" y2="48" marker-end="url(#ah)"/><text class="lbl" x="309" y="40" text-anchor="middle">alerta</text>
+        <line class="arr" x1="600" y1="48" x2="698" y2="48" marker-end="url(#ah)"/><text class="lbl" x="649" y="40" text-anchor="middle">responde</text>
+
+        <line class="arr" x1="480" y1="76" x2="480" y2="128" marker-end="url(#ah)"/><text class="lbl" x="490" y="107">chama</text>
+        <rect class="box" x="60" y="130" width="840" height="66" rx="6"/>
+        <text class="sub" x="76" y="151">Ferramentas do agente (servidor MCP)</text>
+        <text class="lbl" x="76" y="180" style="fill:currentColor">resolver_observavel</text>
+        <text class="lbl" x="262" y="180" style="fill:currentColor">percorrer</text>
+        <text class="lbl" x="382" y="180" style="fill:currentColor">buscar_fatos</text>
+        <text class="lbl" x="522" y="180" style="fill:currentColor">incidentes_parecidos</text>
+        <text class="lbl" x="722" y="180" style="fill:currentColor">atividade</text>
+
+        <line class="arr" x1="190" y1="196" x2="190" y2="258" marker-end="url(#ah)"/><text class="lbl" x="200" y="232">percorre (Cypher)</text>
+        <line class="arr" x1="480" y1="196" x2="480" y2="258" marker-end="url(#ah)"/><text class="lbl" x="490" y="232">filtra por ID</text>
+        <line class="arr" x1="770" y1="196" x2="770" y2="258" marker-end="url(#ah)"/><text class="lbl" x="780" y="232">consulta ao vivo</text>
+
+        <rect class="box b-graph" x="60" y="260" width="260" height="92" rx="6"/>
+        <text class="ttl t-graph" x="190" y="288" text-anchor="middle">Neo4j · topologia</text>
+        <text class="sub" x="190" y="310" text-anchor="middle">recursos, identidades, escopos,</text><text class="sub" x="190" y="327" text-anchor="middle">repos, BUs e suas relações</text>
+        <rect class="box b-facts" x="350" y="260" width="260" height="92" rx="6"/>
+        <text class="ttl t-facts" x="480" y="288" text-anchor="middle">Elastic · fatos e busca</text>
+        <text class="sub" x="480" y="310" text-anchor="middle">achados, incidentes, riscos,</text><text class="sub" x="480" y="327" text-anchor="middle">histórico, embeddings</text>
+        <rect class="box b-events" x="640" y="260" width="260" height="92" rx="6"/>
+        <text class="ttl t-events" x="770" y="288" text-anchor="middle">Google SecOps · eventos</text>
+        <text class="sub" x="770" y="310" text-anchor="middle">logs, detecções,</text><text class="sub" x="770" y="327" text-anchor="middle">atividade de identidades</text>
+
+        <line class="arr" x1="190" y1="418" x2="190" y2="354" marker-end="url(#ah)"/><text class="lbl" x="200" y="390">carrega</text>
+        <line class="arr" x1="480" y1="418" x2="480" y2="354" marker-end="url(#ah)"/><text class="lbl" x="490" y="390">carrega</text>
+        <line class="arr" x1="770" y1="418" x2="770" y2="354" marker-end="url(#ah)"/><text class="lbl" x="780" y="390">já envia</text>
+        <path class="arr dash" d="M370 420 L300 356" marker-end="url(#ah)"/><text class="lbl" x="290" y="408" text-anchor="end">permissões</text>
+
+        <rect class="box" x="60" y="420" width="260" height="92" rx="6"/>
+        <text class="ttl" x="190" y="446" text-anchor="middle">Cartography</text>
+        <text class="sub" x="190" y="466" text-anchor="middle">AWS, GCP, Azure, Kubernetes, GitHub</text>
+        <text class="ttl" x="190" y="492" text-anchor="middle">Planilha de BUs</text>
+        <rect class="box" x="350" y="420" width="260" height="92" rx="6"/>
+        <text class="ttl" x="480" y="446" text-anchor="middle">Integrações prontas</text>
+        <text class="sub" x="480" y="465" text-anchor="middle">Tenable Vuln. Mgmt, Snyk</text>
+        <text class="ttl" x="480" y="488" text-anchor="middle">Adaptadores próprios</text>
+        <text class="sub" x="480" y="505" text-anchor="middle">Tenable Cloud Sec., incidentes, riscos</text>
+        <rect class="box" x="640" y="420" width="260" height="92" rx="6"/>
+        <text class="ttl" x="770" y="458" text-anchor="middle">Clouds e sistemas</text>
+        <text class="sub" x="770" y="480" text-anchor="middle">logs que o SecOps já coleta</text>
+
+        <rect class="box dash" x="60" y="540" width="840" height="50" rx="6"/>
+        <text class="ttl" x="76" y="562">Ontologia versionada em git</text>
+        <text class="sub" x="76" y="580">tipos, chaves, relações, padrões e adaptadores por fonte. Cresce por propostas autodescobertas, aprovadas no portal.</text>
+      </svg>
+    </div>
+    <figcaption>O agente nunca fala direto com um banco. Ele chama ferramentas, e por isso o que está por baixo pode ser trocado sem mudar o agente. A linha tracejada indica que o Tenable Cloud Security também alimenta o grafo com as permissões efetivas das identidades.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>O modelo: entidades e relações</h2>
+  <p>A ontologia fala de conceitos, não de fornecedores. O agente pergunta por “recursos de dados que esta identidade alcança”; se é RDS ou Cloud SQL, quem sabe é o adaptador.</p>
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 960 350" role="img" aria-label="Do incidente chega-se à identidade, dela ao recurso, do recurso ao escopo e à BU. Do recurso chega-se também à imagem e ao repositório. Achados, incidentes e riscos são fatos guardados no Elastic e ligados por ID.">
+        <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <rect class="box b-facts" x="30" y="40" width="120" height="44" rx="6"/><text class="ttl" x="90" y="67" text-anchor="middle">Incidente</text>
+        <rect class="box b-graph" x="225" y="40" width="120" height="44" rx="6"/><text class="ttl" x="285" y="67" text-anchor="middle">Identidade</text>
+        <rect class="box b-graph" x="420" y="40" width="120" height="44" rx="6"/><text class="ttl" x="480" y="67" text-anchor="middle">Recurso</text>
+        <rect class="box b-graph" x="615" y="40" width="120" height="44" rx="6"/><text class="ttl" x="675" y="67" text-anchor="middle">Escopo</text>
+        <rect class="box b-graph" x="810" y="40" width="120" height="44" rx="6"/><text class="ttl" x="870" y="67" text-anchor="middle">BU</text>
+        <line class="arr" x1="150" y1="62" x2="223" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="187" y="54" text-anchor="middle">envolve</text>
+        <line class="arr" x1="345" y1="62" x2="418" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="382" y="54" text-anchor="middle">acessa</text>
+        <line class="arr" x1="540" y1="62" x2="613" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="577" y="54" text-anchor="middle">está em</text>
+        <line class="arr" x1="735" y1="62" x2="808" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="772" y="54" text-anchor="middle">é de</text>
+
+        <rect class="box b-graph" x="225" y="170" width="120" height="44" rx="6"/><text class="ttl" x="285" y="197" text-anchor="middle">Repo</text>
+        <rect class="box b-graph" x="420" y="170" width="120" height="44" rx="6"/><text class="ttl" x="480" y="197" text-anchor="middle">Imagem</text>
+        <rect class="box b-facts" x="600" y="170" width="150" height="44" rx="6"/><text class="ttl" x="675" y="197" text-anchor="middle">Postura e vulns</text>
+        <rect class="box b-facts" x="810" y="170" width="120" height="44" rx="6"/><text class="ttl" x="870" y="197" text-anchor="middle">Risco</text>
+        <rect class="box b-facts" x="210" y="280" width="150" height="44" rx="6"/><text class="ttl" x="285" y="307" text-anchor="middle">Achado de código</text>
+
+        <line class="arr" x1="460" y1="84" x2="460" y2="168" marker-end="url(#ah2)"/><text class="lbl" x="452" y="132" text-anchor="end">executa</text>
+        <line class="arr" x1="418" y1="192" x2="347" y2="192" marker-end="url(#ah2)"/><text class="lbl" x="382" y="184" text-anchor="middle">vem de</text>
+        <line class="arr" x1="510" y1="84" x2="640" y2="168" marker-end="url(#ah2)"/><text class="lbl" x="590" y="122">tem</text>
+        <line class="arr" x1="870" y1="84" x2="870" y2="168" marker-end="url(#ah2)"/><text class="lbl" x="880" y="132">tem</text>
+        <line class="arr" x1="285" y1="214" x2="285" y2="278" marker-end="url(#ah2)"/><text class="lbl" x="295" y="252">tem</text>
+
+        <rect class="box b-graph" x="560" y="290" width="16" height="16" rx="3"/><text class="sub" x="584" y="303">nó do grafo (Neo4j)</text>
+        <rect class="box b-facts" x="740" y="290" width="16" height="16" rx="3"/><text class="sub" x="764" y="303">fato no Elastic, ligado por ID</text>
+      </svg>
+    </div>
+    <figcaption>Toda relação guarda fonte, data de início e data de fim. Nada é apagado: um IP reatribuído ou uma vulnerabilidade corrigida ganha data de fim, para que incidentes passados possam ser reconstituídos.</figcaption>
+  </figure>
+  <div class="two">
+    <div>
+      <h3>Tipos abstratos</h3>
+      <ul>
+        <li><strong>Recurso</strong>: computação (VM, workload, função), dados (banco, bucket), rede.</li>
+        <li><strong>Identidade</strong>: humana, de workload (role, service account, service principal), credencial.</li>
+        <li><strong>Escopo</strong>: organização, pasta ou OU, conta, projeto ou assinatura, com pai e filho.</li>
+        <li><strong>Achado</strong>: de código, de postura, vulnerabilidade de infraestrutura.</li>
+        <li>Repo, Imagem, Serviço, BU, Incidente, Risco.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Chaves canônicas</h3>
+      <ul>
+        <li>Recursos e identidades de cloud: o ID nativo do provedor (ARN, nome completo de recurso no GCP, resource ID no Azure).</li>
+        <li>Imagem de container: o digest, nunca a tag.</li>
+        <li>Endereço de rede: a rede junto do IP, porque IPs privados se repetem entre VPCs.</li>
+        <li>Workload de Kubernetes, que não tem ID do provedor: cluster, namespace e nome.</li>
+        <li>Vulnerabilidades e técnicas: CVE, CWE e MITRE ATT&amp;CK.</li>
+        <li>Nomes de campos: Elastic Common Schema (ECS).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Ferramentas: o que foi escolhido e por quê</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Ferramenta</th><th>Situação</th><th>Papel</th><th>O que faz de melhor</th></tr></thead>
+    <tbody>
+      <tr><td>Google SecOps</td><td><span class="pill p-ok">mantido</span></td><td>SIEM, origem dos alertas</td><td>Guarda a telemetria e responde o que uma identidade ou máquina fez em um intervalo de tempo.</td></tr>
+      <tr><td>Elastic</td><td><span class="pill p-ok">escolhido</span></td><td>Fatos e busca</td><td>Grande volume de achados, agregação por BU, histórico, busca em texto e por semelhança, painéis no Kibana.</td></tr>
+      <tr><td>Neo4j</td><td><span class="pill p-ok">escolhido</span></td><td>Grafo de topologia</td><td>Percorrer 6 a 8 saltos em uma consulta só; Cypher é a linguagem de grafo que os modelos escrevem melhor.</td></tr>
+      <tr><td>Cartography</td><td><span class="pill p-test">a testar na etapa 2</span></td><td>Inventário multicloud</td><td>Já monta o grafo de AWS, GCP, Azure, Kubernetes e GitHub, incluindo relações de IAM. Grava só em Neo4j.</td></tr>
+      <tr><td>Ontologia leve</td><td><span class="pill p-ok">escolhido</span></td><td>Contrato comum, em git</td><td>Um arquivo define tipos, chaves e relações, e alimenta adaptadores, mappings e o contexto do agente.</td></tr>
+      <tr><td>Ferramentas via MCP</td><td><span class="pill p-ok">escolhido</span></td><td>Interface do agente</td><td>Poucas operações curadas no lugar de consultas livres. O agente não inventa joins.</td></tr>
+      <tr><td>MITRE ATT&amp;CK</td><td><span class="pill p-ok">escolhido</span></td><td>Seletor de investigação</td><td>Cada técnica aponta para um padrão: de qual entidade partir e quais saltos importam.</td></tr>
+      <tr><td>Snyk</td><td><span class="pill p-src">fonte</span></td><td>SAST e SCA</td><td>Achados de código por repositório. Entra pela integração pronta do Elastic.</td></tr>
+      <tr><td>Tenable Vuln. Mgmt</td><td><span class="pill p-src">fonte</span></td><td>Vulnerabilidades de infra</td><td>Vulnerabilidades e registros de ativos. Entra pela integração pronta do Elastic.</td></tr>
+      <tr><td>Tenable Cloud Security</td><td><span class="pill p-src">fonte</span></td><td>CSPM e permissões</td><td>Postura e permissões efetivas das identidades. Precisa de adaptador próprio; pode ser trocado pela Trend.</td></tr>
+      <tr><td>Planilha de BUs</td><td><span class="pill p-src">fonte</span></td><td>Dono e BU</td><td>Única fonte de responsabilidade hoje. Mais confiável no nível de projeto ou conta.</td></tr>
+      <tr><td>Dados sintéticos</td><td><span class="pill p-ok">em uso</span></td><td>Etapa 1</td><td>Gerador determinístico com duas clouds e defeitos plantados de propósito, mais um gabarito que permite testar as ferramentas.</td></tr>
+      <tr><td>Keycloak</td><td><span class="pill p-ok">escolhido</span></td><td>Login do portal no spike</td><td>OIDC local com papéis. Troca-se pelo SSO da empresa só por configuração.</td></tr>
+      <tr><td>FastAPI e React</td><td><span class="pill p-ok">escolhido</span></td><td>Portal</td><td>A API em Python reaproveita as ferramentas que já existem; o React com Cytoscape.js mostra o grafo e a travessia salto a salto.</td></tr>
+      <tr><td>Claude pela API</td><td><span class="pill p-ok">escolhido</span></td><td>Teste com agente</td><td>Com tool use, chama as mesmas ferramentas somente leitura e responde à pergunta de um caso, com e sem a proposta.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Considerado e não adotado</h3>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Alternativa</th><th>Situação</th><th>Por que ficou de fora</th></tr></thead>
+    <tbody>
+      <tr><td>Só Elastic, com índice de arestas</td><td><span class="pill p-no">descartado</span></td><td>Serve para 3 ou 4 saltos fixos. A cadeia real é mais longa e a travessia viraria uma consulta por salto, em código.</td></tr>
+      <tr><td>Agente montando joins em índices crus</td><td><span class="pill p-no">descartado</span></td><td>Lento, e o agente erra a correlação sem avisar.</td></tr>
+      <tr><td>RDF, OWL, SPARQL e triple store</td><td><span class="pill p-no">descartado</span></td><td>Tripla pura não carrega data nem fonte na ligação, e seria um terceiro banco. Ficam as ideias, não a pilha.</td></tr>
+      <tr><td>Motor de inferência (reasoner)</td><td><span class="pill p-no">descartado</span></td><td>As regras continuam existindo, mas são pré-calculadas na ingestão.</td></tr>
+      <tr><td>Elastic Graph API</td><td><span class="pill p-no">descartado</span></td><td>Explora coocorrência de termos; não percorre caminhos.</td></tr>
+      <tr><td>Embeddings para casar identificadores</td><td><span class="pill p-test">uso restrito</span></td><td>Só para sugerir candidatos. Nomes como <code>api-01</code> e <code>api-02</code> ficam quase idênticos.</td></tr>
+      <tr><td>Aprovação de ontologia por PR</td><td><span class="pill p-no">descartado</span></td><td>Dois passos até valer. A aprovação grava direto e o git guarda o histórico por commit automático.</td></tr>
+      <tr><td>Neo4j Browser embutido no portal</td><td><span class="pill p-no">descartado</span></td><td>A edição community não tem papéis, e o Browser daria acesso total ao banco. O portal fala só com a API.</td></tr>
+      <tr><td>Machine learning dentro do grafo</td><td><span class="pill p-no">descartado</span></td><td>A busca vetorial e por semelhança já existe no Elastic.</td></tr>
+      <tr><td>Inventários nativos dos provedores</td><td><span class="pill p-test">plano B</span></td><td>Completos e neutros, mas exigem três adaptadores. Entram se o Cartography não cobrir o ambiente.</td></tr>
+      <tr><td>Tags e estado do Terraform</td><td><span class="pill p-test">futuro</span></td><td>Seriam a melhor ponte entre recurso e repositório, mas os times ainda não usam.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Como o agente responde</h2>
+  <p>A ordem importa. A correlação acontece no grafo; o Elastic só recebe filtros simples por ID. É isso que tira do agente a parte em que ele mais erra.</p>
+  <ol class="steps">
+    <li><div><strong>Lê o alerta</strong>Extrai a técnica ATT&amp;CK e os observáveis: chave, service account, usuário, IP, domínio.</div></li>
+    <li><div><strong>Escolhe o padrão de investigação</strong>A técnica aponta para um padrão declarado na ontologia: de qual tipo de entidade partir e quais saltos percorrer.</div></li>
+    <li><div><strong>Resolve o observável</strong><code>resolver_observavel</code> transforma o valor do alerta em uma entidade com ID canônico.</div></li>
+    <li><div><strong>Percorre o grafo</strong><code>percorrer</code> devolve os IDs de tudo o que está ligado: recursos alcançados, escopo, BU, dono, repositórios.</div></li>
+    <li><div><strong>Busca os fatos</strong><code>buscar_fatos</code> filtra no Elastic por esses IDs: achados, riscos, incidentes anteriores.</div></li>
+    <li><div><strong>Confere a atividade</strong><code>atividade</code> consulta o SecOps para saber o que de fato foi feito.</div></li>
+    <li><div><strong>Procura precedentes</strong><code>incidentes_parecidos</code> traz casos semelhantes e o que os resolveu.</div></li>
+    <li><div><strong>Monta o plano</strong>Cada afirmação leva a fonte e o grau de confiança. O que foi inferido aparece como hipótese.</div></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Exemplos de perguntas</h2>
+  <p class="note">O caso T1071 foi executado na etapa 1 com dados sintéticos. Os outros são ilustrativos: mostram o formato esperado da resposta, não dados do ambiente.</p>
+
+  <div class="case">
+    <span class="tag">T1078.004 · Contas válidas em cloud · parte de Identidade</span>
+    <p class="ask">“O SecOps detectou uso anômalo de uma chave de acesso AWS. O que ela alcança e o que devemos fazer?”</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Passo</th><th>Onde</th><th>O que volta</th></tr></thead>
+      <tbody>
+        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>A chave pertence à role <code>svc-pagamentos</code>. Casamento por ID exato.</td></tr>
+        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>A role acessa um bucket, um banco e um workload na conta de produção. BU Pagamentos, dono herdado do nível de conta.</td></tr>
+        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td>O bucket tem achado de postura aberto (sem criptografia). O repositório do workload tem 2 vulnerabilidades críticas. Há um risco cadastrado de exposição de dados de clientes.</td></tr>
+        <tr><td><code>atividade</code></td><td>SecOps</td><td>Nas últimas 24h a chave listou e leu objetos do bucket a partir de um IP nunca visto.</td></tr>
+        <tr><td><code>incidentes_parecidos</code></td><td>Elastic</td><td>Dois incidentes anteriores de chave exposta e as ações que os encerraram.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="answer">
+      <p><strong>Resposta esperada do agente</strong></p>
+      <ul>
+        <li>Desativar a chave agora e emitir outra para <code>svc-pagamentos</code> <span class="muted">(fonte: grafo, ID exato)</span>.</li>
+        <li>Tratar o bucket como possivelmente exfiltrado: houve leitura a partir de IP desconhecido <span class="muted">(fonte: SecOps)</span> e ele está sem criptografia <span class="muted">(fonte: Tenable Cloud Security)</span>.</li>
+        <li>Avisar o responsável pela BU Pagamentos <span class="muted">(dono inferido pelo nível de conta, confirmar)</span>.</li>
+        <li>Reduzir a permissão da role: ela alcança o banco, mas não há registro de uso <span class="muted">(fonte: grafo e SecOps)</span>.</li>
+        <li>Vincular ao risco já cadastrado e seguir o roteiro do incidente anterior mais parecido.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="case">
+    <span class="tag">T1071 · Protocolo de camada de aplicação · parte de EnderecoRede · executado na etapa 1 com dados sintéticos</span>
+    <p class="ask">“O IP <code>10.20.3.17</code> da rede <code>vpc-pagamentos-prod</code> falou com um endereço suspeito às 03:12 de 20/11. Que máquina é essa e qual código roda nela?”</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Passo</th><th>Onde</th><th>O que voltou</th></tr></thead>
+      <tbody>
+        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>Naquele horário o IP era de um pod do workload <code>api-checkout</code>. Antes e depois, o mesmo IP foi de <code>worker-conciliacao</code> e de <code>api-antifraude</code>. Sem a rede, o comando aponta também <code>etl-vendas</code>, num projeto GCP, e pede a escolha.</td></tr>
+        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>Conta <code>pagamentos-prod</code> (AWS, produção), cluster <code>eks-pagamentos</code>, imagem com tag <code>1.8.2</code>, repositório <code>org-sintetica/api-checkout</code>, identidade <code>api-checkout-role</code>, que alcança <code>db-pagamentos</code> e <code>logs-centralizados</code>. BU Pagamentos, herdada do nível de conta.</td></tr>
+        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td><code>CVE-0000-10001</code> crítica, com exploit público e corrigida na <code>1.9.0</code>; o risco <code>RSK-SYNT-0001</code>; o incidente anterior <code>INC-SYNT-0001</code>.</td></tr>
+        <tr><td><code>atividade</code></td><td>SecOps</td><td>Fora da etapa 1, que não tem SecOps.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted">Foram 12 consultas ao grafo e 6 ao Elasticsearch, em menos de um segundo, e o resultado bateu com o gabarito do gerador.</p>
+    <div class="answer">
+      <p><strong>Resposta esperada do agente</strong></p>
+      <ul>
+        <li>Isolar o workload <code>api-checkout</code> e preservar o pod para análise.</li>
+        <li>Hipótese principal: exploração da dependência vulnerável. A produção roda a <code>1.8.2</code>, e a correção está na <code>1.9.0</code>.</li>
+        <li>Publicar a <code>1.9.0</code> e revisar o acesso de <code>api-checkout-role</code> a <code>db-pagamentos</code>.</li>
+        <li>Verificar os outros workloads que usam a mesma imagem <span class="muted">(o grafo lista todos pelo digest)</span>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="case">
+    <span class="tag">T1098 · Manipulação de conta · parte de Identidade</span>
+    <p class="ask">“Um usuário foi adicionado como administrador fora do processo. Quem fez isso e qual o impacto?”</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Passo</th><th>Onde</th><th>O que volta</th></tr></thead>
+      <tbody>
+        <tr><td><code>atividade</code></td><td>SecOps</td><td>Quem concedeu o privilégio, quando e de onde.</td></tr>
+        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>As duas identidades envolvidas e a quem pertencem.</td></tr>
+        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>O que o novo administrador passou a alcançar, por escopo e BU.</td></tr>
+        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td>Riscos cadastrados nas BUs afetadas e incidentes abertos com as mesmas identidades.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="answer">
+      <p><strong>Resposta esperada do agente</strong></p>
+      <ul>
+        <li>Remover o privilégio e suspender a identidade que o concedeu até a confirmação com o dono.</li>
+        <li>Listar o que foi feito com o privilégio novo desde a concessão.</li>
+        <li>Priorizar a revisão dos escopos com dados sensíveis entre os que ficaram alcançáveis.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="case">
+    <span class="tag">Sem incidente · pergunta de gestão</span>
+    <p class="ask">“Quais BUs têm mais achados críticos abertos, e como isso evoluiu no trimestre?”</p>
+    <div class="answer">
+      <p>Essa pergunta não precisa do grafo. Como a BU é gravada em cada achado na ingestão, o Elastic responde com uma agregação simples, e o mesmo dado alimenta um painel no Kibana. A resposta informa também quantos achados têm BU herdada em vez de direta.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Duas regras que sustentam a confiança</h2>
+  <div class="two">
+    <div>
+      <h3>Dono e BU por cascata</h3>
+      <p>Sem tags, procura-se o dono do mais específico para o mais geral, e grava-se de qual nível veio a resposta.</p>
+      <ol>
+        <li>No próprio recurso, casando <code>projeto + nome</code>.</li>
+        <li>No escopo: projeto, conta ou assinatura.</li>
+        <li>No agrupador: pasta, OU ou grupo de gestão.</li>
+        <li>Na organização, que vale só como contato de último recurso.</li>
+        <li>Se nada resolver, vai para a lista de pendências.</li>
+      </ol>
+      <p>Cada atributo sobe por conta própria: uma pasta com BU e sem dono passa a BU adiante e deixa o dono pendente. Repositórios e imagens herdam de quem executa o código, no nível <code>execucao</code>. Se mais de uma BU executa o mesmo código, todas são mantidas.</p>
+      <p class="muted">A mesma cascata serve para ambiente, criticidade e classificação de dados. A parcela de recursos resolvida em cada nível vira indicador de governança.</p>
+    </div>
+    <div>
+      <h3>Escada de correlação</h3>
+      <p>Quando o nome não bate com o ID, sobe-se um degrau por vez. Ligação inferida nunca entra como fato.</p>
+      <ol>
+        <li>ID exato.</li>
+        <li>Nome normalizado.</li>
+        <li>Semelhança de texto dentro do mesmo escopo.</li>
+        <li>Embedding, só para sugerir candidatos.</li>
+        <li>Uma pessoa confirma, e o vínculo vira apelido permanente.</li>
+      </ol>
+      <p class="muted">Em resposta a incidente, uma correlação errada custa mais do que uma correlação faltando. Embeddings ficam para o que fazem bem: incidentes parecidos e ligar a descrição de um risco aos achados que o materializam.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Etapa 1: o que os dados sintéticos provaram</h2>
+  <p>Os dados são inventados: uma organização AWS com cinco contas, uma GCP com três projetos, 27 recursos, 168 achados, 4 incidentes, 5 riscos e uma planilha de BUs com defeitos plantados. As respostas abaixo valem para o modelo e o fluxo, não para a qualidade dos dados reais.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Pergunta</th><th>Resposta</th><th>O que mudou no desenho</th></tr></thead>
+    <tbody>
+      <tr><td>A ontologia expressa o cenário sem tipos de fornecedor?</td><td><span class="pill p-ok">sim</span></td><td>Duas relações novas, <code>RODA_EM</code> e <code>USA_IDENTIDADE</code>. Workload ganhou ID composto.</td></tr>
+      <tr><td>IP com horário acha o recurso certo?</td><td><span class="pill p-ok">sim</span></td><td>Só com a rede ou a conta junto. O endereço passou a ser rede mais IP.</td></tr>
+      <tr><td>Um padrão em YAML guia a travessia sem código?</td><td><span class="pill p-ok">sim</span></td><td>T1071 e T1078.004 rodam na mesma função. O padrão ganhou <code>a_partir_de</code>, <code>sentido</code> e <code>ate</code>.</td></tr>
+      <tr><td>Grafo para correlação e Elastic para fatos funciona?</td><td><span class="pill p-ok">sim</span></td><td>68 de 127 achados abertos estavam sem BU por apontarem para código. Com a herança pela execução, ficaram 7, todos de um recurso que de fato não tem dono.</td></tr>
+      <tr><td>A cascata resolve a maioria e mostra o resto?</td><td><span class="pill p-ok">sim</span></td><td>BU de 26 dos 27 recursos resolvida, 19 no nível de conta ou projeto. As linhas da planilha que não casam vão para pendências.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Ficam para a etapa 2, com conta de cloud: cobertura do Cartography, casamento de IDs com Tenable e SecOps, cadeia do repositório ao cluster com dados reais, e o cenário de chave comprometida contra um incidente passado.</p>
+</section>
+
+<section>
+  <h2>Descoberta de ontologia</h2>
+  <p>Cada fonte nova só entra na correlação depois que alguém descobre quais campos são IDs, de que tipo e que ligações eles revelam. A descoberta faz a parte mecânica: lê as fontes no formato de origem, compara os valores com as entidades do grafo e propõe. Uma pessoa decide.</p>
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 960 300" role="img" aria-label="Ciclo da descoberta: fontes brutas no Elastic, perfil dos campos, casamento com o grafo, proposta com evidência e teste isolado; depois aprovação humana, commit automático, reprocessamento da fonte e uso nas próximas investigações.">
+        <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <rect class="box b-facts" x="20" y="40" width="160" height="70" rx="6"/><text class="ttl" x="100" y="70" text-anchor="middle">Fontes brutas</text><text class="sub" x="100" y="90" text-anchor="middle">índices bruto-* no Elastic</text>
+        <rect class="box" x="210" y="40" width="160" height="70" rx="6"/><text class="ttl" x="290" y="70" text-anchor="middle">Perfil</text><text class="sub" x="290" y="90" text-anchor="middle">forma e cardinalidade</text>
+        <rect class="box b-graph" x="400" y="40" width="160" height="70" rx="6"/><text class="ttl" x="480" y="70" text-anchor="middle">Casamento</text><text class="sub" x="480" y="90" text-anchor="middle">valores contra IDs do grafo</text>
+        <rect class="box" x="590" y="40" width="160" height="70" rx="6"/><text class="ttl" x="670" y="70" text-anchor="middle">Proposta</text><text class="sub" x="670" y="90" text-anchor="middle">diff, taxa, amostras</text>
+        <rect class="box dash" x="780" y="40" width="160" height="70" rx="6"/><text class="ttl" x="860" y="70" text-anchor="middle">Teste isolado</text><text class="sub" x="860" y="90" text-anchor="middle">arestas em_teste</text>
+        <line class="arr" x1="180" y1="75" x2="208" y2="75" marker-end="url(#ah3)"/>
+        <line class="arr" x1="370" y1="75" x2="398" y2="75" marker-end="url(#ah3)"/>
+        <line class="arr" x1="560" y1="75" x2="588" y2="75" marker-end="url(#ah3)"/>
+        <line class="arr" x1="750" y1="75" x2="778" y2="75" marker-end="url(#ah3)"/>
+        <line class="arr" x1="860" y1="110" x2="860" y2="178" marker-end="url(#ah3)"/><text class="lbl" x="870" y="148">pessoa decide</text>
+        <rect class="box" x="780" y="180" width="160" height="70" rx="6" style="stroke:var(--accent);stroke-width:2"/><text class="ttl" x="860" y="210" text-anchor="middle">Aprovação</text><text class="sub" x="860" y="230" text-anchor="middle">no portal ou no comando</text>
+        <rect class="box" x="590" y="180" width="160" height="70" rx="6"/><text class="ttl" x="670" y="210" text-anchor="middle">Commit automático</text><text class="sub" x="670" y="230" text-anchor="middle">autor: quem aprovou</text>
+        <rect class="box b-facts" x="400" y="180" width="160" height="70" rx="6"/><text class="ttl" x="480" y="210" text-anchor="middle">Reprocessa a fonte</text><text class="sub" x="480" y="230" text-anchor="middle">só a fonte afetada</text>
+        <rect class="box b-graph" x="210" y="180" width="160" height="70" rx="6"/><text class="ttl" x="290" y="210" text-anchor="middle">Próximas buscas</text><text class="sub" x="290" y="230" text-anchor="middle">sem código novo</text>
+        <line class="arr" x1="778" y1="215" x2="752" y2="215" marker-end="url(#ah3)"/>
+        <line class="arr" x1="588" y1="215" x2="562" y2="215" marker-end="url(#ah3)"/>
+        <line class="arr" x1="398" y1="215" x2="372" y2="215" marker-end="url(#ah3)"/>
+        <path class="arr dash" d="M210 215 L100 215 L100 112" marker-end="url(#ah3)"/><text class="lbl" x="110" y="160">novos dados</text>
+      </svg>
+    </div>
+    <figcaption>Nada da descoberta fica visível nas investigações antes da aprovação. Em teste, as arestas de uma proposta só aparecem para quem informa aquela proposta. Uma rejeição guarda o motivo, e a proposta não volta enquanto a evidência não mudar.</figcaption>
+  </figure>
+  <div class="two">
+    <div>
+      <h3>O que é descoberto</h3>
+      <ul>
+        <li><strong>Mapeamento de campo para tipo existente.</strong> Exemplo: <code>asset.cloud.instance_id</code> da Tenable traz <code>i-…</code>, e o grafo guarda o ARN. Casa pelo último trecho do ID.</li>
+        <li><strong>Relação entre entidades.</strong> Dois campos do mesmo documento apontam para entidades. Se a ontologia já tem a relação, a proposta é só a regra do adaptador. Se não tem, é uma relação nova, com os tipos e a cardinalidade observados.</li>
+        <li>Tipos abstratos novos e embeddings ficam fora: a descoberta só aponta para o que já existe.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Como se sabe que funciona</h3>
+      <ul>
+        <li><strong>Tirar e redescobrir.</strong> <code>USA_IDENTIDADE</code> e o mapeamento do projeto do Snyk são removidos de uma cópia da ontologia, e a descoberta precisa repropô-los.</li>
+        <li><strong>Fonte disfarçada.</strong> Uma fonte sintética com campos de nome opaco esconde um ID de workload e uma ligação de computação para banco que a ontologia não tem.</li>
+        <li><strong>Armadilhas.</strong> Um nome curto que casa com dois tipos tem de sair como ambíguo; um campo com dois valores e um número sem par não podem virar proposta.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Limite</th><th>Valor inicial</th><th>Para que serve</th></tr></thead>
+    <tbody>
+      <tr><td>Casamento para propor</td><td class="mono">80%</td><td>Abaixo disso o campo aparece como candidato fraco.</td></tr>
+      <tr><td>Casamento fraco</td><td class="mono">30%</td><td>Abaixo disso o campo nem é citado.</td></tr>
+      <tr><td>Valores distintos</td><td class="mono">5</td><td>Descarta campos como <code>ambiente = prod</code>.</td></tr>
+      <tr><td>Suporte de relação</td><td class="mono">5 documentos</td><td>Mínimo de documentos casados para propor uma ligação.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Os limites são palpites para os dados sintéticos e serão recalibrados quando a etapa 2 trouxer dados da Tenable e do Snyk.</p>
+</section>
+
+<section>
+  <h2>Portal de ontologia</h2>
+  <p>O portal é a interface de pessoa do mesmo ciclo. Nele se vê o grafo e a ontologia, se testa uma proposta com uma investigação de verdade e se decide. Ele usa as mesmas ferramentas que o agente vai usar, então o que se testa no portal é o que o agente enxerga.</p>
+  <figure>
+    <div class="diagram">
+      <svg viewBox="0 0 960 330" role="img" aria-label="O navegador autentica no Keycloak e chama a API do portal com o token. A API é a única porta para o Neo4j, o Elasticsearch, o repositório git e a API da Claude.">
+        <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <rect class="box" x="330" y="20" width="300" height="56" rx="6"/><text class="ttl" x="480" y="45" text-anchor="middle">Navegador · React</text><text class="sub" x="480" y="63" text-anchor="middle">grafo, travessia, propostas, casos</text>
+        <rect class="box" x="720" y="20" width="200" height="56" rx="6"/><text class="ttl" x="820" y="45" text-anchor="middle">Keycloak</text><text class="sub" x="820" y="63" text-anchor="middle">login OIDC e papéis</text>
+        <line class="arr" x1="630" y1="48" x2="718" y2="48" marker-end="url(#ah4)"/><text class="lbl" x="674" y="40" text-anchor="middle">login</text>
+        <line class="arr" x1="480" y1="76" x2="480" y2="118" marker-end="url(#ah4)"/><text class="lbl" x="490" y="102">token</text>
+        <rect class="box" x="40" y="120" width="880" height="66" rx="6" style="stroke:var(--accent);stroke-width:2"/>
+        <text class="sub" x="56" y="141">API do portal · FastAPI · valida papel e registra auditoria</text>
+        <text class="lbl" x="56" y="170" style="fill:currentColor">vizinhança · travessia · Cypher só leitura · propostas · casos · agente</text>
+        <line class="arr" x1="137" y1="186" x2="137" y2="238" marker-end="url(#ah4)"/>
+        <line class="arr" x1="362" y1="186" x2="362" y2="238" marker-end="url(#ah4)"/>
+        <line class="arr" x1="587" y1="186" x2="587" y2="238" marker-end="url(#ah4)"/>
+        <line class="arr" x1="812" y1="186" x2="812" y2="238" marker-end="url(#ah4)"/>
+        <text class="lbl" x="147" y="216">lê e marca em teste</text><text class="lbl" x="372" y="216">fatos e auditoria</text><text class="lbl" x="597" y="216">commit</text><text class="lbl" x="822" y="216">tool use</text>
+        <rect class="box b-graph" x="40" y="240" width="195" height="66" rx="6"/><text class="ttl t-graph" x="137" y="268" text-anchor="middle">Neo4j</text><text class="sub" x="137" y="288" text-anchor="middle">topologia</text>
+        <rect class="box b-facts" x="265" y="240" width="195" height="66" rx="6"/><text class="ttl t-facts" x="362" y="268" text-anchor="middle">Elasticsearch</text><text class="sub" x="362" y="288" text-anchor="middle">fatos, testes, auditoria</text>
+        <rect class="box" x="490" y="240" width="195" height="66" rx="6"/><text class="ttl" x="587" y="268" text-anchor="middle">Repositório git</text><text class="sub" x="587" y="288" text-anchor="middle">ontologia, propostas, casos</text>
+        <rect class="box dash" x="715" y="240" width="205" height="66" rx="6"/><text class="ttl" x="817" y="268" text-anchor="middle">API da Claude</text><text class="sub" x="817" y="288" text-anchor="middle">só no teste com agente</text>
+      </svg>
+    </div>
+    <figcaption>O navegador nunca fala direto com os bancos. A edição community do Neo4j não tem papéis, então a proteção fica toda na API. A API da Claude aparece tracejada porque recebe dados para fora do ambiente: com dados reais, isso precisa de aval de segurança.</figcaption>
+  </figure>
+
+  <h3>Testar uma proposta</h3>
+  <p>O teste roda a mesma investigação duas vezes, com e sem a proposta, e mostra a diferença salto a salto.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Salto do T1071</th><th>Sem a proposta</th><th>Com a proposta que recria <code>USA_IDENTIDADE</code></th></tr></thead>
+    <tbody>
+      <tr><td>recurso</td><td><code>api-checkout</code></td><td><code>api-checkout</code></td></tr>
+      <tr><td>identidade</td><td class="muted">nada</td><td><code>api-checkout-role</code> <span class="pill p-ok">novo</span></td></tr>
+      <tr><td>alcance</td><td class="muted">nada</td><td><code>db-pagamentos</code>, <code>logs-centralizados</code> <span class="pill p-ok">novo</span></td></tr>
+      <tr><td>achados do alcance</td><td class="muted">nada</td><td>os achados abertos dos dois recursos <span class="pill p-ok">novo</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Exemplo de como a comparação deve aparecer, montado a partir do gabarito sintético. O portal ainda não foi construído.</p>
+
+  <div class="two">
+    <div>
+      <h3>Três formas de julgar</h3>
+      <ul>
+        <li><strong>Caso com gabarito.</strong> Uma investigação conferida vira um caso salvo no git, com os IDs esperados por salto. O caso passa quando todos aparecem; IDs a mais são listados, mas não reprovam.</li>
+        <li><strong>Julgamento humano.</strong> “Faz sentido” ou “não faz”, com comentário, guardado na proposta.</li>
+        <li><strong>Agente com LLM.</strong> O Claude responde à pergunta do caso com e sem a proposta, usando só ferramentas de leitura. A proposta é fixada no servidor, e o agente não escolhe o que enxerga.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Proteções da aprovação</h3>
+      <ul>
+        <li>Três papéis cumulativos: leitor, testador e aprovador. Um aprovador basta.</li>
+        <li>A aprovação exige os casos rodados na versão vigente. Com algum caso falhando, só passa com justificativa, que fica registrada.</li>
+        <li>Quem aprova é a pessoa do token. Ela é a autora do commit e aparece no registro de auditoria.</li>
+        <li>O Cypher livre roda em transação de leitura, com tempo e linhas limitados. Isso ainda precisa ser confirmado no Neo4j community.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>O plano</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Etapa</th><th>Situação</th><th>O que entrega</th></tr></thead>
+    <tbody>
+      <tr><td>Etapa 1 do spike</td><td><span class="pill p-ok">concluída</span></td><td>Ontologia, dois padrões, validador, gerador sintético, cascata, carga, as três ferramentas e o comando de investigação. 47 testes.</td></tr>
+      <tr><td><code>descoberta-de-ontologia</code></td><td><span class="pill p-test">em implementação</span></td><td>Adaptadores declarativos, fontes brutas, descoberta de mapeamentos e de relações, propostas, teste isolado, aprovação com commit e avaliação contra gabarito. 31 tarefas.</td></tr>
+      <tr><td><code>portal-de-ontologia</code></td><td><span class="pill p-no">planejada</span></td><td>Login, visualização do grafo e da ontologia, testes em três níveis e revisão de propostas. 29 tarefas, depois da descoberta.</td></tr>
+      <tr><td>Etapa 2 do spike</td><td><span class="pill p-no">depende de conta de cloud</span></td><td>Cartography numa conta AWS real, planilha real, Tenable e Snyk no Elastic, casamento de IDs e o cenário de chave comprometida com um incidente passado.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Depois do experimento</h3>
+  <ol>
+    <li>Servidor MCP com as ferramentas e os primeiros padrões ATT&amp;CK, sobre a mesma camada de API do portal.</li>
+    <li>Adaptador do Tenable Cloud Security e do sistema interno de incidentes.</li>
+    <li>Busca de incidentes parecidos por embeddings no Elastic.</li>
+    <li>GCP e Azure, e os demais cenários, um por vez.</li>
+    <li>Cadastro de riscos, que deve nascer já usando os IDs canônicos.</li>
+  </ol>
+
+  <div class="two">
+    <div>
+      <h3>Riscos conhecidos</h3>
+      <ul>
+        <li>O Cartography pode não cobrir parte relevante do ambiente.</li>
+        <li>Os IDs podem não bater entre as fontes, o que encarece a correlação.</li>
+        <li>A planilha desatualizada pode atribuir dono errado.</li>
+        <li>A descoberta pode propor ligações por coincidência de valores; a evidência e os contraexemplos vão junto para quem revisa.</li>
+        <li>Aprovação direta, por uma pessoa, vale na hora. A proteção é o teste, e desfazer é reverter o commit e reprocessar a fonte.</li>
+        <li>O grafo concentra inventário, permissões e donos, então o acesso precisa ser restrito desde o início.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Em aberto</h3>
+      <ul>
+        <li>As permissões efetivas vêm melhor do Cartography ou do Tenable Cloud Security?</li>
+        <li>Os ativos do Tenable Vulnerability Management trazem o ID da instância na cloud?</li>
+        <li>Os alertas do SecOps trazem a conta, o projeto ou a rede do IP?</li>
+        <li>Quem mantém o código, para o dono dos achados do Snyk? Hoje o dono herdado é quem opera.</li>
+        <li>A auditoria do portal deve ir também para o SecOps quando sair do spike?</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>Decisões detalhadas em <code>openspec/changes/</code>: <code>spike-grafo-de-contexto</code> (etapas 1 e 2), <code>descoberta-de-ontologia</code> e <code>portal-de-ontologia</code>, cada uma com proposta, design e tarefas. Resultados da etapa 1 em <code>docs/spike/descobertas.md</code>.</footer>
+
+</div>

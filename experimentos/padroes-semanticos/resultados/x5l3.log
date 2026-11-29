@@ -1,0 +1,53 @@
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+Failed to convert Literal lexical form to value. Datatype=http://www.w3.org/2001/XMLSchema#dateTime, Converter=<built-in method fromisoformat of type object at 0xaab120>
+Traceback (most recent call last):
+  File "/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/rdflib/term.py", line 2262, in _castLexicalToPython
+    return conv_func(lexical)  # type: ignore[arg-type]
+ValueError: Invalid isoformat string: 'ontem'
+escrito /home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/ontologia/security-ext.linkml.yaml
+X5L3 pronto em 377.5s
+gravado em /home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/resultados/extensao.json

@@ -1,0 +1,3511 @@
+{
+    "$defs": {
+        "AccessLevel": {
+            "description": "",
+            "enum": [
+                "leitura",
+                "escrita",
+                "administracao"
+            ],
+            "title": "AccessLevel",
+            "type": "string"
+        },
+        "Accesses": {
+            "additionalProperties": false,
+            "description": "Permiss\u00e3o efetiva. \u00c9 o raio de impacto de uma identidade.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "level": {
+                    "$ref": "#/$defs/AccessLevel"
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "Accesses"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "level",
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "Accesses",
+            "type": "object"
+        },
+        "Affects": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "$ref": "#/$defs/Finding"
+                },
+                "type": {
+                    "enum": [
+                        "Affects"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "Affects",
+            "type": "object"
+        },
+        "AuthenticatesAs": {
+            "additionalProperties": false,
+            "description": "A credencial pertence a esta identidade.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "AuthenticatesAs"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "AuthenticatesAs",
+            "type": "object"
+        },
+        "BelongsTo": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "$ref": "#/$defs/OriginLevel"
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "BelongsTo"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since",
+                "origin_level"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "BelongsTo",
+            "type": "object"
+        },
+        "Bucket": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Bucket"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Bucket",
+            "type": "object"
+        },
+        "BuiltFrom": {
+            "additionalProperties": false,
+            "description": "Vem das labels OCI de origem gravadas pelo pipeline.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "BuiltFrom"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "BuiltFrom",
+            "type": "object"
+        },
+        "BusinessUnit": {
+            "additionalProperties": false,
+            "description": "Unidade de neg\u00f3cio.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "BusinessUnit"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "BusinessUnit",
+            "type": "object"
+        },
+        "CanAssume": {
+            "additionalProperties": false,
+            "description": "Assun\u00e7\u00e3o de role, impersonation, delega\u00e7\u00e3o.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "CanAssume"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "CanAssume",
+            "type": "object"
+        },
+        "ChildOf": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "ChildOf"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "ChildOf",
+            "type": "object"
+        },
+        "Cluster": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Cluster"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Cluster",
+            "type": "object"
+        },
+        "CodeFinding": {
+            "additionalProperties": false,
+            "description": "SAST e SCA.",
+            "title": "CodeFinding",
+            "type": "object"
+        },
+        "Compute": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Compute"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Compute",
+            "type": "object"
+        },
+        "Container": {
+            "additionalProperties": false,
+            "description": "One export of the graph.",
+            "properties": {
+                "nodes": {
+                    "items": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/$defs/Credential"
+                            },
+                            {
+                                "$ref": "#/$defs/Scope"
+                            },
+                            {
+                                "$ref": "#/$defs/BusinessUnit"
+                            },
+                            {
+                                "$ref": "#/$defs/Owner"
+                            },
+                            {
+                                "$ref": "#/$defs/Repository"
+                            },
+                            {
+                                "$ref": "#/$defs/Image"
+                            },
+                            {
+                                "$ref": "#/$defs/Service"
+                            },
+                            {
+                                "$ref": "#/$defs/NetworkAddress"
+                            },
+                            {
+                                "$ref": "#/$defs/HumanIdentity"
+                            },
+                            {
+                                "$ref": "#/$defs/WorkloadIdentity"
+                            },
+                            {
+                                "$ref": "#/$defs/Network"
+                            },
+                            {
+                                "$ref": "#/$defs/Database"
+                            },
+                            {
+                                "$ref": "#/$defs/Bucket"
+                            },
+                            {
+                                "$ref": "#/$defs/VirtualMachine"
+                            },
+                            {
+                                "$ref": "#/$defs/Workload"
+                            },
+                            {
+                                "$ref": "#/$defs/Function"
+                            },
+                            {
+                                "$ref": "#/$defs/Cluster"
+                            }
+                        ]
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "relationships": {
+                    "items": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/$defs/AuthenticatesAs"
+                            },
+                            {
+                                "$ref": "#/$defs/CanAssume"
+                            },
+                            {
+                                "$ref": "#/$defs/Accesses"
+                            },
+                            {
+                                "$ref": "#/$defs/LocatedIn"
+                            },
+                            {
+                                "$ref": "#/$defs/ChildOf"
+                            },
+                            {
+                                "$ref": "#/$defs/BelongsTo"
+                            },
+                            {
+                                "$ref": "#/$defs/OwnedBy"
+                            },
+                            {
+                                "$ref": "#/$defs/RunsImage"
+                            },
+                            {
+                                "$ref": "#/$defs/RunsOn"
+                            },
+                            {
+                                "$ref": "#/$defs/UsesIdentity"
+                            },
+                            {
+                                "$ref": "#/$defs/BuiltFrom"
+                            },
+                            {
+                                "$ref": "#/$defs/PartOf"
+                            },
+                            {
+                                "$ref": "#/$defs/HasAddress"
+                            }
+                        ]
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "title": "Container",
+            "type": "object"
+        },
+        "CorrelationStep": {
+            "description": "How an observable value becomes an entity. One step at a time, in this order.",
+            "enum": [
+                "id_exato",
+                "nome_normalizado",
+                "semelhanca_de_texto_no_mesmo_escopo",
+                "embedding_apenas_candidatos",
+                "confirmacao_humana"
+            ],
+            "title": "CorrelationStep",
+            "type": "string"
+        },
+        "Credential": {
+            "additionalProperties": false,
+            "description": "Chave de acesso, chave de service account, segredo de cliente.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "credential_type": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Credential"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Credential",
+            "type": "object"
+        },
+        "DataStore": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "DataStore"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "DataStore",
+            "type": "object"
+        },
+        "Database": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Database"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Database",
+            "type": "object"
+        },
+        "Entity": {
+            "additionalProperties": false,
+            "description": "Anything stored as a node of the graph.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Entity"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Entity",
+            "type": "object"
+        },
+        "FactRelationship": {
+            "additionalProperties": false,
+            "description": "Stored as the target ID inside the Elasticsearch document.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "FactRelationship"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "FactRelationship",
+            "type": "object"
+        },
+        "Finding": {
+            "additionalProperties": false,
+            "description": "",
+            "title": "Finding",
+            "type": "object"
+        },
+        "Function": {
+            "additionalProperties": false,
+            "description": "Serverless.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Function"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Function",
+            "type": "object"
+        },
+        "GraphRelationship": {
+            "additionalProperties": false,
+            "description": "Stored as an edge in Neo4j.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "GraphRelationship"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "GraphRelationship",
+            "type": "object"
+        },
+        "HasAddress": {
+            "additionalProperties": false,
+            "description": "Sempre com desde e ate. IP de pod dura minutos.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "HasAddress"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "HasAddress",
+            "type": "object"
+        },
+        "HumanIdentity": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "HumanIdentity"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "HumanIdentity",
+            "type": "object"
+        },
+        "Identity": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Identity"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Identity",
+            "type": "object"
+        },
+        "Image": {
+            "additionalProperties": false,
+            "description": "Imagem de container. A chave \u00e9 o digest, nunca a tag.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "digest": {
+                    "type": "string"
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "tag": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Image"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "digest",
+                "id"
+            ],
+            "title": "Image",
+            "type": "object"
+        },
+        "Incident": {
+            "additionalProperties": false,
+            "description": "",
+            "title": "Incident",
+            "type": "object"
+        },
+        "InfraVulnerability": {
+            "additionalProperties": false,
+            "description": "Vulnerabilidade em host ou imagem.",
+            "title": "InfraVulnerability",
+            "type": "object"
+        },
+        "InheritableAttribute": {
+            "description": "Attributes resolved in cascade: resource, scope, group, organization.",
+            "enum": [
+                "dono",
+                "bu",
+                "ambiente",
+                "criticidade",
+                "classificacao_de_dados"
+            ],
+            "title": "InheritableAttribute",
+            "type": "string"
+        },
+        "Involves": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "$ref": "#/$defs/Incident"
+                },
+                "type": {
+                    "enum": [
+                        "Involves"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "Involves",
+            "type": "object"
+        },
+        "LocatedIn": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "LocatedIn"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "LocatedIn",
+            "type": "object"
+        },
+        "Network": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Network"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Network",
+            "type": "object"
+        },
+        "NetworkAddress": {
+            "additionalProperties": false,
+            "description": "IP ou hostname dentro de uma rede (VPC, VNet). A chave \u00e9 \"rede/valor\", porque IPs privados se repetem entre redes. O v\u00ednculo com o recurso \u00e9 sempre temporal.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "network": {
+                    "type": "string"
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "NetworkAddress"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "value": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "network",
+                "value",
+                "id"
+            ],
+            "title": "NetworkAddress",
+            "type": "object"
+        },
+        "OriginLevel": {
+            "description": "",
+            "enum": [
+                "direto",
+                "escopo",
+                "agrupador",
+                "organizacao",
+                "execucao"
+            ],
+            "title": "OriginLevel",
+            "type": "string"
+        },
+        "OwnedBy": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "$ref": "#/$defs/OriginLevel"
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "OwnedBy"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since",
+                "origin_level"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "OwnedBy",
+            "type": "object"
+        },
+        "Owner": {
+            "additionalProperties": false,
+            "description": "Pessoa ou time dono de algo.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Owner"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Owner",
+            "type": "object"
+        },
+        "PartOf": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "PartOf"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "PartOf",
+            "type": "object"
+        },
+        "PostureFinding": {
+            "additionalProperties": false,
+            "description": "CSPM.",
+            "title": "PostureFinding",
+            "type": "object"
+        },
+        "RefersTo": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "$ref": "#/$defs/Risk"
+                },
+                "type": {
+                    "enum": [
+                        "RefersTo"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "RefersTo",
+            "type": "object"
+        },
+        "Relationship": {
+            "additionalProperties": false,
+            "description": "A link between two entities. Nothing is deleted: what stops being true gets an end date.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "Relationship"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "Relationship",
+            "type": "object"
+        },
+        "Repository": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Repository"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "url": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "url",
+                "id"
+            ],
+            "title": "Repository",
+            "type": "object"
+        },
+        "Resource": {
+            "additionalProperties": false,
+            "description": "Qualquer coisa provisionada em cloud. A chave \u00e9 o ID nativo do provedor (ARN na AWS, nome completo de recurso no GCP, resource ID no Azure), sempre junto de cloud.provider.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Resource"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Resource",
+            "type": "object"
+        },
+        "Risk": {
+            "additionalProperties": false,
+            "description": "",
+            "title": "Risk",
+            "type": "object"
+        },
+        "RunsImage": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "RunsImage"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "RunsImage",
+            "type": "object"
+        },
+        "RunsOn": {
+            "additionalProperties": false,
+            "description": "",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "RunsOn"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "RunsOn",
+            "type": "object"
+        },
+        "Scope": {
+            "additionalProperties": false,
+            "description": "Cont\u00eainer da hierarquia do provedor. O atributo \"nivel\" diz qual: organizacao, agrupador (pasta, OU, grupo de gest\u00e3o) ou escopo (conta, projeto, assinatura).",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "level": {
+                    "$ref": "#/$defs/ScopeLevel"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Scope"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "level",
+                "id"
+            ],
+            "title": "Scope",
+            "type": "object"
+        },
+        "ScopeLevel": {
+            "description": "",
+            "enum": [
+                "organizacao",
+                "agrupador",
+                "escopo"
+            ],
+            "title": "ScopeLevel",
+            "type": "string"
+        },
+        "Service": {
+            "additionalProperties": false,
+            "description": "Agrupamento l\u00f3gico de recursos e reposit\u00f3rios.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Service"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Service",
+            "type": "object"
+        },
+        "Storage": {
+            "description": "",
+            "enum": [
+                "Graph",
+                "Facts",
+                "Events"
+            ],
+            "title": "Storage",
+            "type": "string"
+        },
+        "UsesIdentity": {
+            "additionalProperties": false,
+            "description": "Identidade com que a computa\u00e7\u00e3o age (instance profile, service account do workload). \u00c9 por ela que uma m\u00e1quina comprometida alcan\u00e7a outros recursos.",
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "inferido"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "properties": {
+                "confidence": {
+                    "description": "De 0 a 1. Obrigat\u00f3ria quando a fonte \u00e9 \"inferido\".",
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "object": {
+                    "type": "string"
+                },
+                "ontology_version": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "origin_level": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OriginLevel"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "pod": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "rule": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "since": {
+                    "description": "In\u00edcio da validade.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).",
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "type": {
+                    "enum": [
+                        "UsesIdentity"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "until": {
+                    "description": "Fim da validade. Vazio enquanto valer.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "subject",
+                "object",
+                "source",
+                "since"
+            ],
+            "then": {
+                "properties": {
+                    "confidence": {}
+                },
+                "required": [
+                    "confidence"
+                ]
+            },
+            "title": "UsesIdentity",
+            "type": "object"
+        },
+        "VirtualMachine": {
+            "additionalProperties": false,
+            "description": "",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "VirtualMachine"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "VirtualMachine",
+            "type": "object"
+        },
+        "Workload": {
+            "additionalProperties": false,
+            "description": "Carga em Kubernetes (deployment, statefulset) e seus pods.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "Workload"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "Workload",
+            "type": "object"
+        },
+        "WorkloadIdentity": {
+            "additionalProperties": false,
+            "description": "Role, service account, service principal, managed identity.",
+            "properties": {
+                "cloud_provider": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "environment": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Canonical ID. For cloud resources, the provider's native ID.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "scope_name": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "synthetic": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                },
+                "type": {
+                    "enum": [
+                        "WorkloadIdentity"
+                    ],
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "title": "WorkloadIdentity",
+            "type": "object"
+        }
+    },
+    "$id": "https://example.org/security",
+    "$schema": "https://json-schema.org/draft/2019-09/schema",
+    "additionalProperties": false,
+    "description": "One export of the graph.",
+    "metamodel_version": "1.12.0",
+    "properties": {
+        "nodes": {
+            "items": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/Credential"
+                    },
+                    {
+                        "$ref": "#/$defs/Scope"
+                    },
+                    {
+                        "$ref": "#/$defs/BusinessUnit"
+                    },
+                    {
+                        "$ref": "#/$defs/Owner"
+                    },
+                    {
+                        "$ref": "#/$defs/Repository"
+                    },
+                    {
+                        "$ref": "#/$defs/Image"
+                    },
+                    {
+                        "$ref": "#/$defs/Service"
+                    },
+                    {
+                        "$ref": "#/$defs/NetworkAddress"
+                    },
+                    {
+                        "$ref": "#/$defs/HumanIdentity"
+                    },
+                    {
+                        "$ref": "#/$defs/WorkloadIdentity"
+                    },
+                    {
+                        "$ref": "#/$defs/Network"
+                    },
+                    {
+                        "$ref": "#/$defs/Database"
+                    },
+                    {
+                        "$ref": "#/$defs/Bucket"
+                    },
+                    {
+                        "$ref": "#/$defs/VirtualMachine"
+                    },
+                    {
+                        "$ref": "#/$defs/Workload"
+                    },
+                    {
+                        "$ref": "#/$defs/Function"
+                    },
+                    {
+                        "$ref": "#/$defs/Cluster"
+                    }
+                ]
+            },
+            "type": [
+                "array",
+                "null"
+            ]
+        },
+        "relationships": {
+            "items": {
+                "anyOf": [
+                    {
+                        "$ref": "#/$defs/AuthenticatesAs"
+                    },
+                    {
+                        "$ref": "#/$defs/CanAssume"
+                    },
+                    {
+                        "$ref": "#/$defs/Accesses"
+                    },
+                    {
+                        "$ref": "#/$defs/LocatedIn"
+                    },
+                    {
+                        "$ref": "#/$defs/ChildOf"
+                    },
+                    {
+                        "$ref": "#/$defs/BelongsTo"
+                    },
+                    {
+                        "$ref": "#/$defs/OwnedBy"
+                    },
+                    {
+                        "$ref": "#/$defs/RunsImage"
+                    },
+                    {
+                        "$ref": "#/$defs/RunsOn"
+                    },
+                    {
+                        "$ref": "#/$defs/UsesIdentity"
+                    },
+                    {
+                        "$ref": "#/$defs/BuiltFrom"
+                    },
+                    {
+                        "$ref": "#/$defs/PartOf"
+                    },
+                    {
+                        "$ref": "#/$defs/HasAddress"
+                    }
+                ]
+            },
+            "type": [
+                "array",
+                "null"
+            ]
+        }
+    },
+    "title": "security",
+    "type": "object",
+    "version": "0.1.0"
+}
+

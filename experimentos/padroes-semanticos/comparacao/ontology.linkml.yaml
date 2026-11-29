@@ -1,0 +1,366 @@
+# Security Context Graph ontology, in LinkML with our extension.
+# What is inside `annotations` is ours and is declared in ../ontologia/extension.linkml.yaml.
+
+id: https://example.org/security
+name: security
+title: Security Context Graph ontology
+version: 0.1.0
+prefixes: {sec: 'https://example.org/security#', linkml: 'https://w3id.org/linkml/'}
+default_prefix: sec
+default_range: string
+imports: ['linkml:types']
+
+annotations:
+  definitions:
+    value: {critical_finding: to_be_defined, exposed_resource: to_be_defined, active_incident: to_be_defined}
+
+slots:
+  id: {identifier: true, description: 'Canonical ID. For cloud resources, the provider''s native ID.'}
+  type: {designates_type: true, range: string}
+  name: {}
+  environment: {}
+  cloud_provider: {}
+  scope_name: {}
+  synthetic: {range: boolean}
+  subject: {range: Entity, required: true, relational_role: SUBJECT}
+  object: {range: Entity, required: true, relational_role: OBJECT}
+  source:
+    required: true
+    description: System of origin (cartography, spreadsheet, tenable_cs, inferred, human).
+    annotations: {every_edge: true}
+  since:
+    range: datetime
+    required: true
+    description: Start of validity.
+    annotations: {every_edge: true}
+  until:
+    range: datetime
+    description: End of validity. Empty while it holds.
+    annotations: {every_edge: true}
+  confidence:
+    range: float
+    minimum_value: 0
+    maximum_value: 1
+    description: From 0 to 1. Required when the source is "inferred".
+    annotations: {every_edge: true}
+  origin_level: {range: OriginLevel}
+  pod: {}
+  rule: {}
+  ontology_version: {}
+
+enums:
+  ScopeLevel:
+    permissible_values:
+      organization: {}
+      group: {}
+      scope: {}
+  AccessLevel:
+    permissible_values:
+      read: {}
+      write: {}
+      admin: {}
+  OriginLevel:
+    permissible_values:
+      direct: {}
+      scope: {}
+      group: {}
+      organization: {}
+      execution: {}
+  Storage:
+    permissible_values:
+      Graph: {description: 'Neo4j. Topology, that is, entities and the relationships between them.'}
+      Facts: {description: 'Elastic. High-volume documents, linked to the graph by the canonical ID.'}
+      Events: {description: 'Google SecOps. Queried live, never copied.'}
+  CorrelationStep:
+    description: How an observable value becomes an entity. One step at a time, in this order.
+    permissible_values:
+      exact_id: {}
+      normalized_name: {}
+      text_similarity_in_same_scope: {}
+      embedding_candidates_only: {}
+      human_confirmation: {}
+  InheritableAttribute:
+    description: 'Attributes resolved in cascade: resource, scope, group, organization.'
+    comments: [The most specific wins., Each attribute climbs the hierarchy on its own., Image and Repository
+        inherit from the resources that run the code (level execution). Diverging values are all kept.,
+      A resource name is matched inside the scope (scope + name)., The "organization" level is only a
+        last-resort contact., What does not resolve goes to the pending list.]
+    permissible_values:
+      owner: {}
+      business_unit: {}
+      environment: {}
+      criticality: {}
+      data_classification: {}
+
+classes:
+  Entity:
+    abstract: true
+    description: Anything stored as a node of the graph.
+    slots: [id, type, name, environment, cloud_provider, scope_name, synthetic]
+
+  # --- Resources ---
+  Resource:
+    is_a: Entity
+    abstract: true
+    description: Anything provisioned in a cloud. The key is the provider's native ID (ARN on AWS, full
+      resource name on GCP, resource ID on Azure), always together with cloud.provider.
+    annotations: {storage: Graph, key_description: provider_id}
+  Compute: {is_a: Resource, abstract: true}
+  VirtualMachine: {is_a: Compute}
+  Workload: {is_a: Compute, description: 'Kubernetes workload (deployment, statefulset) and its pods.'}
+  Function: {is_a: Compute, description: Serverless.}
+  Cluster: {is_a: Compute}
+  DataStore: {is_a: Resource, abstract: true}
+  Database: {is_a: DataStore}
+  Bucket: {is_a: DataStore}
+  Network: {is_a: Resource}
+
+  # --- Identities ---
+  Identity:
+    is_a: Entity
+    abstract: true
+    annotations: {storage: Graph, key_description: provider_id}
+  HumanIdentity: {is_a: Identity}
+  WorkloadIdentity: {is_a: Identity, description: 'Role, service account, service principal, managed identity.'}
+  Credential:
+    is_a: Entity
+    description: Access key, service account key, client secret.
+    annotations: {storage: Graph, key_description: credential_id}
+    attributes:
+      credential_type: {}
+
+  # --- Organization ---
+  Scope:
+    is_a: Entity
+    description: 'Container in the provider''s hierarchy. The "level" attribute says which: organization,
+      group (folder, OU, management group) or scope (account, project, subscription).'
+    annotations: {storage: Graph, key_description: provider_id}
+    attributes:
+      level: {range: ScopeLevel, required: true}
+  BusinessUnit:
+    is_a: Entity
+    description: Business unit.
+    annotations: {storage: Graph, key_description: bu_code}
+  Owner:
+    is_a: Entity
+    description: Person or team that owns something.
+    annotations: {storage: Graph, key_description: email_or_team_id}
+
+  # --- Code ---
+  Repository:
+    is_a: Entity
+    annotations: {storage: Graph, key_description: canonical_url}
+    attributes:
+      url: {required: true}
+    unique_keys:
+      repository_key:
+        unique_key_slots: [url]
+  Image:
+    is_a: Entity
+    description: Container image. The key is the digest, never the tag.
+    annotations: {storage: Graph, key_description: digest}
+    attributes:
+      digest: {required: true}
+      tag: {}
+    unique_keys:
+      image_key:
+        unique_key_slots: [digest]
+  Service:
+    is_a: Entity
+    description: Logical grouping of resources and repositories.
+    annotations: {storage: Graph, key_description: service_name}
+
+  # --- Observable network ---
+  NetworkAddress:
+    is_a: Entity
+    description: IP or hostname inside a network (VPC, VNet). The key is "network/value", because private
+      IPs repeat across networks. The link to the resource is always temporal.
+    annotations: {storage: Graph, key_description: network_and_value}
+    attributes:
+      network: {required: true}
+      value: {required: true}
+    unique_keys:
+      network_address_key:
+        unique_key_slots: [network, value]
+
+  # --- Facts (Elastic) ---
+  Finding:
+    abstract: true
+    annotations: {storage: Facts, key_description: source_id, index: findings}
+  CodeFinding: {is_a: Finding, description: SAST and SCA.}
+  PostureFinding: {is_a: Finding, description: CSPM.}
+  InfraVulnerability: {is_a: Finding, description: Vulnerability in a host or image.}
+  Incident:
+    annotations: {storage: Facts, key_description: incident_id, index: incidents}
+  Risk:
+    annotations: {storage: Facts, key_description: risk_id, index: risks}
+
+  # --- Relationships: what every one of them carries ---
+  Relationship:
+    abstract: true
+    represents_relationship: true
+    description: 'A link between two entities. Nothing is deleted: what stops being true gets an end date.'
+    slots: [type, subject, object, source, since, until, confidence, origin_level, pod, rule, ontology_version]
+    rules:
+    - description: An inferred relationship must say how confident it is.
+      preconditions:
+        slot_conditions:
+          source: {equals_string: inferred}
+      postconditions:
+        slot_conditions:
+          confidence: {required: true}
+  GraphRelationship: {is_a: Relationship, abstract: true, description: Stored as an edge in Neo4j.}
+  FactRelationship: {is_a: Relationship, abstract: true, description: Stored as the target ID inside the
+      Elasticsearch document.}
+
+  # --- Relationships stored in the graph ---
+  AuthenticatesAs:
+    is_a: GraphRelationship
+    description: The credential belongs to this identity.
+    slot_usage:
+      subject: {range: Credential}
+      object: {range: Identity}
+    annotations: {storage: Graph}
+  CanAssume:
+    is_a: GraphRelationship
+    description: Role assumption, impersonation, delegation.
+    slot_usage:
+      subject: {range: Identity}
+      object: {range: Identity}
+    annotations: {storage: Graph}
+  Accesses:
+    is_a: GraphRelationship
+    description: Effective permission. It is the blast radius of an identity.
+    slot_usage:
+      subject: {range: Identity}
+      object: {range: Resource}
+    annotations: {storage: Graph}
+    attributes:
+      level: {range: AccessLevel, required: true}
+  LocatedIn:
+    is_a: GraphRelationship
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Identity}
+      object: {range: Scope}
+    annotations: {storage: Graph}
+  ChildOf:
+    is_a: GraphRelationship
+    slot_usage:
+      subject: {range: Scope}
+      object: {range: Scope}
+    annotations: {storage: Graph, transitive: true}
+  BelongsTo:
+    is_a: GraphRelationship
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Scope}
+        - {range: Image}
+        - {range: Repository}
+      object: {range: BusinessUnit}
+      origin_level: {required: true}
+    annotations: {storage: Graph}
+  OwnedBy:
+    is_a: GraphRelationship
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Scope}
+        - {range: Image}
+        - {range: Repository}
+        - {range: Service}
+      object: {range: Owner}
+      origin_level: {required: true}
+    annotations: {storage: Graph}
+  RunsImage:
+    is_a: GraphRelationship
+    slot_usage:
+      subject: {range: Compute}
+      object: {range: Image}
+    annotations: {storage: Graph}
+  RunsOn:
+    is_a: GraphRelationship
+    slot_usage:
+      subject: {range: Workload}
+      object: {range: Cluster}
+    annotations: {storage: Graph}
+  UsesIdentity:
+    is_a: GraphRelationship
+    description: Identity the compute acts as (instance profile, workload service account). It is how
+      a compromised machine reaches other resources.
+    slot_usage:
+      subject: {range: Compute}
+      object: {range: Identity}
+    annotations: {storage: Graph}
+  BuiltFrom:
+    is_a: GraphRelationship
+    description: Comes from the OCI source labels written by the pipeline.
+    slot_usage:
+      subject: {range: Image}
+      object: {range: Repository}
+    annotations: {storage: Graph}
+  PartOf:
+    is_a: GraphRelationship
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Repository}
+      object: {range: Service}
+    annotations: {storage: Graph}
+  HasAddress:
+    is_a: GraphRelationship
+    description: Always with since and until. A pod IP lasts minutes.
+    slot_usage:
+      subject: {range: Resource}
+      object: {range: NetworkAddress}
+    annotations: {storage: Graph}
+
+  # --- Relationships of facts (the Elastic document keeps the target ID) ---
+  Affects:
+    is_a: FactRelationship
+    slot_usage:
+      subject: {range: Finding}
+      object:
+        any_of:
+        - {range: Resource}
+        - {range: Repository}
+        - {range: Image}
+    annotations: {storage: Facts}
+  Involves:
+    is_a: FactRelationship
+    slot_usage:
+      subject: {range: Incident}
+      object:
+        any_of:
+        - {range: Identity}
+        - {range: Credential}
+        - {range: Resource}
+        - {range: NetworkAddress}
+    annotations: {storage: Facts}
+  RefersTo:
+    is_a: FactRelationship
+    slot_usage:
+      subject: {range: Risk}
+      object:
+        any_of:
+        - {range: BusinessUnit}
+        - {range: Service}
+        - {range: Resource}
+    annotations: {storage: Facts}
+  # --- Approved by proposal ---
+  # Relationships added by approving discovery proposals.
+  # The tool adds each one right below this line.
+
+  # --- One export of the graph, used by the validators ---
+  Container:
+    tree_root: true
+    description: One export of the graph.
+    attributes:
+      nodes: {range: Entity, multivalued: true, inlined_as_list: true}
+      relationships: {range: GraphRelationship, multivalued: true, inlined_as_list: true}

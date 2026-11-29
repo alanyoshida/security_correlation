@@ -1,0 +1,660 @@
+<title>Padrões semânticos na ontologia</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: documento de uma coluna (max 60rem), secoes separadas por espaco; cor so carrega significado:
+   violeta = grafo, verde-azulado = fatos no Elastic, ambar = eventos no SecOps. */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --fg: #1a2030; --muted: #5a6478; --line: #d9dde5;
+  --accent: #2f4fd8; --graph: #7a3fc4; --facts: #0d7f78; --events: #a85a08;
+  --ok: #1b7a3d; --code-bg: #eceef3;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151c; --surface: #1a1f2a; --fg: #e6e9f0; --muted: #9aa4b8; --line: #2c3443;
+    --accent: #8ea2ff; --graph: #b990f5; --facts: #4cc9bd; --events: #f0a24a;
+    --ok: #5fd08a; --code-bg: #232a38; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151c; --surface: #1a1f2a; --fg: #e6e9f0; --muted: #9aa4b8; --line: #2c3443;
+  --accent: #8ea2ff; --graph: #b990f5; --facts: #4cc9bd; --events: #f0a24a;
+  --ok: #5fd08a; --code-bg: #232a38; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.6; }
+.page { max-width: 60rem; margin: 0 auto; padding-block: 3rem 5rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 3.5rem; }
+header { display: flex; flex-direction: column; gap: 1rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.9rem); line-height: 1.1; margin: 0; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: 1.55rem; line-height: 1.2; margin: 0; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+h3 { font-size: 1.08rem; margin: 0; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.lead { font-size: 1.15rem; color: var(--fg); }
+.muted { color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
+ul, ol { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: .4rem; max-width: 68ch; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.store { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 6px; padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.store .q { font-size: 1.05rem; font-weight: 600; color: var(--c); }
+.store p { font-size: .95rem; }
+.c-graph { --c: var(--graph); } .c-facts { --c: var(--facts); } .c-events { --c: var(--events); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .93rem; min-width: 38rem; }
+th, td { text-align: left; vertical-align: top; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
+th { font-family: var(--mono); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.pill { display: inline-block; font-family: var(--mono); font-size: .72rem; padding: .12rem .5rem; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.p-ok { color: var(--ok); } .p-test { color: var(--events); } .p-no { color: var(--muted); } .p-src { color: var(--accent); }
+figure { margin: 0; display: flex; flex-direction: column; gap: .75rem; }
+figcaption { font-size: .9rem; color: var(--muted); max-width: 68ch; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 44rem; height: auto; color: var(--fg); font-family: var(--sans); }
+svg text { fill: currentColor; }
+svg .sub { fill: var(--muted); font-size: 12px; }
+svg .ttl { font-size: 14px; font-weight: 600; }
+svg .lbl { font-size: 11.5px; font-family: var(--mono); fill: var(--muted); }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .b-graph { stroke: var(--graph); stroke-width: 2; } svg .b-facts { stroke: var(--facts); stroke-width: 2; } svg .b-events { stroke: var(--events); stroke-width: 2; }
+svg .t-graph { fill: var(--graph); } svg .t-facts { fill: var(--facts); } svg .t-events { fill: var(--events); }
+svg .arr { stroke: currentColor; stroke-width: 1.4; fill: none; }
+svg .dash { stroke-dasharray: 5 4; }
+.steps { list-style: none; padding: 0; counter-reset: s; max-width: none; gap: .75rem; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2.2rem 1fr; gap: .75rem; align-items: start; }
+.steps li::before { content: counter(s); font-family: var(--mono); font-size: .85rem; width: 2rem; height: 2rem; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
+.steps strong { display: block; }
+.case { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.case .ask { font-size: 1.1rem; font-weight: 500; }
+.case .tag { font-family: var(--mono); font-size: .76rem; color: var(--muted); }
+.answer { border-left: 3px solid var(--accent); padding: .25rem 0 .25rem 1rem; display: flex; flex-direction: column; gap: .5rem; font-size: .95rem; }
+.answer p, .answer ul { max-width: 70ch; }
+.note { font-size: .9rem; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: .75rem 1rem; max-width: 68ch; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 2rem; }
+.two > div { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.code { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.code .file { font-family: var(--mono); font-size: .76rem; color: var(--muted); letter-spacing: .02em; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--c, var(--line)); border-radius: 6px; padding: .85rem 1rem; overflow-x: auto; font-family: var(--mono); font-size: .8rem; line-height: 1.5; }
+pre .cm { color: var(--muted); }
+pre .k { color: var(--accent); }
+.lang { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.lang + .lang { border-top: 1px solid var(--line); padding-top: 1.5rem; }
+footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 1.25rem; }
+@page { size: A4; margin: 12mm; }
+@media print {
+  html { font-size: 11px; }
+  body { font-size: 11px; }
+  .page { padding-block: 0; gap: 2rem; }
+  table, .diagram svg { min-width: 0; }
+  .case, figure, tr, .code, .lang { break-inside: avoid; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .74rem; }
+  h2, h3 { break-after: avoid; }
+}
+</style>
+<style>
+.v-ok { color: var(--ok); } .v-no { color: #b3261e; } .v-part { color: var(--events); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .v-no { color: #f2867f; } }
+:root[data-theme="dark"] .v-no { color: #f2867f; }
+td.n, th.n { text-align: center; font-family: var(--mono); font-size: .84rem; white-space: nowrap; }
+td.hit { color: var(--ok); } td.miss { color: var(--muted); } td.part { color: var(--events); }
+.verdict { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: .6rem; }
+.verdict p, .verdict ul { max-width: 72ch; }
+table.wrap td:first-child { white-space: normal; min-width: 11rem; }
+table.matrix td:first-child { white-space: normal; min-width: 9rem; }
+@media print { .scroll { overflow: visible; } table.matrix th.n, table.matrix td.n { padding: .45rem .25rem; font-size: .78rem; } table.matrix { table-layout: auto; } }
+</style>
+
+<div class="page">
+
+<header>
+  <p class="eyebrow">Relatório de experimento · 29 de novembro de 2026</p>
+  <h1>Padrões semânticos na ontologia: vale adotar?</h1>
+  <p class="lead">A ontologia do Grafo de Contexto de Segurança é hoje um arquivo YAML próprio. Este relatório testa se ela deveria passar a ser escrita numa linguagem que já existe, mantendo o Neo4j como banco. O primeiro teste cobre RDFS, OWL, SHACL e Turtle. O segundo cobre o LinkML e um levantamento de outras linguagens, entre elas YARA-L e as do Elastic. O terceiro cobre o LinkML com uma extensão nossa por cima, e fecha com a comparação entre as duas opções que sobraram.</p>
+</header>
+
+<section>
+  <h2>Resposta em uma página</h2>
+  <div class="verdict">
+    <p><strong>Nenhuma linguagem existente cobre tudo o que o nosso YAML faz. Sobraram duas opções para o modelo: o YAML próprio com especificação, ou o LinkML com uma extensão nossa. As duas funcionam. A recomendação é o LinkML com extensão, por margem pequena e com quatro condições.</strong></p>
+    <ul>
+      <li><strong>O critério registrado, ao pé da letra, aponta o YAML próprio nos três testes.</strong> No terceiro, o motivo foi um só: na configuração de fábrica, as ferramentas do LinkML não acusaram uma relação apontando para um tipo que não existe. Com o conjunto de regras recomendado do próprio LinkML, acusam. A recomendação pelo LinkML é julgamento feito depois dos números, e está marcada assim.</li>
+      <li><strong>Nada de informação se perde.</strong> O arquivo em LinkML, lido por uma função de 38 linhas, devolve o mesmo dicionário que o código usa hoje. A descoberta consegue editar o arquivo (17 de 17 casos).</li>
+      <li><strong>O que se perde é concisão e simplicidade.</strong> Uma relação passa de 4 para 10 linhas, e o arquivo fica 1,8 vez maior. As nossas noções de banco, índice e transitividade continuam sendo nossas, em anotações que nenhuma ferramenta do LinkML interpreta. Detectar ciclo na hierarquia continua exigindo código nosso.</li>
+      <li><strong>O que se ganha.</strong> A parte do modelo passa a ter documentação e ferramentas mantidas por outros: geradores de OWL, SHACL, JSON Schema e de páginas de documentação. O arquivo da ontologia é conferido melhor do que hoje (10 de 10 classes de defeito com o lint recomendado, contra 6), e os dados do grafo, 14 de 18 sem regra escrita à mão contra 9.</li>
+      <li><strong>O que não muda com a escolha.</strong> Padrões de investigação, adaptadores e propostas continuam num formato nosso, e a gramática deles pode ser escrita em LinkML nas duas opções. YARA-L, EQL e ES|QL são linguagens de detecção e consulta, e não concorrem.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Primeiro teste: RDFS, OWL, SHACL e Turtle</h2>
+  <div class="verdict">
+    <p><strong>Pelo critério definido antes dos testes, o resultado indica manter o YAML como fonte e gerar o padrão a partir dele.</strong> Os padrões representam a ontologia sem perda e validam o grafo tão bem quanto código próprio. Mas um quinto do que o código lê não tem termo padronizado, e o arquivo fica 2,7 vezes maior.</p>
+    <ul>
+      <li><strong>O que os padrões fazem bem.</strong> A ontologia em Turtle, lida de volta, devolve os mesmos 27 tipos e 16 relações. As regras em SHACL detectaram os 180 defeitos plantados, em 18 classes, sem nenhum alarme falso em 41 controles.</li>
+      <li><strong>O que não cobrem.</strong> 22,5% das construções que o código do projeto lê precisam de vocabulário próprio: em qual banco o tipo mora, a chave, o índice no Elastic. Com padrão ou sem, isso continua sendo nosso.</li>
+      <li><strong>O achado mais útil não é sobre padrões.</strong> O projeto hoje verifica só 9 das 18 classes de defeito. As outras 9 passam em silêncio, em qualquer linguagem que se escolha.</li>
+      <li><strong>Tempo e origem na ligação.</strong> Têm solução padronizada que funciona hoje (reificação clássica). A solução nova, do RDF 1.2, funciona em parte das ferramentas e ainda não é Recomendação do W3C.</li>
+      <li><strong>Dois caminhos ficam descartados.</strong> O raciocinador OWL não serve para validar, e o plugin de RDF do Neo4j detectou por completo só 4 das 18 classes.</li>
+    </ul>
+  </div>
+  <p class="muted">Os dados são sintéticos e pequenos (132 nós e 236 ligações). As conclusões valem para o que cada linguagem consegue expressar, não para desempenho em escala real.</p>
+</section>
+
+<section>
+  <h2>Método</h2>
+  <p>As hipóteses, as medidas e o critério de decisão foram escritos em <code>PROTOCOLO.md</code> antes de qualquer teste rodar. O que mudou depois está na seção de desvios.</p>
+  <div class="two">
+    <div>
+      <h3>Desenho</h3>
+      <ul>
+        <li><strong>Controle.</strong> O grafo sintético do projeto, exportado do Neo4j só para leitura. Por construção não tem defeito, e todo validador deve aprová-lo.</li>
+        <li><strong>Teste de mutação.</strong> 18 classes de defeito. Para cada uma, 10 cópias do grafo, cada cópia com um único defeito plantado num elemento sorteado (semente 42). Um validador detecta o mutante se reprova o grafo.</li>
+        <li><strong>Controles negativos.</strong> O grafo original e 40 alterações válidas, que ninguém deve reprovar. Medem alarme falso.</li>
+        <li><strong>Pureza.</strong> Cada mutante foi conferido para ter só o defeito da sua classe. Nenhum dos 180 saiu impuro.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>O que foi comparado</h3>
+      <ul>
+        <li><strong>V0.</strong> As verificações que o projeto faz hoje, copiadas sem alteração.</li>
+        <li><strong>V1.</strong> V0 estendido em Python para as 18 classes (68 linhas).</li>
+        <li><strong>V2.</strong> SHACL Core, com pySHACL.</li>
+        <li><strong>V3.</strong> SHACL Core mais duas regras SHACL-SPARQL.</li>
+        <li><strong>V4a e V4b.</strong> Inferência OWL (perfil RL), sem e com classes disjuntas.</li>
+        <li><strong>V5.</strong> SHACL dentro do Neo4j 5.26 Community, pelo plugin neosemantics, num contêiner separado e temporário.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="muted">Versões: Python 3.14.4, rdflib 7.6.0, pySHACL 0.40.2, owlrl 7.6.2, pyoxigraph 0.5.13, pyrudof 0.3.42, neosemantics 5.26.0 sobre Neo4j 5.26.34. Um comando refaz tudo: <code>.venv/bin/python rodar.py</code>.</p>
+</section>
+
+<section>
+  <h2>Resultado por hipótese</h2>
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th>Hipótese</th><th>Critério para refutar</th><th>Medido</th><th>Veredito</th></tr></thead>
+    <tbody>
+      <tr><td>H1 Expressividade</td><td>Menos de 90% das construções lidas pelo código com termo padronizado</td><td>77,5% (110 de 142). Contando a chave como padronizada: 86,6%</td><td><span class="pill v-no">refutada</span></td></tr>
+      <tr><td>H2 Fidelidade</td><td>Qualquer diferença na ida e volta</td><td>27 tipos e 16 relações idênticos, nenhuma diferença</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>H3 Detecção</td><td>SHACL detectar menos classes que o Python estendido, ou reprovar um controle</td><td>18 de 18 classes nos dois; 0 alarmes em 41 controles</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>H4 OWL não valida</td><td>A inferência sem classes disjuntas reprovar um mutante de tipo errado</td><td>0 de 20 reprovados</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>H5 Tempo na ligação</td><td>Nenhuma forma padronizada atender aos quatro requisitos</td><td>Duas formas atendem aos quatro</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>H6 Custo de escrita</td><td>Passar do dobro do YAML em linhas ou em caracteres</td><td>1,75 vez em linhas; 2,70 vezes em caracteres</td><td><span class="pill v-no">refutada</span></td></tr>
+      <tr><td>H7 Desempenho</td><td>Mediana acima de 10 segundos</td><td>4,06 s com SPARQL; 0,57 s só Core</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>H8 Edição automática</td><td>Perder comentários no caminho que seria usado</td><td>Empate: acréscimo textual preserva tudo nos dois formatos; a biblioteca apaga tudo nos dois</td><td><span class="pill v-ok">sustentada</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>O critério registrado dizia: adotar o padrão como fonte exige H1, H2, H3, H5 e H6. Como H1 e H6 foram refutadas e H2 e H3 se sustentaram, o resultado cai no segundo caso: <strong>manter o YAML e exportar o padrão</strong>.</p>
+</section>
+
+<section>
+  <h2>Detecção de defeitos</h2>
+  <p>Cada célula mostra quantos dos 10 mutantes da classe o validador reprovou.</p>
+  <div class="scroll">
+  <table class="matrix">
+    <thead><tr><th>Defeito plantado</th><th class="n">V0 hoje</th><th class="n">V1 Python</th><th class="n">V2 Core</th><th class="n">V3 +SPARQL</th><th class="n">V4a OWL</th><th class="n">V4b OWL disj.</th><th class="n">V5 Neo4j</th></tr></thead>
+    <tbody>
+      <tr><td>D01 Tipo de nó inexistente</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n hit">10</td></tr>
+      <tr><td>D02 Nó de tipo abstrato</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D03 Origem de tipo não permitido</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n part">2</td><td class="n miss">0</td></tr>
+      <tr><td>D04 Destino de tipo não permitido</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td></tr>
+      <tr><td>D05 Relação desconhecida</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D06 Ligação sem fonte</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D07 Ligação sem início</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D08 Fim antes do início</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D09 Início que não é data</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D10 Ligação para nó inexistente</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D11 Nó sem propriedade da chave</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n hit">10</td></tr>
+      <tr><td>D12 Duas imagens com o mesmo digest</td><td class="n miss">0</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D13 Ligação inferida sem confiança</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D14 Confiança fora de 0 a 1</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D15 Relação de fatos gravada no grafo</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>D16 Valor fora da lista permitida</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n part">4</td></tr>
+      <tr><td>D17 Recurso sem escopo</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n hit">10</td></tr>
+      <tr><td>D18 Endereço com dois donos ao mesmo tempo</td><td class="n miss">0</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">10</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td></tr>
+      <tr><td>Classes detectadas por completo</td><td class="n">9 de 18</td><td class="n">18 de 18</td><td class="n">16 de 18</td><td class="n">18 de 18</td><td class="n">0 de 18</td><td class="n">1 de 18</td><td class="n">4 de 18</td></tr>
+      <tr><td>Mutantes detectados</td><td class="n">90 de 180</td><td class="n">180 de 180</td><td class="n">160 de 180</td><td class="n">180 de 180</td><td class="n">0 de 180</td><td class="n">12 de 180</td><td class="n">44 de 180</td></tr>
+      <tr><td>Alarmes falsos em 41 controles</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr><td>Tempo no grafo original</td><td class="n">&lt; 1 ms</td><td class="n">5 ms</td><td class="n">0,57 s</td><td class="n">4,06 s</td><td class="n">≈ 1 s</td><td class="n">≈ 1 s</td><td class="n">≈ 0,3 s</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>Como ler</h3>
+  <ul>
+    <li><strong>V0 detecta metade.</strong> As verificações de hoje pegam tipo e ponta de relação, fonte e início. Duas das nove detecções são acidentais: D05 e D10 só aparecem porque o código quebra com erro de chave, não porque haja uma regra. D15 é pega pela regra de ponta de relação, não por uma regra sobre onde a relação mora.</li>
+    <li><strong>SHACL Core cobre 16 classes sozinho.</strong> As duas que faltam comparam nós diferentes entre si (digest repetido, endereço com dois donos) e precisam de SPARQL, que faz parte da Recomendação de 2017.</li>
+    <li><strong>O empate entre V1 e V3 era esperado de um lado.</strong> O V1 foi escrito para as 18 classes, então 18 de 18 é por construção. O que o teste mostra é que o SHACL alcança o mesmo.</li>
+    <li><strong>O custo é parecido em linhas, diferente em tempo.</strong> 68 linhas de Python contra 117 de SHACL. O Python é cerca de 800 vezes mais rápido neste grafo.</li>
+    <li><strong>Margem estatística.</strong> Com 180 detecções em 180, o limite inferior de 95% para a taxa de detecção é 98,0%. Por classe, 10 em 10 garante só 69%. Com 0 alarmes em 41, o limite superior de 95% para alarme falso é 8,6%.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>OWL deduz em vez de validar</h2>
+  <p>Num dos mutantes, um escopo (uma pasta do GCP) aparece como origem de uma ligação <code>usesIdentity</code>, que só computação pode ter. O que cada abordagem fez:</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Abordagem</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>SHACL</td><td>Reprova: a origem de <code>usesIdentity</code> deve ser <code>Compute</code>.</td></tr>
+      <tr><td>OWL sem classes disjuntas</td><td>Aprova, e conclui que a pasta <strong>é</strong> um <code>Compute</code> e um <code>Resource</code>. O erro vira um fato novo.</td></tr>
+      <tr><td>OWL com classes disjuntas</td><td>Aponta inconsistência: <code>Resource</code> e <code>Scope</code> têm um indivíduo em comum. Só funciona quando o domínio é uma classe única.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Com classes disjuntas, a inferência pegou os 10 mutantes de destino errado e só 2 dos 10 de origem errada. Os outros 8 usam relações cuja origem aceita mais de um tipo (<code>owl:unionOf</code>), e o perfil RL não deduz nada de uma união. Isso confirma na prática o que o OWL 2 Primer diz na seção 4.8: domínio e alcance não são restrições.</p>
+</section>
+
+<section>
+  <h2>Tempo e origem na ligação</h2>
+  <p>Cada ligação do grafo guarda fonte, início e fim. É o que permite perguntar quem tinha um IP num certo minuto. Quatro formas de levar isso para RDF foram testadas contra o gabarito do cenário do IP <code>10.20.3.17</code>.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Forma</th><th>Triplas</th><th>Lida por rdflib e pySHACL</th><th>4 consultas no tempo</th><th>Ligações repetidas</th><th>Validável por SHACL</th></tr></thead>
+    <tbody>
+      <tr><td>Só a tripla direta</td><td class="n">959</td><td>sim</td><td class="v-no">0 de 4</td><td class="v-no">perde 1 de 237</td><td class="v-no">não há onde guardar</td></tr>
+      <tr><td>Reificação clássica</td><td class="n">2.584</td><td>sim</td><td class="v-ok">4 de 4</td><td class="v-ok">237 de 237</td><td class="v-ok">sim, Core de 2017</td></tr>
+      <tr><td>Ligação como nó</td><td class="n">2.348</td><td>sim</td><td class="v-ok">4 de 4</td><td class="v-ok">237 de 237</td><td class="v-ok">sim, Core de 2017</td></tr>
+      <tr><td>Termos de tripla do RDF 1.2</td><td class="n">1.876</td><td class="v-no">não (erro de sintaxe)</td><td class="v-ok">4 de 4, no pyoxigraph</td><td class="v-ok">237 de 237</td><td class="v-part">sim, só no rudof</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>A tripla pura não serve.</strong> Sem data, a consulta devolve todos os recursos que já tiveram o endereço. E duas ligações iguais em períodos diferentes viram uma só.</li>
+    <li><strong>A reificação clássica funciona hoje em tudo.</strong> Custa 2,7 vezes mais triplas que a forma direta.</li>
+    <li><strong>O RDF 1.2 é a forma mais enxuta, mas ainda não é seguro depender dele.</strong> O pyoxigraph lê e consulta. O rdflib não lê, então o pySHACL também não. O RDF 1.2 Concepts está em Candidata a Recomendação, e o Turtle 1.2 e o SPARQL 1.2 ainda são rascunhos.</li>
+  </ul>
+  <h3>Teste exploratório, fora do protocolo</h3>
+  <p>O validador rudof 0.3.42 leu o grafo em RDF 1.2 e executou a regra nova do SHACL 1.2 (<code>sh:reifierShape</code> com <code>sh:reificationRequired</code>), embora a documentação dele não cite o SHACL 1.2. O grafo original passou, a ligação sem fonte foi reprovada, e duas contraprovas confirmaram que a regra é avaliada de verdade: exigir um metadado inexistente reprovou as 55 ligações de endereço, e uma ligação sem reificador só foi reprovada com <code>sh:reificationRequired</code> ligado. É um sinal de que o caminho novo está próximo, com um único validador em Python.</p>
+</section>
+
+<section>
+  <h2>SHACL dentro do Neo4j</h2>
+  <p>O plugin neosemantics 5.26.0 instalou sem problema no Neo4j 5.26.34 Community. O que apareceu no uso:</p>
+  <ul>
+    <li><strong>Não valida propriedades da relação.</strong> Fonte, início, fim e confiança ficam invisíveis para ele. Seis classes de defeito caem inteiras aqui, e metade de uma sétima.</li>
+    <li><strong>Aceita só parte do SHACL.</strong> Não há <code>sh:or</code>, <code>sh:lessThan</code>, <code>sh:sparql</code> nem alvos por relação. As regras completas do experimento foram recusadas na importação. Uma versão reduzida, com 30 restrições, foi a que rodou.</li>
+    <li><strong>Exige um namespace fixo.</strong> Num grafo que não veio de RDF, ele recusa o namespace da ontologia e pede <code>neo4j://graph.schema#</code>.</li>
+    <li><strong>A checagem do tipo de origem falhou.</strong> Em 5 casos feitos à mão, a regra por caminho inverso só disparou em 1, mesmo isolada. A causa não foi investigada.</li>
+    <li><strong>É experimental.</strong> O próprio repositório o descreve como projeto do Neo4j Labs fora da linha com suporte, e há correções de SHACL abertas sem merge desde maio de 2026.</li>
+  </ul>
+  <p class="muted">As restrições nativas do Neo4j também não resolvem: existência e tipo de propriedade são exclusivas da edição Enterprise.</p>
+</section>
+
+<section>
+  <h2>O que os padrões não têm</h2>
+  <p>Das 182 construções do <code>ontologia.yaml</code>, 120 têm termo padronizado, 53 precisam de anotação própria e 9 são texto livre (e já são texto livre no YAML).</p>
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th>Construção</th><th>Quantas</th><th>Equivalente</th><th>Padronizado?</th></tr></thead>
+    <tbody>
+      <tr><td>Tipo, pai, descrição</td><td class="n">55</td><td><code>owl:Class</code>, <code>rdfs:subClassOf</code>, <code>rdfs:comment</code></td><td class="v-ok">sim</td></tr>
+      <tr><td>Relação, origem, destino, transitiva</td><td class="n">55</td><td><code>owl:ObjectProperty</code>, <code>rdfs:domain</code> e <code>rdfs:range</code> com <code>owl:unionOf</code></td><td class="v-ok">sim</td></tr>
+      <tr><td>Propriedades da ligação, níveis de origem, versão</td><td class="n">10</td><td>Propriedades sobre <code>rdf:Statement</code>, <code>sh:in</code>, <code>owl:versionInfo</code></td><td class="v-ok">sim</td></tr>
+      <tr><td>Em qual banco o tipo ou a relação mora</td><td class="n">16</td><td><code>sec:storage</code></td><td class="v-no">não</td></tr>
+      <tr><td>Chave canônica do tipo</td><td class="n">13</td><td><code>sec:keyDescription</code></td><td class="v-part">discutível</td></tr>
+      <tr><td>Tipo abstrato</td><td class="n">5</td><td><code>sec:abstract</code>; OWL não tem classe abstrata</td><td class="v-no">não</td></tr>
+      <tr><td>Índice no Elastic, atributos da relação, escada de correlação, atributos herdáveis, armazenamentos</td><td class="n">19</td><td>Anotações próprias</td><td class="v-no">não</td></tr>
+      <tr><td>Regras da cascata e definições</td><td class="n">9</td><td>Texto em <code>rdfs:comment</code></td><td class="muted">texto nos dois</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A chave é discutível porque existe <code>owl:hasKey</code>, mas ele só vale para indivíduos nomeados e trata chave repetida como "os dois são o mesmo", não como erro. Mesmo contando a chave como padronizada, a parcela vai a 86,6%, ainda abaixo do limite de 90%.</p>
+  <p>A regra "o mais específico vence" da cascata de dono e BU não cabe em OWL, que não tem valor padrão sobrescrito por exceção. Ela fica em código nos dois cenários.</p>
+</section>
+
+<section>
+  <h2>O que a pesquisa confirmou</h2>
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th>Dúvida</th><th>Resposta em 29 nov 2026</th></tr></thead>
+    <tbody>
+      <tr><td>RDF-star virou padrão?</td><td>Virou outra coisa. O RDF 1.2 trocou a tripla citada por termos de tripla com reificador. O Concepts está em Candidata a Recomendação; o Turtle 1.2 e o SPARQL 1.2 são rascunhos. Nenhum é Recomendação.</td></tr>
+      <tr><td>SHACL valida metadados de ligação?</td><td>O SHACL 1.2 Core define <code>sh:reifierShape</code>, mas todo o SHACL 1.2 é rascunho. A Recomendação continua a de 2017.</td></tr>
+      <tr><td>Quem já suporta RDF 1.2?</td><td>Jena 6.1, RDF4J 6.0, Oxigraph 0.5 e rudof. O rdflib não, sem versão prevista. GraphDB e Stardog ainda usam o RDF-star antigo.</td></tr>
+      <tr><td>O plugin do Neo4j acompanha?</td><td>Não. Fala o RDF-star antigo e não valida propriedades de relação.</td></tr>
+      <tr><td>Há ontologias de segurança prontas?</td><td>MITRE D3FEND em OWL (traz o ATT&amp;CK, cerca de 4.400 classes) e UCO em OWL com SHACL. O STIX 2.1 é JSON, sem OWL oficial.</td></tr>
+      <tr><td>Existe mapeamento padrão entre grafo de propriedades e RDF?</td><td>Não. O padrão ISO GQL não trata de RDF.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Fontes e links em <code>PESQUISA.md</code>. Continua sem confirmação: quando o RDF 1.2 e o SHACL 1.2 viram Recomendação.</p>
+</section>
+
+<section>
+  <h2>Segundo teste: LinkML</h2>
+  <p>O LinkML é uma linguagem de modelagem escrita em YAML, com geradores para OWL, SHACL e JSON Schema. O teste usou os mesmos dados e os mesmos 221 grafos do primeiro. O protocolo está em <code>PROTOCOLO-LINKML.md</code>, escrito antes de rodar.</p>
+  <p>Cada tipo virou uma classe. Cada relação virou uma classe de associação, com origem, destino, fonte, início, fim e confiança. É a forma que a documentação do LinkML recomenda para grafos de propriedades.</p>
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th>Hipótese</th><th>Critério para refutar</th><th>Medido</th><th>Veredito</th></tr></thead>
+    <tbody>
+      <tr><td>L1 Expressividade</td><td>Menos de 90% das construções lidas pelo código com termo nativo</td><td>86,6% (123 de 142). Contando a chave como própria: 77,5%</td><td><span class="pill v-no">refutada</span></td></tr>
+      <tr><td>L2 Fidelidade</td><td>Qualquer diferença na ida e volta</td><td>27 tipos e 16 relações idênticos</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>L3 Detecção sem regra à mão</td><td>O melhor validador gerado detectar menos de 16 classes, ou reprovar um controle</td><td>11 de 18 em cada um; 14 de 18 somando os dois; 0 alarmes em 41 controles</td><td><span class="pill v-no">refutada</span></td></tr>
+      <tr><td>L4 Custo de escrita</td><td>Passar do dobro do YAML em linhas ou em caracteres</td><td>2,45 vezes em linhas; 1,71 vez em caracteres. Em estilo compacto: 1,58 e 1,60</td><td><span class="pill v-no">refutada</span></td></tr>
+      <tr><td>L5 Geração dos padrões</td><td>Um gerador falhar ou a hierarquia divergir</td><td>OWL, SHACL e JSON Schema gerados sem erro; 27 classes com a mesma hierarquia</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>L6 Desempenho</td><td>Mediana acima de 10 segundos</td><td>0,50 s no validador nativo; 1,19 s no SHACL gerado</td><td><span class="pill v-ok">sustentada</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>O critério registrado dizia: adotar o LinkML para o modelo exige L1, L2, L4 e L5; com L1 refutada, o resultado é <strong>ficar com o YAML próprio e especificá-lo</strong>.</p>
+
+  <h3>O que cada validador gerado detecta</h3>
+  <p>V6 é o validador nativo do LinkML, baseado em JSON Schema. V7 é o SHACL que o LinkML gera, executado pelo pySHACL. Nenhum dos dois tem regra escrita à mão.</p>
+  <div class="scroll">
+  <table class="matrix">
+    <thead><tr><th>Defeito plantado</th><th class="n">V0 hoje</th><th class="n">V6 nativo</th><th class="n">V7 SHACL gerado</th><th class="n">V6 ou V7</th><th class="n">V3 SHACL à mão</th></tr></thead>
+    <tbody>
+      <tr><td>D01 Tipo de nó inexistente</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D02 Nó de tipo abstrato</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D03 Origem de tipo não permitido</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D04 Destino de tipo não permitido</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D05 Relação desconhecida</td><td class="n hit">10</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D06 Ligação sem fonte</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D07 Ligação sem início</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D08 Fim antes do início</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">não</td><td class="n hit">10</td></tr>
+      <tr><td>D09 Início que não é data</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D10 Ligação para nó inexistente</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D11 Nó sem propriedade da chave</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D12 Duas imagens com o mesmo digest</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">não</td><td class="n hit">10</td></tr>
+      <tr><td>D13 Ligação inferida sem confiança</td><td class="n miss">0</td><td class="n hit">10</td><td class="n miss">0</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D14 Confiança fora de 0 a 1</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D15 Relação de fatos gravada no grafo</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D16 Valor fora da lista permitida</td><td class="n miss">0</td><td class="n hit">10</td><td class="n hit">10</td><td class="n hit">sim</td><td class="n hit">10</td></tr>
+      <tr><td>D17 Recurso sem escopo</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">não</td><td class="n hit">10</td></tr>
+      <tr><td>D18 Endereço com dois donos ao mesmo tempo</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">0</td><td class="n miss">não</td><td class="n hit">10</td></tr>
+      <tr><td>Classes detectadas por completo</td><td class="n">9 de 18</td><td class="n">11 de 18</td><td class="n">11 de 18</td><td class="n">14 de 18</td><td class="n">18 de 18</td></tr>
+      <tr><td>Alarmes falsos em 41 controles</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>Os dois validadores gerados se completam.</strong> O nativo valida um objeto por vez, então não confere se a origem e o destino de uma ligação existem nem de que tipo são. O SHACL gerado confere isso, mas deixa passar tipo abstrato, relação desconhecida e a regra "inferido exige confiança".</li>
+    <li><strong>As quatro classes que faltam</strong> comparam valores entre si ou entre objetos: fim antes do início, digest repetido, recurso sem escopo e endereço com dois donos. O LinkML tem <code>unique_keys</code>, mas nenhum dos dois validadores o aplica. Essas quatro precisariam de regra à mão, em SHACL ou em Python, como no primeiro teste.</li>
+    <li><strong>O LinkML obriga a declarar as propriedades dos nós.</strong> O YAML atual não declara nome, ambiente, digest nem rede. É parte do aumento de tamanho, e é também uma lacuna do formato atual que o teste expôs.</li>
+  </ul>
+
+  <h3>Leitura do resultado, feita depois dos números</h3>
+  <p class="note">Este trecho não faz parte do protocolo. É interpretação posterior, e deve ser lida como tal.</p>
+  <ul>
+    <li><strong>L1 tinha um teto de 86,6%.</strong> Das 142 construções que o código lê, 19 dizem em qual banco o tipo mora e qual é o índice no Elastic. Isso é do nosso desenho e não tem termo em linguagem nenhuma. O LinkML cobriu todo o resto com termos nativos, incluindo o tipo abstrato, que o OWL não tem. O limite de 90% foi fixado sem essa conta, e por isso L1 não distingue uma linguagem boa de uma ruim.</li>
+    <li><strong>L4 depende do estilo de escrita.</strong> O arquivo gerado usa um bloco por chave. No estilo compacto que o YAML atual usa, o LinkML fica em 1,6 vez, dentro do limite.</li>
+    <li><strong>L3 mede o que vem de graça.</strong> 14 de 18 sem escrever regra é mais que as 9 de hoje e menos que as 18 que só regra à mão alcança, em qualquer linguagem.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Terceiro teste: LinkML com extensão própria</h2>
+  <p>O segundo teste deixou uma pergunta: e se o modelo for escrito em LinkML e o que falta for colocado numa extensão nossa? O LinkML prevê isso com <code>annotations</code>. O terceiro teste mede se essa combinação substitui o YAML próprio sem perda, e quanto custa. O protocolo está em <code>PROTOCOLO-EXTENSAO.md</code>, escrito antes de rodar.</p>
+  <div class="two">
+    <div class="code" style="--c: var(--muted)">
+      <span class="file">Hoje · ontologia.yaml</span>
+<pre>Achado:
+  abstrato: true
+  armazenamento: fatos
+  indice: achados
+  chave: id_na_fonte
+
+- nome: FILHO_DE
+  de: [Escopo]
+  para: [Escopo]
+  transitiva: true</pre>
+    </div>
+    <div class="code" style="--c: var(--accent)">
+      <span class="file">LinkML com extensão · security-ext.linkml.yaml</span>
+<pre>Finding:
+  abstract: true
+  title: Achado
+  <span class="k">annotations</span>: {storage: Facts, key_description: id_na_fonte, index: achados}
+
+ChildOf:
+  is_a: GraphRelationship
+  title: FILHO_DE
+  slot_usage:
+    subject: {range: Scope}
+    object: {range: Scope}
+  <span class="k">annotations</span>: {storage: Graph, transitive: true}</pre>
+    </div>
+  </div>
+  <p>O que está em <code>annotations</code> é a extensão. Um segundo arquivo, <code>extension.linkml.yaml</code>, declara quais anotações existem, em qual elemento e com quais valores. Ele também é escrito em LinkML, e o validador do próprio LinkML confere um arquivo contra o outro.</p>
+
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th>Hipótese</th><th>Critério para refutar</th><th>Medido</th><th>Veredito</th></tr></thead>
+    <tbody>
+      <tr><td>X1 O arquivo da ontologia é conferido tão bem quanto hoje</td><td>Ferramentas do LinkML mais a extensão detectarem menos de 10 das 10 classes de defeito, reprovarem um controle, ou pedirem mais de 60 linhas de código nosso</td><td>9 de 10 classes; 0 alarmes em 4 controles; 27 linhas. Hoje: 6 de 10</td><td><span class="pill v-no">refutada</span></td></tr>
+      <tr><td>X2 A descoberta consegue editar o arquivo</td><td>Menos de 17 edições certas em 17, ou função com mais que o dobro das linhas da atual</td><td>17 de 17; 24 linhas contra 19 da atual</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>X3 A leitura muda em um só lugar</td><td>Qualquer diferença entre o dicionário lido do LinkML e o que o código usa hoje, ou função com mais de 80 linhas</td><td>Dicionário idêntico; 38 linhas, só com PyYAML; os validadores do projeto dão o mesmo resultado em 7 arquivos</td><td><span class="pill v-ok">sustentada</span></td></tr>
+      <tr><td>X4 A gramática dos outros arquivos cabe em LinkML</td><td>Um arquivo real recusado, ou menos de 95% dos erros de digitação rejeitados</td><td>13 de 13 arquivos reais aceitos; 309 de 309 erros de digitação rejeitados</td><td><span class="pill v-ok">sustentada</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>O critério registrado dizia: recomendar o LinkML com extensão exige X1, X2 e X3. Com X1 refutada, o resultado registrado é <strong>ficar com o YAML próprio</strong>. A causa da refutação e uma análise posterior estão logo abaixo, e mudam a leitura.</p>
+
+  <h3>X1: defeitos plantados no arquivo da ontologia</h3>
+  <p>S0 é o validador de hoje. S1 são as ferramentas do LinkML sozinhas, na configuração de fábrica. S2 soma a conferência da extensão. A última coluna é a análise posterior, com as regras recomendadas do <code>linkml-lint</code> ligadas.</p>
+  <div class="scroll">
+  <table class="matrix">
+    <thead><tr><th>Defeito plantado</th><th class="n">S0 hoje</th><th class="n">S1 LinkML</th><th class="n">S2 com extensão</th><th class="n">S2, lint recomendado</th></tr></thead>
+    <tbody>
+      <tr><td>M01 Pai que não existe</td><td class="n hit">5/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>M02 Relação aponta para tipo que não existe</td><td class="n hit">5/5</td><td class="n miss">0/5</td><td class="n miss">0/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>M03 Valor inválido de armazenamento</td><td class="n miss">0/5</td><td class="n miss">0/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>M04 Chave nossa digitada errado</td><td class="n part">4/5</td><td class="n miss">0/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>M05 Relação duplicada</td><td class="n hit">5/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>M06 Ciclo na hierarquia, passando pela raiz</td><td class="n hit">3/3</td><td class="n miss">0/3</td><td class="n hit">3/3</td><td class="n hit">3/3</td></tr>
+      <tr><td>M07 Tipo raiz sem armazenamento</td><td class="n hit">5/5</td><td class="n miss">0/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>M08 Tipo de fatos sem índice</td><td class="n hit">3/3</td><td class="n miss">0/3</td><td class="n hit">3/3</td><td class="n hit">3/3</td></tr>
+      <tr><td>M09 Palavra-chave da linguagem digitada errado</td><td class="n part">3/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>M10 Valor inválido em transitiva</td><td class="n miss">0/5</td><td class="n miss">0/5</td><td class="n hit">5/5</td><td class="n hit">5/5</td></tr>
+      <tr><td>Classes detectadas por completo</td><td class="n">6 de 10</td><td class="n">3 de 10</td><td class="n">9 de 10</td><td class="n">10 de 10</td></tr>
+      <tr><td>Mutantes detectados</td><td class="n">33 de 46</td><td class="n">15 de 46</td><td class="n">41 de 46</td><td class="n">46 de 46</td></tr>
+      <tr><td>Alarmes falsos em 4 controles</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>O que derrubou X1.</strong> Na configuração de fábrica, o <code>linkml-lint</code> vem com todas as regras desligadas e só confere o arquivo contra o metamodelo. Uma relação apontando para um tipo que não existe passou pelo lint, pela carga e pelo gerador de JSON Schema. O gerador de SHACL também não acusa: ele descarta a referência em silêncio.</li>
+    <li><strong>Análise posterior.</strong> O lint tem uma regra para isso (<code>no_undeclared_ranges</code>), ligada no conjunto <code>recommended</code>. Com esse conjunto, contando só os erros, o resultado é 10 de 10, sem alarme falso. O protocolo não dizia qual configuração usar, e eu usei a de fábrica. Essa coluna foi rodada depois de ver o resultado e não muda o veredito registrado.</li>
+    <li><strong>As ferramentas sozinhas não bastam.</strong> Sem a conferência da extensão, o LinkML detecta 3 de 10, porque não sabe o que as nossas anotações significam. A conferência pede 27 linhas de código e um esquema de 49 linhas. O validador de hoje tem 38 linhas.</li>
+    <li><strong>A extensão confere mais do que o validador de hoje.</strong> Valor inválido de armazenamento e de transitiva passam hoje em silêncio (0 de 5 nos dois). Chave digitada errado passa em parte.</li>
+  </ul>
+
+  <h3>Teste exploratório: ciclo que não passa pela raiz</h3>
+  <p class="note">Fora do protocolo. Rodado depois, porque em M06 a detecção pareceu acidental.</p>
+  <p>Em M06 o ciclo foi pego porque o tipo raiz ganhou um pai e, com isso, as anotações dele deixaram de ser permitidas. Plantei então três ciclos entre tipos filhos (por exemplo, Computacao passa a ser filho de MaquinaVirtual). O validador de hoje acusou os três. <strong>Nenhuma ferramenta do LinkML acusou nenhum:</strong> nem o lint recomendado, nem a carga, nem o gerador de OWL, nem a extensão. O gerador de SHACL quebra com erro de recursão, sem dizer onde. Detectar ciclo exige uma checagem nossa, de poucas linhas, que hoje já existe.</p>
+
+  <h3>X2 e X3: o que muda no código</h3>
+  <ul>
+    <li><strong>Leitura.</strong> Uma função de 38 linhas lê o arquivo LinkML e devolve o mesmo dicionário que o projeto usa hoje, igual em todos os campos. Ela usa só o PyYAML. Os 10 arquivos do projeto que leem a ontologia, com 37 usos do dicionário, não precisariam mudar.</li>
+    <li><strong>Edição pela descoberta.</strong> Uma função de 24 linhas acrescenta a relação aprovada como texto, abaixo de um marcador, sem tocar no resto do arquivo. Funcionou nas 16 relações existentes, retiradas e repostas uma a uma, e na proposta real <code>rel-331ea75f07</code>. O arquivo editado passa pelas ferramentas do LinkML e pela extensão. Cada relação nova acrescenta 8 linhas ao arquivo. Hoje acrescenta 5.</li>
+    <li><strong>Limite.</strong> As duas funções foram escritas para o experimento. Elas mostram que o caminho existe e quanto código pede. A migração em si não foi feita.</li>
+  </ul>
+
+  <h3>X4: os outros arquivos</h3>
+  <p>Um esquema LinkML de 135 linhas descreve o formato dos adaptadores de fonte, dos padrões de investigação e das propostas. Ele aceitou os 13 arquivos reais do projeto e rejeitou os 309 erros de digitação plantados nas chaves. <strong>Isso vale para as duas opções:</strong> a gramática do YAML próprio também pode ser escrita assim. O esquema confere a forma do arquivo. Conferir se um salto cita uma relação que existe continua sendo código nosso.</p>
+
+  <h3>Medidas sem hipótese</h3>
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th>Medida</th><th>YAML de hoje</th><th>LinkML com extensão</th></tr></thead>
+    <tbody>
+      <tr><td>Linhas para declarar um tipo (mediana)</td><td>1</td><td>2</td></tr>
+      <tr><td>Linhas para declarar uma relação (mediana)</td><td>4</td><td>10</td></tr>
+      <tr><td>Tamanho do arquivo</td><td>211 linhas; 7.315 caracteres</td><td>387 linhas; 12.789 caracteres (1,83 e 1,75 vezes)</td></tr>
+      <tr><td>Tempo de leitura (mediana)</td><td>18 ms</td><td>36 ms com PyYAML; 41 ms com a biblioteca do LinkML</td></tr>
+      <tr><td>Pacotes Python para ler o arquivo</td><td>1 (PyYAML)</td><td>1 (PyYAML)</td></tr>
+      <tr><td>Pacotes Python para validar e gerar</td><td>1 (PyYAML)</td><td>83 (o LinkML e o que ele instala)</td></tr>
+      <tr><td>Avisos do lint no arquivo</td><td class="muted">não se aplica</td><td>0 na configuração de fábrica. No conjunto recomendado, 52 avisos de estilo e nenhum erro</td></tr>
+      <tr><td>Geradores</td><td>Gerador próprio para Turtle e SHACL, cerca de 220 linhas</td><td>OWL, SHACL, JSON Schema e documentação (101 páginas) gerados sem erro</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Com as listas de valores escritas como enums nativos, o arquivo ficou em 1,83 vez o tamanho do YAML, abaixo do dobro que L4 usava como limite. O que mais pesa é a relação: 10 linhas onde hoje há 4.</p>
+  <p><strong>A extensão não mudou o que já estava medido.</strong> L3 foi repetida nos 221 grafos com o arquivo novo: 11 de 18 em cada validador gerado, 14 de 18 somando os dois, nenhum alarme falso, e a matriz por classe é idêntica à do segundo teste. O OWL gerado traz as 27 classes com a mesma hierarquia.</p>
+  <p><strong>Uma restrição de forma apareceu.</strong> Anotação do LinkML aceita texto, número e booleano. Lista ou mapa só entram embrulhados numa chave <code>value</code>. Por isso a escada de correlação e os atributos herdáveis foram escritos como enums, que são nativos.</p>
+</section>
+
+<section>
+  <h2>Outras linguagens: YARA-L, Elastic e as demais</h2>
+  <p>O nosso YAML faz cinco trabalhos. A tabela mostra o que cada candidata cobre, pela documentação conferida em 29 de novembro de 2026. A linha das linguagens de consulta vem de conhecimento geral, sem conferência. Só o LinkML e a família do W3C foram testados na prática.</p>
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th>Linguagem</th><th>Para que foi feita</th><th>Declara tipos e relações nossos?</th><th>Tempo e confiança na relação?</th><th>Papel possível no projeto</th></tr></thead>
+    <tbody>
+      <tr><td>YARA-L 2.0</td><td>Busca e regras de detecção sobre eventos e entidades do SecOps</td><td class="v-no">Não. Consulta um modelo fixo</td><td class="muted">não se aplica</td><td>Consumir o nosso contexto em regras de detecção</td></tr>
+      <tr><td>Modelo de entidades do UDM</td><td>Contexto de entidades do SecOps</td><td class="v-no">Não. 12 tipos de entidade e 6 de relação, fixos</td><td class="v-part">Validade sim, na entidade; confiança não</td><td>Destino de exportação, pela API <code>entities:import</code></td></tr>
+      <tr><td>EQL, ES|QL, KQL</td><td>Consulta</td><td class="v-no">Não</td><td class="muted">não se aplica</td><td>O que as ferramentas geram, como o Cypher</td></tr>
+      <tr><td>ECS</td><td>Nomes de campos</td><td class="v-no">Não. Há <code>entity.relationships</code> com 4 relações fixas</td><td class="v-no">Não</td><td>Vocabulário de campos, como já é usado</td></tr>
+      <tr><td>Entity store do Elastic</td><td>Entidades de usuário, host e serviço</td><td class="v-part">Extensão pelo cliente não confirmada; relações em prévia</td><td class="v-no">Não confirmado</td><td>Acompanhar; hoje não substitui o grafo</td></tr>
+      <tr><td>STIX 2.1</td><td>Troca de inteligência de ameaças</td><td class="v-part">Tipos fixos, com extensões</td><td class="v-ok">Sim: <code>start_time</code>, <code>stop_time</code>, <code>confidence</code>, <code>created_by_ref</code></td><td>Fonte dos nomes para os metadados da relação</td></tr>
+      <tr><td>OCSF 1.10</td><td>Esquema de eventos e achados</td><td class="v-part">Extensível; tem objetos de grafo, nó e aresta dentro de eventos</td><td class="v-no">Não</td><td>Vocabulário alternativo ao ECS</td></tr>
+      <tr><td>CACAO 2.0</td><td>Roteiros de resposta</td><td class="v-no">Não</td><td class="muted">não se aplica</td><td>Formato para o plano de atuação, no futuro</td></tr>
+      <tr><td>GRAPH TYPE do Neo4j</td><td>Esquema imposto pelo banco</td><td class="v-ok">Sim</td><td class="v-part">Propriedades na relação sim</td><td>Indisponível: só na edição Enterprise, a partir da 2026.06</td></tr>
+      <tr><td>TypeDB TypeQL</td><td>Esquema e consulta do TypeDB</td><td class="v-ok">Sim, com herança e relações com atributos</td><td class="v-ok">Sim, como atributos</td><td>Exigiria trocar o Neo4j</td></tr>
+      <tr><td>LinkML</td><td>Modelagem de dados em YAML</td><td class="v-ok">Sim; a relação vira classe</td><td class="v-ok">Sim, como atributos da classe</td><td>Linguagem do modelo, se adotada</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>Nenhuma cobre os padrões de investigação, os adaptadores de fonte nem as propostas da descoberta.</strong> Esses três continuam num formato nosso em qualquer cenário.</li>
+    <li><strong>O modelo de entidades do UDM vale como saída, não como linguagem.</strong> Ele aceita ingestão própria e o YARA-L o lê com o prefixo <code>graph.</code>, casando a entidade com o evento só dentro do intervalo de validade. Isso abre um caminho para levar o nosso contexto às regras de detecção do SecOps.</li>
+    <li><strong>Duas correções ao que eu havia dito de memória.</strong> O OCSF tem objetos de grafo, nó e aresta. O ECS tem um conjunto <code>entity.*</code> com quatro relações fixas. Nos dois casos, sem validade nem confiança por relação, e sem como declarar relações novas.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Desvios do protocolo</h2>
+  <ol>
+    <li><strong>Erro no instrumento de H2.</strong> A primeira execução acusou diferença em três tipos. A causa foi um erro no leitor escrito para o teste, que lia o método <code>index</code> do Python no lugar do termo <code>sec:index</code>. O arquivo Turtle estava correto. O leitor foi corrigido e H2 foi refeita, sem diferenças.</li>
+    <li><strong>Mensagem de erro em H4.</strong> O campo da mensagem do raciocinador era lido da propriedade errada. A correção não muda nenhuma contagem.</li>
+    <li><strong>Sorteio de D02.</strong> Uma execução prévia, que só conferia a pureza dos mutantes, mostrou que rebaixar um Workload ou um Cluster para o tipo abstrato plantava dois defeitos. Esses dois tipos saíram do sorteio de D02 antes do lote.</li>
+    <li><strong>Regra de D18.</strong> A regra SPARQL foi reescrita para mirar o endereço em vez da ligação, por tempo de execução, antes do lote.</li>
+    <li><strong>V5 com regras reduzidas.</strong> O plugin recusou as regras completas, então rodou com o subconjunto que aceita. O número de V5 mede o plugin, não o SHACL.</li>
+    <li><strong>Teste com o rudof.</strong> Não estava no protocolo. Está marcado como exploratório e não entra no veredito de H5.</li>
+    <li><strong>Limite de L1 mal calibrado.</strong> O limite de 90% foi fixado sem calcular o teto possível, que é 86,6%. O veredito foi mantido como registrado, e a observação aparece separada, como leitura posterior.</li>
+    <li><strong>Marcadores de relação no LinkML.</strong> Depois de escrever o protocolo e antes do lote, a pesquisa mostrou que o LinkML tem <code>represents_relationship</code> e <code>relational_role</code>. Foram acrescentados ao arquivo. Nenhum validador age sobre eles, então não mudam as contagens.</li>
+    <li><strong>Estilo compacto em L4.</strong> A medida no estilo compacto não estava no protocolo. É informada ao lado da medida registrada, sem alterar o veredito.</li>
+    <li><strong>Código do LinkML lido antes do terceiro protocolo.</strong> Para escrever o protocolo, li como o mecanismo <code>instantiates</code> funciona. Ele não valida o valor das anotações. Isso está dito no protocolo, e X1 foi formulada sobre o caminho que sobrava.</li>
+    <li><strong>Forma da extensão ajustada antes do lote.</strong> O protocolo previa listas e mapas direto em anotações. O LinkML recusou. As listas viraram enums nativos e o mapa de definições foi embrulhado em <code>value</code>. Foi feito antes de rodar X1 a X4.</li>
+    <li><strong>Configuração do lint em X1.</strong> O protocolo dizia "linkml-lint" sem dizer a configuração. Usei a de fábrica, que tem as regras desligadas. A execução com o conjunto <code>recommended</code> foi feita depois de ver o resultado e aparece como análise posterior, sem alterar o veredito.</li>
+    <li><strong>Ciclo entre tipos filhos.</strong> Teste fora do protocolo, com três casos. Está marcado como exploratório.</li>
+    <li><strong>Esquema de X4 ajustado aos arquivos reais.</strong> A primeira versão recusou os dois padrões, porque <code>a_partir_de</code> aceita um valor ou uma lista. O esquema foi corrigido com <code>any_of</code> antes de gerar os erros de digitação. A hipótese pedia justamente que os arquivos reais fossem aceitos.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Ameaças à validade</h2>
+  <div class="two">
+    <div>
+      <h3>Internas</h3>
+      <ul>
+        <li>O mesmo autor escreveu as regras dos dois lados e os defeitos. O teste mede o que cada linguagem consegue expressar, não o que alguém acertaria às cegas.</li>
+        <li>Os 10 mutantes de uma classe são variações do mesmo defeito, não amostras independentes de erros reais. As margens estatísticas valem dentro desse desenho.</li>
+        <li>O Turtle foi gerado por programa a partir do YAML. Um arquivo escrito à mão poderia ser mais curto ou mais longo.</li>
+        <li>A classificação de H1 é uma tabela feita pelo autor. Por isso há a análise com a chave contada dos dois jeitos.</li>
+        <li>No terceiro teste, as 10 classes de defeito foram escolhidas por quem conhece o validador atual, e há de 3 a 5 mutantes por classe. O caso do ciclo mostra que uma classe pode ser detectada por acidente.</li>
+        <li>As funções de leitura e de edição do terceiro teste foram escritas pelo autor para o experimento. O projeto não foi migrado, e os 94 testes do projeto não rodaram sobre o arquivo LinkML.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Externas</h3>
+      <ul>
+        <li>132 nós e 236 ligações. O tempo do SHACL não foi medido em escala; a regra SPARQL sozinha levou 3,5 dos 4 segundos.</li>
+        <li>Dados sintéticos, sem a sujeira de fontes reais.</li>
+        <li>Um validador SHACL por ambiente. Jena e TopBraid não foram testados.</li>
+        <li>18 classes de defeito escolhidas pelo autor. Classes fora da lista não foram medidas.</li>
+        <li>Os padrões 1.2 estão mudando: vários rascunhos foram republicados nas duas últimas semanas.</li>
+        <li>No LinkML, a relação como classe é uma escolha de modelagem. Outra modelagem poderia dar outro resultado.</li>
+        <li>As linguagens da tabela de candidatas, fora o LinkML e a família do W3C, foram avaliadas pela documentação, sem teste.</li>
+        <li>Uma só versão do LinkML (1.12.1). As duas falhas de checagem encontradas podem ser corrigidas ou mudar em outra versão.</li>
+        <li>A leitura com PyYAML só vale enquanto o arquivo não usar recursos do LinkML que exigem a biblioteca, como importar outros esquemas.</li>
+        <li>Legibilidade foi medida em linhas. Ninguém além do autor leu os dois arquivos para dizer qual é mais fácil de revisar.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>YAML próprio ou LinkML: comparação e recomendação</h2>
+  <p>As duas opções que sobraram para o modelo são o YAML próprio com uma especificação escrita por nós (A) e o LinkML com a extensão do terceiro teste (B). O que é igual nas duas vem depois.</p>
+  <div class="scroll">
+  <table class="wrap">
+    <thead><tr><th></th><th>A. YAML próprio, com especificação</th><th>B. LinkML com extensão</th></tr></thead>
+    <tbody>
+      <tr><td>Critério registrado nos três testes</td><td class="v-ok">É o resultado dos três</td><td class="v-no">Não atingiu L1, L3, L4 e X1</td></tr>
+      <tr><td>Especificação da linguagem do modelo</td><td>A escrever e manter por nós. Ainda não existe</td><td>A do LinkML, mais um esquema de extensão de 49 linhas e um perfil nosso</td></tr>
+      <tr><td>Declarar uma relação</td><td>4 linhas</td><td>10 linhas</td></tr>
+      <tr><td>Tamanho do arquivo</td><td>211 linhas</td><td>387 linhas</td></tr>
+      <tr><td>Conferência do arquivo da ontologia</td><td>6 de 10 classes de defeito hoje. Chegar a 10 pede código nosso</td><td>10 de 10 com lint recomendado e extensão. Ciclo na hierarquia pede código nosso</td></tr>
+      <tr><td>Conferência dos dados do grafo, sem regra à mão</td><td>9 de 18 hoje</td><td>14 de 18 com os validadores gerados</td></tr>
+      <tr><td>Chegar a 18 de 18 nos dados</td><td>Python próprio (68 linhas no primeiro teste)</td><td>Quatro regras à mão, em Python ou SHACL</td></tr>
+      <tr><td>Exportação para OWL, SHACL e JSON Schema</td><td>Gerador próprio, cerca de 220 linhas, a manter</td><td>Geradores prontos, mais gerador de documentação</td></tr>
+      <tr><td>Mudança no código</td><td>Só a troca dos termos para inglês</td><td>Uma função de leitura (38 linhas) e a de edição da descoberta (24 linhas). O resto do código recebe o mesmo dicionário</td></tr>
+      <tr><td>Dependências</td><td>Nenhuma nova</td><td>Nenhuma para ler. 83 pacotes para validar e gerar, fora da execução normal</td></tr>
+      <tr><td>Risco principal</td><td>Linguagem que só nós usamos e documentamos</td><td>Ferramentas com lacunas de checagem; comunidade concentrada em biomedicina; gerador de SHACL rotulado beta</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>O que se perde ao trocar o YAML próprio pelo LinkML</h3>
+  <ol>
+    <li><strong>Concisão.</strong> Uma relação passa de 4 para 10 linhas, um tipo de 1 para 2, e o arquivo fica 1,8 vez maior. Cada proposta aprovada acrescenta 8 linhas em vez de 5.</li>
+    <li><strong>A relação como elemento próprio.</strong> No LinkML ela é uma classe que segue uma convenção nossa (origem em <code>subject</code>, destino em <code>object</code>). As ferramentas do LinkML não tratam essa classe como ligação de grafo.</li>
+    <li><strong>O significado dos nossos termos continua fora do padrão.</strong> Banco, índice, transitividade e "toda relação carrega" ficam em anotações. Quem lê o arquivo com ferramenta do LinkML vê as anotações, mas só o nosso código sabe o que fazer com elas.</li>
+    <li><strong>Leitura direta.</strong> Hoje o código lê o arquivo e usa. Com o LinkML há uma função de leitura no meio, e o tempo de leitura dobra (de 18 para 36 milissegundos).</li>
+    <li><strong>Mensagens de erro no vocabulário do projeto.</strong> O validador de hoje diz "tipo Risco: a raiz Risco é de fatos e não define indice". O do LinkML diz "Risk: 'index' is a required property in /".</li>
+    <li><strong>Duas checagens que hoje funcionam sozinhas.</strong> Ciclo na hierarquia não é detectado por nenhuma ferramenta do LinkML. Relação para tipo inexistente só é detectada com uma configuração que não é a de fábrica.</li>
+    <li><strong>Liberdade de forma.</strong> O que a linguagem não prevê tem de caber em anotação, e anotação não aceita lista nem mapa diretamente. Um campo que aceita "um valor ou uma lista" precisou de uma construção especial.</li>
+    <li><strong>Simplicidade das ferramentas.</strong> Validar e gerar passa a depender de 83 pacotes, com avisos de mudança de comportamento em versões futuras.</li>
+  </ol>
+  <p><strong>O que não se perde:</strong> nenhuma informação da ontologia (o dicionário lido é idêntico), a edição automática pela descoberta e a possibilidade de voltar atrás. Como a leitura devolve o mesmo dicionário, gerar de novo o YAML próprio a partir do LinkML é direto.</p>
+
+  <h3>O que se ganha</h3>
+  <ol>
+    <li><strong>Uma linguagem documentada por outros para a parte do modelo.</strong> Tipos, herança, tipo abstrato, propriedades, listas de valores e chaves têm significado definido fora do projeto. Na opção A essa especificação ainda teria de ser escrita.</li>
+    <li><strong>Geradores prontos:</strong> OWL, SHACL, JSON Schema e páginas de documentação, sem código nosso.</li>
+    <li><strong>Conferência mais rigorosa do arquivo.</strong> Valor inválido e chave digitada errado, que hoje passam, são rejeitados.</li>
+    <li><strong>Validadores de dados gerados,</strong> que cobrem 14 das 18 classes de defeito sem regra escrita.</li>
+    <li><strong>Declaração das propriedades dos nós,</strong> que o formato atual não tem e a linguagem obriga.</li>
+  </ol>
+
+  <h3>Recomendação</h3>
+  <div class="verdict">
+    <p><strong>Recomendo a opção B, LinkML com extensão, para o modelo da ontologia.</strong> A margem é pequena. Esta recomendação é julgamento meu depois dos números: o critério registrado, lido ao pé da letra, aponta a opção A.</p>
+    <ul>
+      <li><strong>Por que me afasto do critério.</strong> A única hipótese que barrou a B no terceiro teste caiu por uma configuração que o protocolo não especificava, e a análise com a configuração recomendada dá 10 de 10. As duas dúvidas que eu tinha antes do teste, validar as anotações e editar o arquivo, foram respondidas a favor.</li>
+      <li><strong>Por que a B, e não só "as duas servem".</strong> O custo medido é baixo (cerca de 90 linhas de código e 49 de esquema) e a troca é reversível. Na A, falta escrever e manter a especificação de uma linguagem que só este projeto usa. O projeto vai ser apresentado a outras pessoas, e os termos vão mudar para inglês de qualquer jeito, o que já obriga a mexer em todos os arquivos.</li>
+      <li><strong>O que faria a A ser melhor.</strong> Se quem revisa a ontologia e as propostas achar o arquivo em LinkML difícil de ler, a concisão pesa mais que o padrão. Isso não foi medido com pessoas. Vale mostrar os dois arquivos a quem vai revisar antes de decidir.</li>
+    </ul>
+  </div>
+  <p>Quatro condições para adotar a B:</p>
+  <ol>
+    <li><strong>Ligar o conjunto <code>recommended</code> do lint,</strong> com erro bloqueando, e rodar um gerador como segunda checagem.</li>
+    <li><strong>Manter as checagens que o LinkML não faz:</strong> ciclo na hierarquia e as quatro regras de dados que comparam valores (fim antes do início, digest repetido, recurso sem escopo, endereço com dois donos).</li>
+    <li><strong>Escrever o perfil:</strong> quais recursos do LinkML o projeto usa, como uma relação é escrita, e o esquema da extensão sob controle de versão. O arquivo tem de continuar legível com PyYAML.</li>
+    <li><strong>Usar os testes do projeto como aceite.</strong> Trocada só a função de leitura, os 94 testes têm de passar sem alteração. Se não passarem, a migração para.</li>
+  </ol>
+
+  <h3>O que vale nas duas opções</h3>
+  <ol>
+    <li><strong>Fechar as classes de defeito que hoje passam.</strong> Nos dados do grafo são 9 de 18. No arquivo da ontologia, 4 de 10 não são detectadas por completo.</li>
+    <li><strong>Passar os termos para inglês.</strong> A tabela de tradução já existe.</li>
+    <li><strong>Declarar as propriedades dos nós e as listas de valores.</strong> O formato atual não declara, e os testes mostraram a falta.</li>
+    <li><strong>Usar os nomes do STIX nos metadados da relação</strong> onde couber, em vez de inventar os nossos.</li>
+    <li><strong>Especificar o que é só nosso:</strong> padrões de investigação, adaptadores de fonte e propostas. A gramática deles pode ser escrita em LinkML (X4), mesmo que o modelo fique no YAML próprio.</li>
+    <li><strong>Para tempo e origem na exportação RDF, usar reificação clássica</strong> e reavaliar o RDF 1.2 quando virar Recomendação.</li>
+    <li><strong>Não usar o plugin neosemantics para validar</strong> nem um raciocinador OWL.</li>
+  </ol>
+</section>
+
+<footer>Arquivos em <code>experimentos/padroes-semanticos/</code>: <code>PROTOCOLO.md</code>, <code>PESQUISA.md</code>, <code>ontologia/</code> (Turtle e SHACL), <code>PROTOCOLO-LINKML.md</code>, <code>rodar.py</code>, <code>rodar_n10s.py</code>, <code>explorar_rudof.py</code>, <code>rodar_linkml.py</code>, <code>PROTOCOLO-EXTENSAO.md</code>, <code>extensao.py</code>, <code>rodar_extensao.py</code> e <code>resultados/</code>. Nada do experimento alterou o código nem os bancos do projeto.</footer>
+
+</div>

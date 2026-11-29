@@ -1,0 +1,387 @@
+# Security Context Graph ontology, in LinkML with our extension.
+# Generated from ontologia/ontologia.yaml. The extension vocabulary (the annotations
+# used here) is declared in extension.linkml.yaml.
+id: https://example.org/security
+name: security
+title: Security Context Graph ontology
+version: 0.1.0
+prefixes: {sec: 'https://example.org/security#', linkml: 'https://w3id.org/linkml/'}
+default_prefix: sec
+default_range: string
+imports: ['linkml:types']
+annotations:
+  definitions:
+    value: {achado_critico: a_definir, recurso_exposto: a_definir, incidente_ativo: a_definir}
+slots:
+  id: {identifier: true, description: 'Canonical ID. For cloud resources, the provider''s native ID.'}
+  type: {designates_type: true, range: string}
+  name: {}
+  environment: {}
+  cloud_provider: {}
+  scope_name: {}
+  synthetic: {range: boolean}
+  subject: {range: Entity, required: true, relational_role: SUBJECT}
+  object: {range: Entity, required: true, relational_role: OBJECT}
+  source:
+    required: true
+    title: fonte
+    description: Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).
+    annotations: {every_edge: true}
+  since:
+    range: datetime
+    required: true
+    title: desde
+    description: Início da validade.
+    annotations: {every_edge: true}
+  until:
+    range: datetime
+    title: ate
+    description: Fim da validade. Vazio enquanto valer.
+    annotations: {every_edge: true}
+  confidence:
+    range: float
+    minimum_value: 0
+    maximum_value: 1
+    title: confianca
+    description: De 0 a 1. Obrigatória quando a fonte é "inferido".
+    annotations: {every_edge: true}
+  origin_level: {range: OriginLevel, title: nivel_de_origem}
+  pod: {}
+  rule: {}
+  ontology_version: {}
+enums:
+  ScopeLevel:
+    permissible_values:
+      organizacao: {}
+      agrupador: {}
+      escopo: {}
+  AccessLevel:
+    permissible_values:
+      leitura: {}
+      escrita: {}
+      administracao: {}
+  OriginLevel:
+    permissible_values:
+      direto: {}
+      escopo: {}
+      agrupador: {}
+      organizacao: {}
+      execucao: {}
+  Storage:
+    permissible_values:
+      Graph: {title: grafo, description: 'Neo4j. Topologia, ou seja, entidades e as relações entre elas.'}
+      Facts: {title: fatos, description: 'Elastic. Documentos volumosos, ligados ao grafo pelo ID canônico.'}
+      Events: {title: eventos, description: 'Google SecOps. Consultado ao vivo, nunca copiado.'}
+  CorrelationStep:
+    description: How an observable value becomes an entity. One step at a time, in this order.
+    permissible_values:
+      id_exato: {}
+      nome_normalizado: {}
+      semelhanca_de_texto_no_mesmo_escopo: {}
+      embedding_apenas_candidatos: {}
+      confirmacao_humana: {}
+  InheritableAttribute:
+    description: 'Attributes resolved in cascade: resource, scope, group, organization.'
+    comments: [O mais específico vence., Cada atributo sobe a hierarquia por conta própria., 'Imagem e Repo herdam
+        dos recursos que executam o código (nível execucao). Valores divergentes são todos mantidos.
+
+        ', Nome de recurso é casado dentro do escopo (escopo + nome)., O nível "organizacao" vale só como contato
+        de último recurso., O que não resolve vai para a lista de pendências.]
+    permissible_values:
+      dono: {}
+      bu: {}
+      ambiente: {}
+      criticidade: {}
+      classificacao_de_dados: {}
+classes:
+  Entity:
+    abstract: true
+    description: Anything stored as a node of the graph.
+    slots: [id, type, name, environment, cloud_provider, scope_name, synthetic]
+  Resource:
+    is_a: Entity
+    abstract: true
+    title: Recurso
+    description: 'Qualquer coisa provisionada em cloud. A chave é o ID nativo do provedor (ARN na AWS, nome completo
+      de recurso no GCP, resource ID no Azure), sempre junto de cloud.provider.
+
+      '
+    annotations: {storage: Graph, key_description: id_provedor}
+  Compute: {is_a: Resource, abstract: true, title: Computacao}
+  VirtualMachine: {is_a: Compute, title: MaquinaVirtual}
+  Workload: {is_a: Compute, title: Workload, description: 'Carga em Kubernetes (deployment, statefulset) e seus
+      pods.'}
+  Function: {is_a: Compute, title: Funcao, description: Serverless.}
+  Cluster: {is_a: Compute, title: Cluster}
+  DataStore: {is_a: Resource, abstract: true, title: Dados}
+  Database: {is_a: DataStore, title: Banco}
+  Bucket: {is_a: DataStore, title: Bucket}
+  Network: {is_a: Resource, title: Rede}
+  Identity:
+    is_a: Entity
+    abstract: true
+    title: Identidade
+    annotations: {storage: Graph, key_description: id_provedor}
+  HumanIdentity: {is_a: Identity, title: IdentidadeHumana}
+  WorkloadIdentity: {is_a: Identity, title: IdentidadeDeWorkload, description: 'Role, service account, service principal,
+      managed identity.'}
+  Credential:
+    is_a: Entity
+    title: Credencial
+    description: Chave de acesso, chave de service account, segredo de cliente.
+    annotations: {storage: Graph, key_description: id_da_credencial}
+    attributes:
+      credential_type: {}
+  Scope:
+    is_a: Entity
+    title: Escopo
+    description: 'Contêiner da hierarquia do provedor. O atributo "nivel" diz qual: organizacao, agrupador (pasta,
+      OU, grupo de gestão) ou escopo (conta, projeto, assinatura).
+
+      '
+    annotations: {storage: Graph, key_description: id_provedor}
+    attributes:
+      level: {range: ScopeLevel, required: true}
+  BusinessUnit:
+    is_a: Entity
+    title: BU
+    description: Unidade de negócio.
+    annotations: {storage: Graph, key_description: codigo_bu}
+  Owner:
+    is_a: Entity
+    title: Responsavel
+    description: Pessoa ou time dono de algo.
+    annotations: {storage: Graph, key_description: email_ou_id_do_time}
+  Repository:
+    is_a: Entity
+    title: Repo
+    annotations: {storage: Graph, key_description: url_canonica}
+    attributes:
+      url: {required: true}
+    unique_keys:
+      repository_key:
+        unique_key_slots: [url]
+  Image:
+    is_a: Entity
+    title: Imagem
+    description: Imagem de container. A chave é o digest, nunca a tag.
+    annotations: {storage: Graph, key_description: digest}
+    attributes:
+      digest: {required: true}
+      tag: {}
+    unique_keys:
+      image_key:
+        unique_key_slots: [digest]
+  Service:
+    is_a: Entity
+    title: Servico
+    description: Agrupamento lógico de recursos e repositórios.
+    annotations: {storage: Graph, key_description: nome_do_servico}
+  NetworkAddress:
+    is_a: Entity
+    title: EnderecoRede
+    description: 'IP ou hostname dentro de uma rede (VPC, VNet). A chave é "rede/valor", porque IPs privados se
+      repetem entre redes. O vínculo com o recurso é sempre temporal.
+
+      '
+    annotations: {storage: Graph, key_description: rede_e_valor}
+    attributes:
+      network: {required: true}
+      value: {required: true}
+    unique_keys:
+      network_address_key:
+        unique_key_slots: [network, value]
+  Finding:
+    abstract: true
+    title: Achado
+    annotations: {storage: Facts, key_description: id_na_fonte, index: achados}
+  CodeFinding: {is_a: Finding, title: AchadoDeCodigo, description: SAST e SCA.}
+  PostureFinding: {is_a: Finding, title: AchadoDePostura, description: CSPM.}
+  InfraVulnerability: {is_a: Finding, title: VulnDeInfra, description: Vulnerabilidade em host ou imagem.}
+  Incident:
+    title: Incidente
+    annotations: {storage: Facts, key_description: id_do_incidente, index: incidentes}
+  Risk:
+    title: Risco
+    annotations: {storage: Facts, key_description: id_do_risco, index: riscos}
+  Relationship:
+    abstract: true
+    represents_relationship: true
+    description: 'A link between two entities. Nothing is deleted: what stops being true gets an end date.'
+    slots: [type, subject, object, source, since, until, confidence, origin_level, pod, rule, ontology_version]
+    rules:
+    - description: An inferred relationship must say how confident it is.
+      preconditions:
+        slot_conditions:
+          source: {equals_string: inferido}
+      postconditions:
+        slot_conditions:
+          confidence: {required: true}
+  GraphRelationship: {is_a: Relationship, abstract: true, description: Stored as an edge in Neo4j.}
+  FactRelationship: {is_a: Relationship, abstract: true, description: Stored as the target ID inside the Elasticsearch
+      document.}
+  AuthenticatesAs:
+    is_a: GraphRelationship
+    title: AUTENTICA_COMO
+    description: A credencial pertence a esta identidade.
+    slot_usage:
+      subject: {range: Credential}
+      object: {range: Identity}
+    annotations: {storage: Graph}
+  CanAssume:
+    is_a: GraphRelationship
+    title: PODE_ASSUMIR
+    description: Assunção de role, impersonation, delegação.
+    slot_usage:
+      subject: {range: Identity}
+      object: {range: Identity}
+    annotations: {storage: Graph}
+  Accesses:
+    is_a: GraphRelationship
+    title: ACESSA
+    description: Permissão efetiva. É o raio de impacto de uma identidade.
+    slot_usage:
+      subject: {range: Identity}
+      object: {range: Resource}
+    annotations: {storage: Graph}
+    attributes:
+      level: {range: AccessLevel, required: true, title: nivel}
+  LocatedIn:
+    is_a: GraphRelationship
+    title: ESTA_EM
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Identity}
+      object: {range: Scope}
+    annotations: {storage: Graph}
+  ChildOf:
+    is_a: GraphRelationship
+    title: FILHO_DE
+    slot_usage:
+      subject: {range: Scope}
+      object: {range: Scope}
+    annotations: {storage: Graph, transitive: true}
+  BelongsTo:
+    is_a: GraphRelationship
+    title: PERTENCE_A
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Scope}
+        - {range: Image}
+        - {range: Repository}
+      object: {range: BusinessUnit}
+      origin_level: {required: true}
+    annotations: {storage: Graph}
+  OwnedBy:
+    is_a: GraphRelationship
+    title: TEM_DONO
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Scope}
+        - {range: Image}
+        - {range: Repository}
+        - {range: Service}
+      object: {range: Owner}
+      origin_level: {required: true}
+    annotations: {storage: Graph}
+  RunsImage:
+    is_a: GraphRelationship
+    title: EXECUTA
+    slot_usage:
+      subject: {range: Compute}
+      object: {range: Image}
+    annotations: {storage: Graph}
+  RunsOn:
+    is_a: GraphRelationship
+    title: RODA_EM
+    slot_usage:
+      subject: {range: Workload}
+      object: {range: Cluster}
+    annotations: {storage: Graph}
+  UsesIdentity:
+    is_a: GraphRelationship
+    title: USA_IDENTIDADE
+    description: 'Identidade com que a computação age (instance profile, service account do workload). É por ela
+      que uma máquina comprometida alcança outros recursos.
+
+      '
+    slot_usage:
+      subject: {range: Compute}
+      object: {range: Identity}
+    annotations: {storage: Graph}
+  BuiltFrom:
+    is_a: GraphRelationship
+    title: CONSTRUIDA_DE
+    description: Vem das labels OCI de origem gravadas pelo pipeline.
+    slot_usage:
+      subject: {range: Image}
+      object: {range: Repository}
+    annotations: {storage: Graph}
+  PartOf:
+    is_a: GraphRelationship
+    title: PARTE_DE
+    slot_usage:
+      subject:
+        any_of:
+        - {range: Resource}
+        - {range: Repository}
+      object: {range: Service}
+    annotations: {storage: Graph}
+  HasAddress:
+    is_a: GraphRelationship
+    title: TEM_ENDERECO
+    description: Sempre com desde e ate. IP de pod dura minutos.
+    slot_usage:
+      subject: {range: Resource}
+      object: {range: NetworkAddress}
+    annotations: {storage: Graph}
+  Affects:
+    is_a: FactRelationship
+    title: AFETA
+    slot_usage:
+      subject: {range: Finding}
+      object:
+        any_of:
+        - {range: Resource}
+        - {range: Repository}
+        - {range: Image}
+    annotations: {storage: Facts}
+  Involves:
+    is_a: FactRelationship
+    title: ENVOLVE
+    slot_usage:
+      subject: {range: Incident}
+      object:
+        any_of:
+        - {range: Identity}
+        - {range: Credential}
+        - {range: Resource}
+        - {range: NetworkAddress}
+    annotations: {storage: Facts}
+  RefersTo:
+    is_a: FactRelationship
+    title: REFERE_SE_A
+    slot_usage:
+      subject: {range: Risk}
+      object:
+        any_of:
+        - {range: BusinessUnit}
+        - {range: Service}
+        - {range: Resource}
+    annotations: {storage: Facts}
+  # --- Approved by proposal ---
+  # Relationships added by approving discovery proposals.
+  # The tool adds each one right below this line.
+
+  Container:
+    tree_root: true
+    description: One export of the graph.
+    attributes:
+      nodes: {range: Entity, multivalued: true, inlined_as_list: true}
+      relationships: {range: GraphRelationship, multivalued: true, inlined_as_list: true}

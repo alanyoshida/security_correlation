@@ -1,0 +1,1345 @@
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix linkml: <https://w3id.org/linkml/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix pav: <http://purl.org/pav/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sec: <https://example.org/security#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+sec:Container a owl:Class ;
+    rdfs:label "Container" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom sec:GraphRelationship ;
+            owl:onProperty sec:relationships ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:relationships ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:nodes ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Entity ;
+            owl:onProperty sec:nodes ] ;
+    skos:definition "One export of the graph." ;
+    skos:inScheme <https://example.org/security> .
+
+<https://example.org/security.owl.ttl> a owl:Ontology ;
+    rdfs:label "security" ;
+    dcterms:title "Security Context Graph ontology" ;
+    pav:version "0.1.0" ;
+    sec:correlation_ladder "id_exato, nome_normalizado, semelhanca_de_texto_no_mesmo_escopo, embedding_apenas_candidatos, confirmacao_humana" ;
+    sec:definitions "achado_critico: a_definir, recurso_exposto: a_definir, incidente_ativo: a_definir" ;
+    sec:inheritable "dono, bu, ambiente, criticidade, classificacao_de_dados" ;
+    sec:inheritance_rules "O mais específico vence. | Cada atributo sobe a hierarquia por conta própria. | Imagem e Repo herdam dos recursos que executam o código (nível execucao). Valores divergentes são todos mantidos. | Nome de recurso é casado dentro do escopo (escopo + nome). | O nível \"organizacao\" vale só como contato de último recurso. | O que não resolve vai para a lista de pendências." ;
+    sec:stores "Graph: Neo4j. Topologia, ou seja, entidades e as relações entre elas.; Facts: Elastic. Documentos volumosos, ligados ao grafo pelo ID canônico.; Events: Google SecOps. Consultado ao vivo, nunca copiado." .
+
+sec:CodeFinding a owl:Class ;
+    rdfs:label "CodeFinding" ;
+    dcterms:title "AchadoDeCodigo" ;
+    rdfs:subClassOf sec:Finding ;
+    skos:definition "SAST e SCA." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Incident a owl:Class ;
+    rdfs:label "Incident" ;
+    dcterms:title "Incidente" ;
+    skos:inScheme <https://example.org/security> ;
+    sec:index "incidentes" ;
+    sec:key_description "id_do_incidente" ;
+    sec:storage "Facts" .
+
+sec:InfraVulnerability a owl:Class ;
+    rdfs:label "InfraVulnerability" ;
+    dcterms:title "VulnDeInfra" ;
+    rdfs:subClassOf sec:Finding ;
+    skos:definition "Vulnerabilidade em host ou imagem." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:PostureFinding a owl:Class ;
+    rdfs:label "PostureFinding" ;
+    dcterms:title "AchadoDePostura" ;
+    rdfs:subClassOf sec:Finding ;
+    skos:definition "CSPM." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Risk a owl:Class ;
+    rdfs:label "Risk" ;
+    dcterms:title "Risco" ;
+    skos:inScheme <https://example.org/security> ;
+    sec:index "riscos" ;
+    sec:key_description "id_do_risco" ;
+    sec:storage "Facts" .
+
+<https://example.org/security#AccessLevel#administracao> a owl:Class ;
+    rdfs:label "administracao" ;
+    rdfs:subClassOf sec:AccessLevel .
+
+<https://example.org/security#AccessLevel#escrita> a owl:Class ;
+    rdfs:label "escrita" ;
+    rdfs:subClassOf sec:AccessLevel .
+
+<https://example.org/security#AccessLevel#leitura> a owl:Class ;
+    rdfs:label "leitura" ;
+    rdfs:subClassOf sec:AccessLevel .
+
+<https://example.org/security#OriginLevel#agrupador> a owl:Class ;
+    rdfs:label "agrupador" ;
+    rdfs:subClassOf sec:OriginLevel .
+
+<https://example.org/security#OriginLevel#direto> a owl:Class ;
+    rdfs:label "direto" ;
+    rdfs:subClassOf sec:OriginLevel .
+
+<https://example.org/security#OriginLevel#escopo> a owl:Class ;
+    rdfs:label "escopo" ;
+    rdfs:subClassOf sec:OriginLevel .
+
+<https://example.org/security#OriginLevel#execucao> a owl:Class ;
+    rdfs:label "execucao" ;
+    rdfs:subClassOf sec:OriginLevel .
+
+<https://example.org/security#OriginLevel#organizacao> a owl:Class ;
+    rdfs:label "organizacao" ;
+    rdfs:subClassOf sec:OriginLevel .
+
+<https://example.org/security#ScopeLevel#agrupador> a owl:Class ;
+    rdfs:label "agrupador" ;
+    rdfs:subClassOf sec:ScopeLevel .
+
+<https://example.org/security#ScopeLevel#escopo> a owl:Class ;
+    rdfs:label "escopo" ;
+    rdfs:subClassOf sec:ScopeLevel .
+
+<https://example.org/security#ScopeLevel#organizacao> a owl:Class ;
+    rdfs:label "organizacao" ;
+    rdfs:subClassOf sec:ScopeLevel .
+
+sec:nodes a owl:ObjectProperty ;
+    rdfs:label "nodes" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:relationships a owl:ObjectProperty ;
+    rdfs:label "relationships" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Accesses a owl:Class ;
+    rdfs:label "Accesses" ;
+    dcterms:title "ACESSA" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom sec:Identity ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:level ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Resource ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:AccessLevel ;
+            owl:onProperty sec:level ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:level ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:definition "Permissão efetiva. É o raio de impacto de uma identidade." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:Affects a owl:Class ;
+    rdfs:label "Affects" ;
+    dcterms:title "AFETA" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( sec:Resource sec:Repository sec:Image ) ] ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Finding ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:FactRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Facts" .
+
+sec:AuthenticatesAs a owl:Class ;
+    rdfs:label "AuthenticatesAs" ;
+    dcterms:title "AUTENTICA_COMO" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom sec:Identity ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Credential ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:definition "A credencial pertence a esta identidade." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:BelongsTo a owl:Class ;
+    rdfs:label "BelongsTo" ;
+    dcterms:title "PERTENCE_A" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:BusinessUnit ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( sec:Resource sec:Scope sec:Image sec:Repository ) ] ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:origin_level ],
+        sec:GraphRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:Bucket a owl:Class ;
+    rdfs:label "Bucket" ;
+    dcterms:title "Bucket" ;
+    rdfs:subClassOf sec:DataStore ;
+    skos:inScheme <https://example.org/security> .
+
+sec:BuiltFrom a owl:Class ;
+    rdfs:label "BuiltFrom" ;
+    dcterms:title "CONSTRUIDA_DE" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Image ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Repository ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:definition "Vem das labels OCI de origem gravadas pelo pipeline." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:CanAssume a owl:Class ;
+    rdfs:label "CanAssume" ;
+    dcterms:title "PODE_ASSUMIR" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom sec:Identity ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Identity ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:definition "Assunção de role, impersonation, delegação." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:ChildOf a owl:Class ;
+    rdfs:label "ChildOf" ;
+    dcterms:title "FILHO_DE" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Scope ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Scope ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" ;
+    sec:transitive true .
+
+sec:Database a owl:Class ;
+    rdfs:label "Database" ;
+    dcterms:title "Banco" ;
+    rdfs:subClassOf sec:DataStore ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Function a owl:Class ;
+    rdfs:label "Function" ;
+    dcterms:title "Funcao" ;
+    rdfs:subClassOf sec:Compute ;
+    skos:definition "Serverless." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:HasAddress a owl:Class ;
+    rdfs:label "HasAddress" ;
+    dcterms:title "TEM_ENDERECO" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom sec:Resource ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:NetworkAddress ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:definition "Sempre com desde e ate. IP de pod dura minutos." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:HumanIdentity a owl:Class ;
+    rdfs:label "HumanIdentity" ;
+    dcterms:title "IdentidadeHumana" ;
+    rdfs:subClassOf sec:Identity ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Involves a owl:Class ;
+    rdfs:label "Involves" ;
+    dcterms:title "ENVOLVE" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( sec:Identity sec:Credential sec:Resource sec:NetworkAddress ) ] ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Incident ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:FactRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Facts" .
+
+sec:LocatedIn a owl:Class ;
+    rdfs:label "LocatedIn" ;
+    dcterms:title "ESTA_EM" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Scope ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( sec:Resource sec:Identity ) ] ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:Network a owl:Class ;
+    rdfs:label "Network" ;
+    dcterms:title "Rede" ;
+    rdfs:subClassOf sec:Resource ;
+    skos:inScheme <https://example.org/security> .
+
+sec:OwnedBy a owl:Class ;
+    rdfs:label "OwnedBy" ;
+    dcterms:title "TEM_DONO" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( sec:Resource sec:Scope sec:Image sec:Repository sec:Service ) ] ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Owner ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:PartOf a owl:Class ;
+    rdfs:label "PartOf" ;
+    dcterms:title "PARTE_DE" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( sec:Resource sec:Repository ) ] ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Service ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:RefersTo a owl:Class ;
+    rdfs:label "RefersTo" ;
+    dcterms:title "REFERE_SE_A" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Risk ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ owl:unionOf ( sec:BusinessUnit sec:Service sec:Resource ) ] ;
+            owl:onProperty sec:object ],
+        sec:FactRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Facts" .
+
+sec:RunsImage a owl:Class ;
+    rdfs:label "RunsImage" ;
+    dcterms:title "EXECUTA" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Image ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Compute ;
+            owl:onProperty sec:subject ],
+        sec:GraphRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:RunsOn a owl:Class ;
+    rdfs:label "RunsOn" ;
+    dcterms:title "RODA_EM" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Cluster ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Workload ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        sec:GraphRelationship ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:UsesIdentity a owl:Class ;
+    rdfs:label "UsesIdentity" ;
+    dcterms:title "USA_IDENTIDADE" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom sec:Identity ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Compute ;
+            owl:onProperty sec:subject ],
+        sec:GraphRelationship ;
+    skos:definition "Identidade com que a computação age (instance profile, service account do workload). É por ela que uma máquina comprometida alcança outros recursos." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:storage "Graph" .
+
+sec:VirtualMachine a owl:Class ;
+    rdfs:label "VirtualMachine" ;
+    dcterms:title "MaquinaVirtual" ;
+    rdfs:subClassOf sec:Compute ;
+    skos:inScheme <https://example.org/security> .
+
+sec:WorkloadIdentity a owl:Class ;
+    rdfs:label "WorkloadIdentity" ;
+    dcterms:title "IdentidadeDeWorkload" ;
+    rdfs:subClassOf sec:Identity ;
+    skos:definition "Role, service account, service principal, managed identity." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:cloud_provider a owl:DatatypeProperty ;
+    rdfs:label "cloud_provider" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:credential_type a owl:DatatypeProperty ;
+    rdfs:label "credential_type" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:environment a owl:DatatypeProperty ;
+    rdfs:label "environment" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:id a owl:DatatypeProperty ;
+    rdfs:label "id" ;
+    skos:definition "Canonical ID. For cloud resources, the provider's native ID." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:name a owl:DatatypeProperty ;
+    rdfs:label "name" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:ontology_version a owl:DatatypeProperty ;
+    rdfs:label "ontology_version" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:pod a owl:DatatypeProperty ;
+    rdfs:label "pod" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:rule a owl:DatatypeProperty ;
+    rdfs:label "rule" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:scope_name a owl:DatatypeProperty ;
+    rdfs:label "scope_name" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:since a owl:DatatypeProperty ;
+    rdfs:label "since" ;
+    dcterms:title "desde" ;
+    rdfs:range xsd:dateTime ;
+    skos:definition "Início da validade." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:synthetic a owl:DatatypeProperty ;
+    rdfs:label "synthetic" ;
+    rdfs:range xsd:boolean ;
+    skos:inScheme <https://example.org/security> .
+
+sec:tag a owl:DatatypeProperty ;
+    rdfs:label "tag" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:until a owl:DatatypeProperty ;
+    rdfs:label "until" ;
+    dcterms:title "ate" ;
+    rdfs:range xsd:dateTime ;
+    skos:definition "Fim da validade. Vazio enquanto valer." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:AccessLevel a owl:Class ;
+    rdfs:label "AccessLevel" ;
+    owl:unionOf ( <https://example.org/security#AccessLevel#leitura> <https://example.org/security#AccessLevel#escrita> <https://example.org/security#AccessLevel#administracao> ) ;
+    skos:inScheme <https://example.org/security> ;
+    linkml:permissible_values <https://example.org/security#AccessLevel#administracao>,
+        <https://example.org/security#AccessLevel#escrita>,
+        <https://example.org/security#AccessLevel#leitura> .
+
+sec:Cluster a owl:Class ;
+    rdfs:label "Cluster" ;
+    dcterms:title "Cluster" ;
+    rdfs:subClassOf sec:Compute ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Finding a owl:Class ;
+    rdfs:label "Finding" ;
+    dcterms:title "Achado" ;
+    rdfs:subClassOf [ owl:unionOf ( sec:CodeFinding sec:InfraVulnerability sec:PostureFinding ) ] ;
+    skos:inScheme <https://example.org/security> ;
+    sec:index "achados" ;
+    sec:key_description "id_na_fonte" ;
+    sec:storage "Facts" .
+
+sec:Owner a owl:Class ;
+    rdfs:label "Owner" ;
+    dcterms:title "Responsavel" ;
+    rdfs:subClassOf sec:Entity ;
+    skos:definition "Pessoa ou time dono de algo." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "email_ou_id_do_time" ;
+    sec:storage "Graph" .
+
+sec:ScopeLevel a owl:Class ;
+    rdfs:label "ScopeLevel" ;
+    owl:unionOf ( <https://example.org/security#ScopeLevel#organizacao> <https://example.org/security#ScopeLevel#agrupador> <https://example.org/security#ScopeLevel#escopo> ) ;
+    skos:inScheme <https://example.org/security> ;
+    linkml:permissible_values <https://example.org/security#ScopeLevel#agrupador>,
+        <https://example.org/security#ScopeLevel#escopo>,
+        <https://example.org/security#ScopeLevel#organizacao> .
+
+sec:Workload a owl:Class ;
+    rdfs:label "Workload" ;
+    dcterms:title "Workload" ;
+    rdfs:subClassOf sec:Compute ;
+    skos:definition "Carga em Kubernetes (deployment, statefulset) e seus pods." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:confidence a owl:DatatypeProperty ;
+    rdfs:label "confidence" ;
+    dcterms:title "confianca" ;
+    rdfs:range [ a rdfs:Datatype ;
+            owl:intersectionOf ( xsd:float [ a rdfs:Datatype ;
+                        owl:onDatatype xsd:integer ;
+                        owl:withRestrictions ( [ xsd:minInclusive 0 ] ) ] [ a rdfs:Datatype ;
+                        owl:onDatatype xsd:integer ;
+                        owl:withRestrictions ( [ xsd:maxInclusive 1 ] ) ] ) ] ;
+    skos:definition "De 0 a 1. Obrigatória quando a fonte é \"inferido\"." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:digest a owl:DatatypeProperty ;
+    rdfs:label "digest" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:network a owl:DatatypeProperty ;
+    rdfs:label "network" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:source a owl:DatatypeProperty ;
+    rdfs:label "source" ;
+    dcterms:title "fonte" ;
+    skos:definition "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano)." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:url a owl:DatatypeProperty ;
+    rdfs:label "url" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:value a owl:DatatypeProperty ;
+    rdfs:label "value" ;
+    skos:inScheme <https://example.org/security> .
+
+sec:BusinessUnit a owl:Class ;
+    rdfs:label "BusinessUnit" ;
+    dcterms:title "BU" ;
+    rdfs:subClassOf sec:Entity ;
+    skos:definition "Unidade de negócio." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "codigo_bu" ;
+    sec:storage "Graph" .
+
+sec:Credential a owl:Class ;
+    rdfs:label "Credential" ;
+    dcterms:title "Credencial" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:credential_type ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:credential_type ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:credential_type ],
+        sec:Entity ;
+    skos:definition "Chave de acesso, chave de service account, segredo de cliente." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "id_da_credencial" ;
+    sec:storage "Graph" .
+
+sec:DataStore a owl:Class ;
+    rdfs:label "DataStore" ;
+    dcterms:title "Dados" ;
+    rdfs:subClassOf [ owl:unionOf ( sec:Bucket sec:Database ) ],
+        sec:Resource ;
+    skos:inScheme <https://example.org/security> .
+
+sec:NetworkAddress a owl:Class ;
+    rdfs:label "NetworkAddress" ;
+    dcterms:title "EnderecoRede" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:network ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:network ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:value ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:network ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:value ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:value ],
+        sec:Entity ;
+    owl:hasKey ( sec:network sec:value ) ;
+    skos:definition "IP ou hostname dentro de uma rede (VPC, VNet). A chave é \"rede/valor\", porque IPs privados se repetem entre redes. O vínculo com o recurso é sempre temporal." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "rede_e_valor" ;
+    sec:storage "Graph" .
+
+sec:Relationship a owl:Class ;
+    rdfs:label "Relationship" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:until ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:ontology_version ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom [ a rdfs:Datatype ;
+                    owl:intersectionOf ( xsd:float [ a rdfs:Datatype ;
+                                owl:onDatatype xsd:integer ;
+                                owl:withRestrictions ( [ xsd:minInclusive 0 ] ) ] [ a rdfs:Datatype ;
+                                owl:onDatatype xsd:integer ;
+                                owl:withRestrictions ( [ xsd:maxInclusive 1 ] ) ] ) ] ;
+            owl:onProperty sec:confidence ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:pod ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:type ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:confidence ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:source ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:source ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:ontology_version ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:OriginLevel ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:until ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:pod ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:type ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:ontology_version ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:pod ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:type ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:dateTime ;
+            owl:onProperty sec:until ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:origin_level ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:confidence ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:rule ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:source ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:since ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:rule ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:dateTime ;
+            owl:onProperty sec:since ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Entity ;
+            owl:onProperty sec:subject ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:rule ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:Entity ;
+            owl:onProperty sec:object ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:since ],
+        [ owl:unionOf ( sec:FactRelationship sec:GraphRelationship ) ] ;
+    skos:definition "A link between two entities. Nothing is deleted: what stops being true gets an end date." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:FactRelationship a owl:Class ;
+    rdfs:label "FactRelationship" ;
+    rdfs:subClassOf [ owl:unionOf ( sec:Affects sec:Involves sec:RefersTo ) ],
+        sec:Relationship ;
+    skos:definition "Stored as the target ID inside the Elasticsearch document." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Service a owl:Class ;
+    rdfs:label "Service" ;
+    dcterms:title "Servico" ;
+    rdfs:subClassOf sec:Entity ;
+    skos:definition "Agrupamento lógico de recursos e repositórios." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "nome_do_servico" ;
+    sec:storage "Graph" .
+
+sec:level a owl:ObjectProperty .
+
+sec:OriginLevel a owl:Class ;
+    rdfs:label "OriginLevel" ;
+    owl:unionOf ( <https://example.org/security#OriginLevel#direto> <https://example.org/security#OriginLevel#escopo> <https://example.org/security#OriginLevel#agrupador> <https://example.org/security#OriginLevel#organizacao> <https://example.org/security#OriginLevel#execucao> ) ;
+    skos:inScheme <https://example.org/security> ;
+    linkml:permissible_values <https://example.org/security#OriginLevel#agrupador>,
+        <https://example.org/security#OriginLevel#direto>,
+        <https://example.org/security#OriginLevel#escopo>,
+        <https://example.org/security#OriginLevel#execucao>,
+        <https://example.org/security#OriginLevel#organizacao> .
+
+sec:Image a owl:Class ;
+    rdfs:label "Image" ;
+    dcterms:title "Imagem" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:tag ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:tag ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:tag ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:digest ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:digest ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:digest ],
+        sec:Entity ;
+    owl:hasKey ( sec:digest ) ;
+    skos:definition "Imagem de container. A chave é o digest, nunca a tag." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "digest" ;
+    sec:storage "Graph" .
+
+sec:Repository a owl:Class ;
+    rdfs:label "Repository" ;
+    dcterms:title "Repo" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:url ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:url ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:url ],
+        sec:Entity ;
+    owl:hasKey ( sec:url ) ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "url_canonica" ;
+    sec:storage "Graph" .
+
+sec:Scope a owl:Class ;
+    rdfs:label "Scope" ;
+    dcterms:title "Escopo" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:level ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom sec:ScopeLevel ;
+            owl:onProperty sec:level ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:level ],
+        sec:Entity ;
+    skos:definition "Contêiner da hierarquia do provedor. O atributo \"nivel\" diz qual: organizacao, agrupador (pasta, OU, grupo de gestão) ou escopo (conta, projeto, assinatura)." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "id_provedor" ;
+    sec:storage "Graph" .
+
+sec:Compute a owl:Class ;
+    rdfs:label "Compute" ;
+    dcterms:title "Computacao" ;
+    rdfs:subClassOf [ owl:unionOf ( sec:Cluster sec:Function sec:VirtualMachine sec:Workload ) ],
+        sec:Resource ;
+    skos:inScheme <https://example.org/security> .
+
+sec:origin_level a owl:ObjectProperty ;
+    rdfs:label "origin_level" ;
+    rdfs:range sec:OriginLevel ;
+    skos:inScheme <https://example.org/security> .
+
+sec:Identity a owl:Class ;
+    rdfs:label "Identity" ;
+    dcterms:title "Identidade" ;
+    rdfs:subClassOf [ owl:unionOf ( sec:HumanIdentity sec:WorkloadIdentity ) ],
+        sec:Entity ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "id_provedor" ;
+    sec:storage "Graph" .
+
+sec:Resource a owl:Class ;
+    rdfs:label "Resource" ;
+    dcterms:title "Recurso" ;
+    rdfs:subClassOf [ owl:unionOf ( sec:Compute sec:DataStore sec:Network ) ],
+        sec:Entity ;
+    skos:definition "Qualquer coisa provisionada em cloud. A chave é o ID nativo do provedor (ARN na AWS, nome completo de recurso no GCP, resource ID no Azure), sempre junto de cloud.provider." ;
+    skos:inScheme <https://example.org/security> ;
+    sec:key_description "id_provedor" ;
+    sec:storage "Graph" .
+
+sec:Entity a owl:Class ;
+    rdfs:label "Entity" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:synthetic ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:environment ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:cloud_provider ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:name ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:environment ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:synthetic ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:environment ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:cloud_provider ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:cloud_provider ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:name ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:boolean ;
+            owl:onProperty sec:synthetic ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:name ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:type ],
+        [ a owl:Restriction ;
+            owl:minCardinality 0 ;
+            owl:onProperty sec:scope_name ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:type ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:scope_name ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:type ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:scope_name ],
+        [ a owl:Restriction ;
+            owl:allValuesFrom xsd:string ;
+            owl:onProperty sec:id ],
+        [ a owl:Restriction ;
+            owl:maxCardinality 1 ;
+            owl:onProperty sec:id ],
+        [ a owl:Restriction ;
+            owl:minCardinality 1 ;
+            owl:onProperty sec:id ],
+        [ owl:unionOf ( sec:BusinessUnit sec:Credential sec:Identity sec:Image sec:NetworkAddress sec:Owner sec:Repository sec:Resource sec:Scope sec:Service ) ] ;
+    skos:definition "Anything stored as a node of the graph." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:GraphRelationship a owl:Class ;
+    rdfs:label "GraphRelationship" ;
+    rdfs:subClassOf [ owl:unionOf ( sec:Accesses sec:AuthenticatesAs sec:BelongsTo sec:BuiltFrom sec:CanAssume sec:ChildOf sec:HasAddress sec:LocatedIn sec:OwnedBy sec:PartOf sec:RunsImage sec:RunsOn sec:UsesIdentity ) ],
+        sec:Relationship ;
+    skos:definition "Stored as an edge in Neo4j." ;
+    skos:inScheme <https://example.org/security> .
+
+sec:type a owl:DatatypeProperty ;
+    rdfs:label "type" ;
+    rdfs:range xsd:string ;
+    skos:inScheme <https://example.org/security> .
+
+sec:object a owl:ObjectProperty ;
+    rdfs:label "object" ;
+    rdfs:range sec:Entity ;
+    skos:inScheme <https://example.org/security> .
+
+sec:subject a owl:ObjectProperty ;
+    rdfs:label "subject" ;
+    rdfs:range sec:Entity ;
+    skos:inScheme <https://example.org/security> .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Entity ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Entity .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:BusinessUnit ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:BusinessUnit .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:LocatedIn ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:LocatedIn .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:HasAddress ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:HasAddress .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Affects ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Affects .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Relationship ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Relationship .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:RunsOn ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:RunsOn .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:DataStore ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:DataStore .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Repository ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Repository .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Identity ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Identity .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Service ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Service .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:AuthenticatesAs ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:AuthenticatesAs .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Accesses ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Accesses .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Owner ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Owner .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Database ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Database .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Compute ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Compute .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:RunsImage ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:RunsImage .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Resource ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Resource .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:UsesIdentity ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:UsesIdentity .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Image ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Image .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Workload ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Workload .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:CanAssume ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:CanAssume .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Network ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Network .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:NetworkAddress ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:NetworkAddress .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Cluster ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Cluster .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Scope ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Scope .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:RefersTo ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:RefersTo .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Involves ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Involves .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:WorkloadIdentity ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:WorkloadIdentity .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:BuiltFrom ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:BuiltFrom .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:GraphRelationship ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:GraphRelationship .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:PartOf ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:PartOf .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:ChildOf ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:ChildOf .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Function ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Function .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:VirtualMachine ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:VirtualMachine .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:FactRelationship ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:FactRelationship .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Credential ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Credential .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:OwnedBy ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:OwnedBy .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:BelongsTo ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:BelongsTo .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:HumanIdentity ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:HumanIdentity .
+
+[] a owl:Restriction ;
+    rdfs:subClassOf sec:Bucket ;
+    owl:onProperty sec:type ;
+    owl:someValuesFrom sec:Bucket .
+
+[] rdfs:subClassOf [ a owl:Restriction ;
+            owl:onProperty sec:confidence ;
+            owl:someValuesFrom xsd:string ] ;
+    owl:intersectionOf ( [ a owl:Restriction ;
+                owl:onProperty sec:source ;
+                owl:someValuesFrom [ a rdfs:Datatype ;
+                        owl:oneOf ( "inferido" ) ] ] sec:Relationship ) .
+
+

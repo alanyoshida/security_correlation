@@ -1,0 +1,253 @@
+@prefix sec:  <https://example.org/security#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Security Context Graph ontology. Generated from ontologia/ontologia.yaml.
+
+<https://example.org/security> a owl:Ontology ;
+    owl:versionInfo "0.1.0" .
+
+# --- Annotations with no W3C equivalent -------------------------------
+sec:abstract       a owl:AnnotationProperty .   # class cannot have direct instances
+sec:storage        a owl:AnnotationProperty .   # where instances live
+sec:keyDescription a owl:AnnotationProperty .   # what the canonical key is made of
+sec:index          a owl:AnnotationProperty .   # Elasticsearch index of a fact type
+sec:edgeAttribute  a owl:AnnotationProperty .   # extra attribute carried by a relationship
+sec:correlationLadder a owl:AnnotationProperty .
+sec:inheritable    a owl:AnnotationProperty .
+
+sec:Graph a sec:Store ; rdfs:comment "Neo4j. Topologia, ou seja, entidades e as relações entre elas."@pt .
+sec:Facts a sec:Store ; rdfs:comment "Elastic. Documentos volumosos, ligados ao grafo pelo ID canônico."@pt .
+sec:Events a sec:Store ; rdfs:comment "Google SecOps. Consultado ao vivo, nunca copiado."@pt .
+
+# --- Metadata carried by every relationship ---------------------------
+sec:source a owl:DatatypeProperty ; rdfs:domain rdf:Statement ;
+    rdfs:label "source"@en, "fonte"@pt ; rdfs:comment "Sistema de origem (cartography, planilha, tenable_cs, inferido, humano)."@pt .
+sec:since a owl:DatatypeProperty ; rdfs:domain rdf:Statement ;
+    rdfs:label "since"@en, "desde"@pt ; rdfs:comment "Início da validade."@pt .
+sec:until a owl:DatatypeProperty ; rdfs:domain rdf:Statement ;
+    rdfs:label "until"@en, "ate"@pt ; rdfs:comment "Fim da validade. Vazio enquanto valer."@pt .
+sec:confidence a owl:DatatypeProperty ; rdfs:domain rdf:Statement ;
+    rdfs:label "confidence"@en, "confianca"@pt ; rdfs:comment "De 0 a 1. Obrigatória quando a fonte é \"inferido\"."@pt .
+
+# --- Classes ---------------------------------------------------------
+sec:Resource a owl:Class ;
+    rdfs:label "Resource"@en, "Recurso"@pt ;
+    sec:abstract true ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "id_provedor" ;
+    rdfs:comment "Qualquer coisa provisionada em cloud. A chave é o ID nativo do provedor (ARN na AWS, nome completo de recurso no GCP, resource ID no Azure), sempre junto de cloud.provider."@pt .
+sec:Compute a owl:Class ;
+    rdfs:label "Compute"@en, "Computacao"@pt ;
+    rdfs:subClassOf sec:Resource ;
+    sec:abstract true .
+sec:VirtualMachine a owl:Class ;
+    rdfs:label "VirtualMachine"@en, "MaquinaVirtual"@pt ;
+    rdfs:subClassOf sec:Compute .
+sec:Workload a owl:Class ;
+    rdfs:label "Workload"@en, "Workload"@pt ;
+    rdfs:subClassOf sec:Compute ;
+    rdfs:comment "Carga em Kubernetes (deployment, statefulset) e seus pods."@pt .
+sec:Function a owl:Class ;
+    rdfs:label "Function"@en, "Funcao"@pt ;
+    rdfs:subClassOf sec:Compute ;
+    rdfs:comment "Serverless."@pt .
+sec:Cluster a owl:Class ;
+    rdfs:label "Cluster"@en, "Cluster"@pt ;
+    rdfs:subClassOf sec:Compute .
+sec:DataStore a owl:Class ;
+    rdfs:label "DataStore"@en, "Dados"@pt ;
+    rdfs:subClassOf sec:Resource ;
+    sec:abstract true .
+sec:Database a owl:Class ;
+    rdfs:label "Database"@en, "Banco"@pt ;
+    rdfs:subClassOf sec:DataStore .
+sec:Bucket a owl:Class ;
+    rdfs:label "Bucket"@en, "Bucket"@pt ;
+    rdfs:subClassOf sec:DataStore .
+sec:Network a owl:Class ;
+    rdfs:label "Network"@en, "Rede"@pt ;
+    rdfs:subClassOf sec:Resource .
+sec:Identity a owl:Class ;
+    rdfs:label "Identity"@en, "Identidade"@pt ;
+    sec:abstract true ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "id_provedor" .
+sec:HumanIdentity a owl:Class ;
+    rdfs:label "HumanIdentity"@en, "IdentidadeHumana"@pt ;
+    rdfs:subClassOf sec:Identity .
+sec:WorkloadIdentity a owl:Class ;
+    rdfs:label "WorkloadIdentity"@en, "IdentidadeDeWorkload"@pt ;
+    rdfs:subClassOf sec:Identity ;
+    rdfs:comment "Role, service account, service principal, managed identity."@pt .
+sec:Credential a owl:Class ;
+    rdfs:label "Credential"@en, "Credencial"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "id_da_credencial" ;
+    rdfs:comment "Chave de acesso, chave de service account, segredo de cliente."@pt .
+sec:Scope a owl:Class ;
+    rdfs:label "Scope"@en, "Escopo"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "id_provedor" ;
+    rdfs:comment "Contêiner da hierarquia do provedor. O atributo \"nivel\" diz qual: organizacao, agrupador (pasta, OU, grupo de gestão) ou escopo (conta, projeto, assinatura)."@pt .
+sec:BusinessUnit a owl:Class ;
+    rdfs:label "BusinessUnit"@en, "BU"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "codigo_bu" ;
+    rdfs:comment "Unidade de negócio."@pt .
+sec:Owner a owl:Class ;
+    rdfs:label "Owner"@en, "Responsavel"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "email_ou_id_do_time" ;
+    rdfs:comment "Pessoa ou time dono de algo."@pt .
+sec:Repository a owl:Class ;
+    rdfs:label "Repository"@en, "Repo"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "url_canonica" .
+sec:Image a owl:Class ;
+    rdfs:label "Image"@en, "Imagem"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "digest" ;
+    rdfs:comment "Imagem de container. A chave é o digest, nunca a tag."@pt .
+sec:Service a owl:Class ;
+    rdfs:label "Service"@en, "Servico"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "nome_do_servico" ;
+    rdfs:comment "Agrupamento lógico de recursos e repositórios."@pt .
+sec:NetworkAddress a owl:Class ;
+    rdfs:label "NetworkAddress"@en, "EnderecoRede"@pt ;
+    sec:storage sec:Graph ;
+    sec:keyDescription "rede_e_valor" ;
+    rdfs:comment "IP ou hostname dentro de uma rede (VPC, VNet). A chave é \"rede/valor\", porque IPs privados se repetem entre redes. O vínculo com o recurso é sempre temporal."@pt .
+sec:Finding a owl:Class ;
+    rdfs:label "Finding"@en, "Achado"@pt ;
+    sec:abstract true ;
+    sec:storage sec:Facts ;
+    sec:keyDescription "id_na_fonte" ;
+    sec:index "achados" .
+sec:CodeFinding a owl:Class ;
+    rdfs:label "CodeFinding"@en, "AchadoDeCodigo"@pt ;
+    rdfs:subClassOf sec:Finding ;
+    rdfs:comment "SAST e SCA."@pt .
+sec:PostureFinding a owl:Class ;
+    rdfs:label "PostureFinding"@en, "AchadoDePostura"@pt ;
+    rdfs:subClassOf sec:Finding ;
+    rdfs:comment "CSPM."@pt .
+sec:InfraVulnerability a owl:Class ;
+    rdfs:label "InfraVulnerability"@en, "VulnDeInfra"@pt ;
+    rdfs:subClassOf sec:Finding ;
+    rdfs:comment "Vulnerabilidade em host ou imagem."@pt .
+sec:Incident a owl:Class ;
+    rdfs:label "Incident"@en, "Incidente"@pt ;
+    sec:storage sec:Facts ;
+    sec:keyDescription "id_do_incidente" ;
+    sec:index "incidentes" .
+sec:Risk a owl:Class ;
+    rdfs:label "Risk"@en, "Risco"@pt ;
+    sec:storage sec:Facts ;
+    sec:keyDescription "id_do_risco" ;
+    sec:index "riscos" .
+
+# --- Relationships ---------------------------------------------------
+sec:authenticatesAs a owl:ObjectProperty ;
+    rdfs:label "authenticatesAs"@en, "AUTENTICA_COMO"@pt ;
+    rdfs:domain sec:Credential ;
+    rdfs:range sec:Identity ;
+    sec:storage sec:Graph ;
+    rdfs:comment "A credencial pertence a esta identidade."@pt .
+sec:canAssume a owl:ObjectProperty ;
+    rdfs:label "canAssume"@en, "PODE_ASSUMIR"@pt ;
+    rdfs:domain sec:Identity ;
+    rdfs:range sec:Identity ;
+    sec:storage sec:Graph ;
+    rdfs:comment "Assunção de role, impersonation, delegação."@pt .
+sec:accesses a owl:ObjectProperty ;
+    rdfs:label "accesses"@en, "ACESSA"@pt ;
+    rdfs:domain sec:Identity ;
+    rdfs:range sec:Resource ;
+    sec:storage sec:Graph ;
+    sec:edgeAttribute sec:level ;
+    rdfs:comment "Permissão efetiva. É o raio de impacto de uma identidade."@pt .
+sec:locatedIn a owl:ObjectProperty ;
+    rdfs:label "locatedIn"@en, "ESTA_EM"@pt ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( sec:Resource sec:Identity ) ] ;
+    rdfs:range sec:Scope ;
+    sec:storage sec:Graph .
+sec:childOf a owl:ObjectProperty, owl:TransitiveProperty ;
+    rdfs:label "childOf"@en, "FILHO_DE"@pt ;
+    rdfs:domain sec:Scope ;
+    rdfs:range sec:Scope ;
+    sec:storage sec:Graph .
+sec:belongsTo a owl:ObjectProperty ;
+    rdfs:label "belongsTo"@en, "PERTENCE_A"@pt ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( sec:Resource sec:Scope sec:Image sec:Repository ) ] ;
+    rdfs:range sec:BusinessUnit ;
+    sec:storage sec:Graph ;
+    sec:edgeAttribute sec:originLevel .
+sec:ownedBy a owl:ObjectProperty ;
+    rdfs:label "ownedBy"@en, "TEM_DONO"@pt ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( sec:Resource sec:Scope sec:Image sec:Repository sec:Service ) ] ;
+    rdfs:range sec:Owner ;
+    sec:storage sec:Graph ;
+    sec:edgeAttribute sec:originLevel .
+sec:runsImage a owl:ObjectProperty ;
+    rdfs:label "runsImage"@en, "EXECUTA"@pt ;
+    rdfs:domain sec:Compute ;
+    rdfs:range sec:Image ;
+    sec:storage sec:Graph .
+sec:runsOn a owl:ObjectProperty ;
+    rdfs:label "runsOn"@en, "RODA_EM"@pt ;
+    rdfs:domain sec:Workload ;
+    rdfs:range sec:Cluster ;
+    sec:storage sec:Graph .
+sec:usesIdentity a owl:ObjectProperty ;
+    rdfs:label "usesIdentity"@en, "USA_IDENTIDADE"@pt ;
+    rdfs:domain sec:Compute ;
+    rdfs:range sec:Identity ;
+    sec:storage sec:Graph ;
+    rdfs:comment "Identidade com que a computação age (instance profile, service account do workload). É por ela que uma máquina comprometida alcança outros recursos."@pt .
+sec:builtFrom a owl:ObjectProperty ;
+    rdfs:label "builtFrom"@en, "CONSTRUIDA_DE"@pt ;
+    rdfs:domain sec:Image ;
+    rdfs:range sec:Repository ;
+    sec:storage sec:Graph ;
+    rdfs:comment "Vem das labels OCI de origem gravadas pelo pipeline."@pt .
+sec:partOf a owl:ObjectProperty ;
+    rdfs:label "partOf"@en, "PARTE_DE"@pt ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( sec:Resource sec:Repository ) ] ;
+    rdfs:range sec:Service ;
+    sec:storage sec:Graph .
+sec:hasAddress a owl:ObjectProperty ;
+    rdfs:label "hasAddress"@en, "TEM_ENDERECO"@pt ;
+    rdfs:domain sec:Resource ;
+    rdfs:range sec:NetworkAddress ;
+    sec:storage sec:Graph ;
+    rdfs:comment "Sempre com desde e ate. IP de pod dura minutos."@pt .
+sec:affects a owl:ObjectProperty ;
+    rdfs:label "affects"@en, "AFETA"@pt ;
+    rdfs:domain sec:Finding ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( sec:Resource sec:Repository sec:Image ) ] ;
+    sec:storage sec:Facts .
+sec:involves a owl:ObjectProperty ;
+    rdfs:label "involves"@en, "ENVOLVE"@pt ;
+    rdfs:domain sec:Incident ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( sec:Identity sec:Credential sec:Resource sec:NetworkAddress ) ] ;
+    sec:storage sec:Facts .
+sec:refersTo a owl:ObjectProperty ;
+    rdfs:label "refersTo"@en, "REFERE_SE_A"@pt ;
+    rdfs:domain sec:Risk ;
+    rdfs:range [ a owl:Class ; owl:unionOf ( sec:BusinessUnit sec:Service sec:Resource ) ] ;
+    sec:storage sec:Facts .
+
+# --- Rules kept as text or as project-specific annotations -----------
+<https://example.org/security> sec:correlationLadder ( "id_exato" "nome_normalizado" "semelhanca_de_texto_no_mesmo_escopo" "embedding_apenas_candidatos" "confirmacao_humana" ) ;
+    sec:inheritable "dono", "bu", "ambiente", "criticidade", "classificacao_de_dados" ;
+    rdfs:comment "O mais específico vence."@pt ;
+    rdfs:comment "Cada atributo sobe a hierarquia por conta própria."@pt ;
+    rdfs:comment "Imagem e Repo herdam dos recursos que executam o código (nível execucao). Valores divergentes são todos mantidos."@pt ;
+    rdfs:comment "Nome de recurso é casado dentro do escopo (escopo + nome)."@pt ;
+    rdfs:comment "O nível \"organizacao\" vale só como contato de último recurso."@pt ;
+    rdfs:comment "O que não resolve vai para a lista de pendências."@pt .

@@ -1,0 +1,143 @@
+# Grammar of the other files of the project, written in LinkML: source adapters,
+# investigation patterns and discovery proposals. Key names are the ones the files use today.
+id: https://example.org/security-files
+name: security_files
+title: Security Context Graph, file formats
+prefixes: {secf: 'https://example.org/security-files#', linkml: 'https://w3id.org/linkml/'}
+default_prefix: secf
+default_range: string
+imports: ['linkml:types']
+enums:
+  Direction: {permissible_values: {direto: {}, inverso: {}}}
+  ProposalKind: {permissible_values: {mapeamento: {}, regra: {}, relacao_nova: {}}}
+classes:
+  Any: {class_uri: 'linkml:Any'}
+
+  # --- Source adapter (ontologia/adaptadores/*.yaml) ---
+  Adapter:
+    attributes:
+      fonte: {required: true}
+      indice: {required: true}
+      descricao: {}
+      entidades: {range: EntityMapping, multivalued: true, inlined: true}
+      fato: {range: FactMapping, inlined: true}
+      relacoes: {range: RelationRule, multivalued: true, inlined_as_list: true}
+  EntityMapping:
+    attributes:
+      local: {key: true}
+      campo: {required: true}
+      tipo: {required: true}
+      normalizacao: {range: Normalization, inlined: true, required: true}
+      proposta: {}
+  Normalization:
+    attributes:
+      valor: {required: true}
+      chave: {required: true}
+  FactMapping:
+    attributes:
+      tipo: {required: true}
+      id: {required: true}
+      alvo: {multivalued: true}
+      campos: {range: Any}
+      fixos: {range: Any}
+  RelationRule:
+    attributes:
+      id: {required: true}
+      de: {required: true}
+      rel: {required: true}
+      para: {required: true}
+      desde: {}
+      proposta: {}
+
+  # --- Investigation pattern (ontologia/padroes/*.yaml) ---
+  Pattern:
+    attributes:
+      tecnica: {required: true}
+      nome: {required: true}
+      cenario: {}
+      parte_de: {required: true}
+      observaveis_aceitos: {multivalued: true}
+      saltos: {range: Hop, multivalued: true, inlined_as_list: true}
+      fatos: {range: FactHop, multivalued: true, inlined_as_list: true}
+      atividade: {range: Any, multivalued: true}
+      saida_esperada: {range: Any, multivalued: true}
+  Hop:
+    attributes:
+      id: {required: true}
+      a_partir_de: {required: true, any_of: [{range: string}, {range: string, multivalued: true}], description: '"inicio", the id of an earlier hop, or a list of ids.'}
+      de: {required: true}
+      relacao: {required: true}
+      para: {required: true}
+      sentido: {range: Direction}
+      ate: {range: integer, minimum_value: 1}
+      pergunta: {}
+  FactHop:
+    attributes:
+      id: {required: true}
+      alvo: {required: true}
+      de: {required: true}
+      relacao: {required: true}
+      para: {required: true}
+
+  # --- Discovery proposal (propostas/*/*.yaml) ---
+  Proposal:
+    attributes:
+      id: {required: true}
+      especie: {range: ProposalKind, required: true}
+      fonte: {required: true}
+      estado: {required: true}
+      resumo: {required: true}
+      campo: {}
+      local: {}
+      tipo: {}
+      valor: {}
+      chave: {}
+      relacao: {}
+      nome_provisorio: {range: boolean}
+      de: {range: FieldRef, inlined: true}
+      para: {range: FieldRef, inlined: true}
+      diff: {range: Diff, inlined: true, required: true}
+      evidencia: {range: Evidence, inlined: true, required: true}
+      depende_de: {multivalued: true}
+      impacto: {range: Impact, inlined: true}
+      julgamentos: {range: Any, multivalued: true}
+      teste: {range: Any}
+      decisao: {range: Any}
+      assinatura: {required: true}
+  FieldRef:
+    attributes:
+      campo: {required: true}
+      tipo: {required: true}
+  Diff:
+    attributes:
+      adaptador: {range: AdapterDiff, inlined: true}
+      ontologia: {range: OntologyDiff, inlined: true}
+  AdapterDiff:
+    attributes:
+      entidades: {range: Any}
+      relacoes: {range: Any, multivalued: true}
+      vira_alvo_do_fato: {range: boolean}
+  OntologyDiff:
+    attributes:
+      relacao: {range: Any, required: true}
+  Evidence:
+    attributes:
+      suporte: {range: integer}
+      taxa: {range: float}
+      taxa_unica: {range: float}
+      distintos: {range: integer}
+      forma: {}
+      normalizacao: {}
+      outras_taxas: {range: Any}
+      tipos_observados: {range: Any}
+      cardinalidade: {range: Any}
+      amostras: {multivalued: true}
+      contraexemplos: {range: Any, multivalued: true}
+      sobreposicao: {range: Any}
+  Impact:
+    attributes:
+      arestas: {range: integer}
+      arestas_novas: {range: integer}
+      achados_que_ganham_bu: {range: integer}
+      fatos_que_ganham_alvo: {range: integer}
+      valores_resolvidos: {range: integer}

@@ -1,0 +1,45 @@
+id: map-57ea18e384
+especie: mapeamento
+fonte: tenable_vm
+estado: pendente
+resumo: tenable_vm.cloud.account.id identifica Escopo (identidade -> ultimo_segmento)
+campo: cloud.account.id
+local: cloud_account_id
+tipo: Escopo
+valor: identidade
+chave: ultimo_segmento
+diff:
+  adaptador:
+    entidades:
+      cloud_account_id:
+        campo: cloud.account.id
+        tipo: Escopo
+        normalizacao:
+          valor: identidade
+          chave: ultimo_segmento
+        proposta: map-57ea18e384
+    vira_alvo_do_fato: false
+evidencia:
+  taxa: 1.0
+  taxa_unica: 1.0
+  distintos: 6
+  forma: numero
+  normalizacao: identidade -> ultimo_segmento
+  outras_taxas:
+    Escopo: 1.0
+  amostras:
+  - 222222222201 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+  - 222222222203 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
+  - 222222222204 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222204
+  - 222222222205 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222205
+  - synt-ml-dev -> //cloudresourcemanager.googleapis.com/projects/synt-ml-dev
+  contraexemplos: []
+depende_de: []
+impacto:
+  valores_resolvidos: 6
+  fatos_que_ganham_alvo: 0
+  achados_que_ganham_bu: 0
+julgamentos: []
+teste: null
+decisao: null
+assinatura: db71f295c4

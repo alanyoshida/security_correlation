@@ -1,0 +1,22 @@
+/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/linkml/generators/owlgen.py:294: DeprecationWarning: [owlgen-skip-vacuous-min-zero-cardinality-default] DEPRECATED
+The default for `skip_vacuous_min_zero_cardinality_axioms` in `OwlSchemaGenerator` will change from `False` to `True` in a future release.
+Deprecated In: 1.10.0
+Recommendation: Set `skip_vacuous_min_zero_cardinality_axioms=True` to suppress vacuous axioms, or set it explicitly to `False` to preserve current behaviour and silence this warning.
+See: https://github.com/linkml/linkml/issues/3190
+  deprecation_warning("owlgen-skip-vacuous-min-zero-cardinality-default")
+/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/linkml/generators/owlgen.py:297: DeprecationWarning: [owlgen-skip-vacuous-local-range-default] DEPRECATED
+The default for `skip_vacuous_local_range_axioms` in `OwlSchemaGenerator` will change from `False` to `True` in a future release.
+Deprecated In: 1.10.0
+Recommendation: Set `skip_vacuous_local_range_axioms=True` to suppress vacuous axioms, or set it explicitly to `False` to preserve current behaviour and silence this warning.
+See: https://github.com/linkml/linkml/issues/3190
+  deprecation_warning("owlgen-skip-vacuous-local-range-default")
+/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/linkml/generators/owlgen.py:300: DeprecationWarning: [owlgen-consolidate-cardinality-axioms-default] DEPRECATED
+The default for `consolidate_cardinality_axioms` in `OwlSchemaGenerator` will change from `False` to `True` in a future release.
+Deprecated In: 1.10.0
+Recommendation: Set `consolidate_cardinality_axioms=True` to emit consolidated axioms, or set it explicitly to `False` to preserve current behaviour and silence this warning.
+See: https://github.com/linkml/linkml/issues/3191
+  deprecation_warning("owlgen-consolidate-cardinality-axioms-default")
+WARNING:linkml.generators.owlgen:Ambiguous attribute: level https://example.org/security#level
+WARNING:linkml.generators.owlgen:Ambiguous attribute: level https://example.org/security#level
+/home/alanyoshida/elastic_data_correlation/experimentos/padroes-semanticos/.venv/lib/python3.14/site-packages/linkml/generators/owlgen.py:356: RDFCanonicalizationWarning: Graph contains non-standard RDF (e.g. relative IRIs or literal predicates) that pyoxigraph cannot parse; falling back to rdflib. Output is still deterministic (blank-node labels are canonicalized via rdflib) but is not canonicalized with pyoxigraph RDFC-1.0.
+  return canonicalize_rdf_graph(self.graph, output_format=fmt)

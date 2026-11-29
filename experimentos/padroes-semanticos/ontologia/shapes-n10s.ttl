@@ -1,0 +1,52 @@
+@prefix sec:  <https://example.org/security#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Subset of the rules that the neosemantics (n10s) validator can run inside Neo4j.
+# It only supports class targets, and it does not read relationship properties,
+# sh:or, sh:lessThan or sh:sparql. What cannot be written here is listed in the report.
+
+# Key properties and closed lists on nodes.
+sec:Image-key a sh:NodeShape ; sh:targetClass sec:Image ;
+    sh:property [ sh:path sec:digest ; sh:minCount 1 ; sh:maxCount 1 ] .
+sec:NetworkAddress-key a sh:NodeShape ; sh:targetClass sec:NetworkAddress ;
+    sh:property [ sh:path sec:network ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sec:value ; sh:minCount 1 ; sh:maxCount 1 ] .
+sec:Scope-level a sh:NodeShape ; sh:targetClass sec:Scope ;
+    sh:property [ sh:path sec:level ; sh:minCount 1 ; sh:in ( "organizacao" "agrupador" "escopo" ) ] ;
+    sh:property [ sh:path sec:childOf ; sh:class sec:Scope ] .
+
+# Cardinality and target class of relationships whose range is a single class.
+sec:Resource-edges a sh:NodeShape ; sh:targetClass sec:Resource ;
+    sh:property [ sh:path sec:locatedIn ; sh:minCount 1 ; sh:class sec:Scope ] ;
+    sh:property [ sh:path sec:hasAddress ; sh:class sec:NetworkAddress ] ;
+    sh:property [ sh:path sec:belongsTo ; sh:class sec:BusinessUnit ] ;
+    sh:property [ sh:path sec:ownedBy ; sh:class sec:Owner ] .
+sec:Identity-edges a sh:NodeShape ; sh:targetClass sec:Identity ;
+    sh:property [ sh:path sec:locatedIn ; sh:minCount 1 ; sh:class sec:Scope ] ;
+    sh:property [ sh:path sec:canAssume ; sh:class sec:Identity ] ;
+    sh:property [ sh:path sec:accesses ; sh:class sec:Resource ] .
+sec:Compute-edges a sh:NodeShape ; sh:targetClass sec:Compute ;
+    sh:property [ sh:path sec:runsImage ; sh:class sec:Image ] ;
+    sh:property [ sh:path sec:usesIdentity ; sh:class sec:Identity ] .
+sec:Workload-edges a sh:NodeShape ; sh:targetClass sec:Workload ;
+    sh:property [ sh:path sec:runsOn ; sh:class sec:Cluster ] .
+sec:Image-edges a sh:NodeShape ; sh:targetClass sec:Image ;
+    sh:property [ sh:path sec:builtFrom ; sh:class sec:Repository ] .
+sec:Credential-edges a sh:NodeShape ; sh:targetClass sec:Credential ;
+    sh:property [ sh:path sec:authenticatesAs ; sh:class sec:Identity ] .
+
+# Domain of relationships, through the inverse path, where the domain is a single class.
+sec:Identity-incoming a sh:NodeShape ; sh:targetClass sec:Identity ;
+    sh:property [ sh:path [ sh:inversePath sec:usesIdentity ] ; sh:class sec:Compute ] ;
+    sh:property [ sh:path [ sh:inversePath sec:authenticatesAs ] ; sh:class sec:Credential ] .
+sec:Image-incoming a sh:NodeShape ; sh:targetClass sec:Image ;
+    sh:property [ sh:path [ sh:inversePath sec:runsImage ] ; sh:class sec:Compute ] .
+sec:Cluster-incoming a sh:NodeShape ; sh:targetClass sec:Cluster ;
+    sh:property [ sh:path [ sh:inversePath sec:runsOn ] ; sh:class sec:Workload ] .
+sec:Repository-incoming a sh:NodeShape ; sh:targetClass sec:Repository ;
+    sh:property [ sh:path [ sh:inversePath sec:builtFrom ] ; sh:class sec:Image ] .
+sec:NetworkAddress-incoming a sh:NodeShape ; sh:targetClass sec:NetworkAddress ;
+    sh:property [ sh:path [ sh:inversePath sec:hasAddress ] ; sh:class sec:Resource ] .
+sec:Resource-incoming a sh:NodeShape ; sh:targetClass sec:Resource ;
+    sh:property [ sh:path [ sh:inversePath sec:accesses ] ; sh:class sec:Identity ] .

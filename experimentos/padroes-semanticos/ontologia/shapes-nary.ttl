@@ -1,0 +1,12 @@
+@prefix sec:  <https://example.org/security#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Edge metadata rules for the encoding where each relationship is a node
+# (sec:Relationship with sec:from, sec:relType, sec:to). Used only in H5.
+sec:RelationshipShape a sh:NodeShape ;
+    sh:targetClass sec:Relationship ;
+    sh:property [ sh:path sec:source ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sec:since ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ;
+        sh:lessThan sec:until ] ;
+    sh:property [ sh:path sec:until ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .

@@ -1,0 +1,51 @@
+# Our extension to LinkML: which annotations exist, on which element, with which values.
+# The ontology file (security-ext.linkml.yaml) is checked against this by extensao.conferir_extensao.
+id: https://example.org/security-extension
+name: security_extension
+title: Security Context Graph, LinkML extension
+prefixes: {secx: 'https://example.org/security-extension#', linkml: 'https://w3id.org/linkml/'}
+default_prefix: secx
+default_range: string
+imports: ['linkml:types']
+enums:
+  Storage:
+    permissible_values:
+      Graph: {description: Stored as a node in Neo4j.}
+      Facts: {description: Stored as a document in Elasticsearch.}
+      Events: {description: Queried live in Google SecOps.}
+  RelationshipStorage:
+    permissible_values:
+      Graph: {description: Stored as an edge in Neo4j.}
+      Facts: {description: Stored as the target ID inside the Elasticsearch document.}
+classes:
+  Any: {class_uri: 'linkml:Any'}
+  SchemaExtension:
+    description: Annotations allowed on the schema itself.
+    attributes:
+      definitions: {range: Any, required: true, description: 'Semantic layer: each term is defined once.'}
+  RootTypeExtension:
+    description: Annotations of a type that has no parent in the ontology. Its descendants inherit them.
+    attributes:
+      storage: {range: Storage, required: true}
+      key_description: {required: true, description: What the canonical ID of this type is.}
+      index: {description: Elasticsearch index. Required when storage is Facts.}
+    rules:
+    - description: A fact type must say which index holds it.
+      preconditions:
+        slot_conditions:
+          storage: {equals_string: Facts}
+      postconditions:
+        slot_conditions:
+          index: {required: true}
+  ChildTypeExtension:
+    description: A type with a parent takes storage, key and index from its root, so it has no annotation.
+  RelationshipExtension:
+    description: Annotations of a relationship class.
+    attributes:
+      storage: {range: RelationshipStorage, required: true}
+      transitive: {range: boolean, description: The relationship may be followed repeatedly.}
+      proposal: {description: ID of the discovery proposal that added this relationship.}
+  SlotExtension:
+    description: Annotations of a slot.
+    attributes:
+      every_edge: {range: boolean, description: Every relationship of the graph carries this property.}

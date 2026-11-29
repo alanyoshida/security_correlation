@@ -1,0 +1,50 @@
+id: map-f0e47c7027
+especie: mapeamento
+fonte: fonte_x
+estado: pendente
+resumo: fonte_x.hx_ref identifica Computacao (minusculas -> id)
+campo: hx_ref
+local: hx_ref
+tipo: Computacao
+valor: minusculas
+chave: id
+diff:
+  adaptador:
+    entidades:
+      hx_ref:
+        campo: hx_ref
+        tipo: Computacao
+        normalizacao:
+          valor: minusculas
+          chave: id
+        proposta: map-f0e47c7027
+    vira_alvo_do_fato: false
+evidencia:
+  taxa: 1.0
+  taxa_unica: 1.0
+  distintos: 6
+  forma: arn_aws
+  normalizacao: minusculas -> id
+  outras_taxas:
+    Computacao: 1.0
+    Recurso: 1.0
+    Workload: 0.833
+    Funcao: 0.167
+  amostras:
+  - //CONTAINER.GOOGLEAPIS.COM/PROJECTS/SYNT-ANALYTICS-PROD/LOCATIONS/SOUTHAMERICA-EAST1/CLUSTERS/GKE-ANALYTICS/NAMESPACES/APPS/DEPLOYMENTS/ETL-VENDAS
+    -> //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics/namespaces/apps/deployments/etl-vendas
+  - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-ANTIFRAUDE -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-antifraude
+  - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+  - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/WORKER-CONCILIACAO ->
+    arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/worker-conciliacao
+  - ARN:AWS:EKS:SA-EAST-1:222222222202:CLUSTER/EKS-PAGAMENTOS-DEV/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT -> arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-dev/namespaces/apps/deployments/api-checkout
+  contraexemplos: []
+depende_de: []
+impacto:
+  valores_resolvidos: 6
+  fatos_que_ganham_alvo: 0
+  achados_que_ganham_bu: 0
+julgamentos: []
+teste: null
+decisao: null
+assinatura: 491cfab35f

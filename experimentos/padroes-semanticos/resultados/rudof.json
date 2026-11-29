@@ -1,0 +1,38 @@
+{
+ "pyrudof": "0.3.42",
+ "A_shacl12_reifierShape": {
+  "controle": {
+   "conforme": true,
+   "violacoes": 0
+  },
+  "ligacao_sem_fonte": {
+   "conforme": false,
+   "violacoes": 1
+  }
+ },
+ "B_shacl2017_alvo_no_reificador": {
+  "controle": {
+   "conforme": true,
+   "violacoes": 0
+  },
+  "ligacao_sem_fonte": {
+   "conforme": false,
+   "violacoes": 1
+  }
+ },
+ "D06_dez_mutantes_forma_B": 10,
+ "contraprovas_forma_A": {
+  "exige_metadado_inexistente_no_controle": {
+   "conforme": false,
+   "violacoes": 55
+  },
+  "ligacao_sem_reificador": {
+   "conforme": false,
+   "violacoes": 1
+  },
+  "ligacao_sem_reificador_sem_reificationRequired": {
+   "conforme": true,
+   "violacoes": 0
+  }
+ }
+}

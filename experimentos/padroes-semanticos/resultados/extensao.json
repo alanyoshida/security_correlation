@@ -1,0 +1,1127 @@
+{
+ "ambiente": {
+  "bibliotecas": {
+   "linkml": "1.12.1",
+   "linkml-runtime": "1.12.1",
+   "PyYAML": "6.0.4",
+   "jsonschema": "4.26.0"
+  },
+  "python": "3.14.4",
+  "semente": 42
+ },
+ "X3": {
+  "dicionario_igual": true,
+  "chaves_diferentes": [],
+  "linhas_da_funcao": 38,
+  "arquivos_validados": 7,
+  "erros_com_o_original": 0,
+  "erros_com_o_lido": 0,
+  "validadores_dao_o_mesmo": true,
+  "arquivos_do_projeto_que_leem_a_ontologia": 10,
+  "usos_do_dicionario_no_projeto": 37,
+  "usa_biblioteca_do_linkml": false
+ },
+ "X2": {
+  "casos": [
+   {
+    "caso": "AUTENTICA_COMO",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "PODE_ASSUMIR",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "ACESSA",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "ESTA_EM",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "FILHO_DE",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "PERTENCE_A",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "TEM_DONO",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "EXECUTA",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "RODA_EM",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "USA_IDENTIDADE",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "CONSTRUIDA_DE",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "PARTE_DE",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "TEM_ENDERECO",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "AFETA",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "ENVOLVE",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "REFERE_SE_A",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   },
+   {
+    "caso": "LIGA_COMPUTACAO_BANCO",
+    "yaml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    },
+    "linkml": {
+     "relacao_certa": true,
+     "demais_iguais": true,
+     "versao_subiu": true,
+     "so_insercao": true,
+     "comentarios_preservados": true,
+     "ok": true
+    }
+   }
+  ],
+  "ok_yaml": 17,
+  "ok_linkml": 17,
+  "total": 17,
+  "linhas_da_funcao_atual": 19,
+  "linhas_da_funcao_linkml": 24,
+  "linhas_acrescidas_por_relacao": {
+   "yaml": 5,
+   "linkml": 8
+  },
+  "caso_real_conferido_pelas_ferramentas": {
+   "S1": [],
+   "extensao": []
+  }
+ },
+ "X1": {
+  "matriz": {
+   "M01": {
+    "S0": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 0,
+     "total": 5
+    }
+   },
+   "M02": {
+    "S0": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 0,
+     "total": 5
+    }
+   },
+   "M03": {
+    "S0": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M04": {
+    "S0": {
+     "reprovados": 4,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M05": {
+    "S0": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 0,
+     "total": 5
+    }
+   },
+   "M06": {
+    "S0": {
+     "reprovados": 3,
+     "total": 3
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 3
+    },
+    "S2": {
+     "reprovados": 3,
+     "total": 3
+    },
+    "S2_so_extensao": {
+     "reprovados": 3,
+     "total": 3
+    }
+   },
+   "M07": {
+    "S0": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M08": {
+    "S0": {
+     "reprovados": 3,
+     "total": 3
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 3
+    },
+    "S2": {
+     "reprovados": 3,
+     "total": 3
+    },
+    "S2_so_extensao": {
+     "reprovados": 3,
+     "total": 3
+    }
+   },
+   "M09": {
+    "S0": {
+     "reprovados": 3,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 3,
+     "total": 5
+    }
+   },
+   "M10": {
+    "S0": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "S2": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "S2_so_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "C0": {
+    "S0": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2_so_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "C1": {
+    "S0": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2_so_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "C2": {
+    "S0": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2_so_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "C3": {
+    "S0": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S1": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "S2_so_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   }
+  },
+  "resumo": {
+   "S0": {
+    "classes_por_completo": 6,
+    "classes_em_parte": 2,
+    "mutantes_detectados": 33,
+    "mutantes": 46,
+    "alarmes_falsos": 0,
+    "controles": 4
+   },
+   "S1": {
+    "classes_por_completo": 3,
+    "classes_em_parte": 0,
+    "mutantes_detectados": 15,
+    "mutantes": 46,
+    "alarmes_falsos": 0,
+    "controles": 4
+   },
+   "S2": {
+    "classes_por_completo": 9,
+    "classes_em_parte": 0,
+    "mutantes_detectados": 41,
+    "mutantes": 46,
+    "alarmes_falsos": 0,
+    "controles": 4
+   }
+  },
+  "exemplos": {
+   "M01": {
+    "S0": "IdentidadeDeWorkload: tipo IdentidadeDeWorkload: pai desconhecido Inexistente",
+    "S1": "IdentidadeDeWorkload: carga: ValueError: No such class: \"Nonexistent\"",
+    "S2": "IdentidadeDeWorkload: carga: ValueError: No such class: \"Nonexistent\""
+   },
+   "M02": {
+    "S0": "EXECUTA: relação EXECUTA: tipo desconhecido Inexistente em de"
+   },
+   "M03": {
+    "S2": "Incidente: Incident: 'Graph2' is not one of ['Graph', 'Facts', 'Events'] in /storage",
+    "S2_so_extensao": "Incidente: Incident: 'Graph2' is not one of ['Graph', 'Facts', 'Events'] in /storage"
+   },
+   "M04": {
+    "S0": "Identidade.armazenamento: tipo Identidade: a raiz Identidade não define armazenamento",
+    "S2": "Identidade.armazenamento: Identity: 'storage' is a required property in /",
+    "S2_so_extensao": "Identidade.armazenamento: Identity: 'storage' is a required property in /"
+   },
+   "M05": {
+    "S0": "AUTENTICA_COMO: relação duplicada: AUTENTICA_COMO",
+    "S1": "AUTENTICA_COMO: lint: error None: Duplicate key: \"AuthenticatesAs\"",
+    "S2": "AUTENTICA_COMO: lint: error None: Duplicate key: \"AuthenticatesAs\""
+   },
+   "M06": {
+    "S0": "Achado <- AchadoDeCodigo: exceção ValueError: ciclo na hierarquia de Achado",
+    "S2": "Achado <- AchadoDeCodigo: Finding: Additional properties are not allowed ('index', 'key_description', 'storage' were unexpected) in /",
+    "S2_so_extensao": "Achado <- AchadoDeCodigo: Finding: Additional properties are not allowed ('index', 'key_description', 'storage' were unexpected) in /"
+   },
+   "M07": {
+    "S0": "Imagem: tipo Imagem: a raiz Imagem não define armazenamento",
+    "S2": "Imagem: Image: 'storage' is a required property in /",
+    "S2_so_extensao": "Imagem: Image: 'storage' is a required property in /"
+   },
+   "M08": {
+    "S0": "Risco: tipo Risco: a raiz Risco é de fatos e não define indice",
+    "S2": "Risco: Risk: 'index' is a required property in /",
+    "S2_so_extensao": "Risco: Risk: 'index' is a required property in /"
+   },
+   "M09": {
+    "S0": "Funcao.pai: tipo Funcao: a raiz Funcao não define armazenamento",
+    "S1": "Funcao.pai: lint: error valid-schema: In classes > Function: Additional properties are not allowed ('isa' was unexpected)",
+    "S2": "Funcao.pai: lint: error valid-schema: In classes > Function: Additional properties are not allowed ('isa' was unexpected)",
+    "S2_so_extensao": "Funcao.pai: Function: 'storage' is a required property in /"
+   },
+   "M10": {
+    "S2": "ACESSA: Accesses: 'sim' is not of type 'boolean', 'null' in /transitive",
+    "S2_so_extensao": "ACESSA: Accesses: 'sim' is not of type 'boolean', 'null' in /transitive"
+   }
+  },
+  "classes_em_que_uma_ferramenta_travou": [],
+  "linhas_de_codigo_nosso": 27,
+  "linhas_do_esquema_da_extensao": 49,
+  "linhas_do_validador_atual": 38
+ },
+ "X4": {
+  "lint": [],
+  "linhas_do_esquema": 135,
+  "adaptador": {
+   "arquivos": 4,
+   "aceitos": 4,
+   "mutantes_de_digitacao": 60,
+   "rejeitados": 60,
+   "escaparam": []
+  },
+  "padrao": {
+   "arquivos": 2,
+   "aceitos": 2,
+   "mutantes_de_digitacao": 41,
+   "rejeitados": 41,
+   "escaparam": []
+  },
+  "proposta": {
+   "arquivos": 7,
+   "aceitos": 7,
+   "mutantes_de_digitacao": 208,
+   "rejeitados": 208,
+   "escaparam": []
+  },
+  "parcela_rejeitada": 1.0,
+  "todos_os_reais_aceitos": true
+ },
+ "X5": {
+  "linhas_por_declaracao": {
+   "tipo": {
+    "yaml": {
+     "mediana": 1,
+     "min": 1,
+     "max": 8,
+     "n": 27
+    },
+    "linkml": {
+     "mediana": 2,
+     "min": 1,
+     "max": 13,
+     "n": 27
+    }
+   },
+   "relacao": {
+    "yaml": {
+     "mediana": 4.0,
+     "min": 3,
+     "max": 6,
+     "n": 16
+    },
+    "linkml": {
+     "mediana": 10.0,
+     "min": 7,
+     "max": 14,
+     "n": 16
+    }
+   }
+  },
+  "tamanho": {
+   "yaml": {
+    "linhas": 211,
+    "caracteres": 7315
+   },
+   "linkml_com_extensao": {
+    "linhas": 387,
+    "caracteres": 12789
+   },
+   "razao_linhas": 1.83,
+   "razao_caracteres": 1.75
+  },
+  "leitura_ms": {
+   "yaml_hoje": 17.71,
+   "linkml_so_pyyaml": 36.07,
+   "linkml_pela_biblioteca": 40.9
+  },
+  "pacotes_instalados": {
+   "pyyaml": 1,
+   "linkml-runtime": 36,
+   "linkml": 83
+  },
+  "avisos_do_lint": 0,
+  "geradores": {
+   "owl": {
+    "codigo_de_saida": 0,
+    "linhas": 1445
+   },
+   "shacl": {
+    "codigo_de_saida": 0,
+    "linhas": 2844
+   },
+   "json-schema": {
+    "codigo_de_saida": 0,
+    "linhas": 3511
+   },
+   "doc": {
+    "codigo_de_saida": 0,
+    "paginas": 101
+   }
+  },
+  "comentarios_no_yaml_do_projeto": 28
+ },
+ "X1S": {
+  "matriz": {
+   "M01": {
+    "lint_recomendado": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M02": {
+    "lint_recomendado": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M03": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M04": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M05": {
+    "lint_recomendado": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M06": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 3
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 3
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 3,
+     "total": 3
+    }
+   },
+   "M07": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M08": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 3
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 3
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 3,
+     "total": 3
+    }
+   },
+   "M09": {
+    "lint_recomendado": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 5,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "M10": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 5
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 5,
+     "total": 5
+    }
+   },
+   "C0": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "C1": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "C2": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "C3": {
+    "lint_recomendado": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "gen_owl": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "lint_recomendado_mais_extensao": {
+     "reprovados": 0,
+     "total": 1
+    }
+   }
+  },
+  "resumo": {
+   "lint_recomendado": {
+    "classes_por_completo": 4,
+    "mutantes_detectados": 20,
+    "alarmes_falsos": 0
+   },
+   "gen_owl": {
+    "classes_por_completo": 4,
+    "mutantes_detectados": 20,
+    "alarmes_falsos": 0
+   },
+   "lint_recomendado_mais_extensao": {
+    "classes_por_completo": 10,
+    "mutantes_detectados": 46,
+    "alarmes_falsos": 0
+   }
+  },
+  "exemplos": {
+   "M01": {
+    "lint_recomendado": "IdentidadeDeWorkload: ValueError: No such class: \"Nonexistent\"",
+    "gen_owl": "IdentidadeDeWorkload: AttributeError: 'NoneType' object has no attribute 'name'",
+    "lint_recomendado_mais_extensao": "IdentidadeDeWorkload: ValueError: No such class: \"Nonexistent\""
+   },
+   "M02": {
+    "lint_recomendado": "EXECUTA: no_undeclared_ranges: Class 'RunsImage' slot 'subject' range 'Nonexistent' is not defined.",
+    "gen_owl": "EXECUTA: ValueError: Unknown range Nonexistent",
+    "lint_recomendado_mais_extensao": "EXECUTA: no_undeclared_ranges: Class 'RunsImage' slot 'subject' range 'Nonexistent' is not defined."
+   },
+   "M03": {
+    "lint_recomendado_mais_extensao": "Incidente: Incident: 'Graph2' is not one of ['Graph', 'Facts', 'Events'] in /storage"
+   },
+   "M04": {
+    "lint_recomendado_mais_extensao": "Identidade.armazenamento: Identity: 'storage' is a required property in /"
+   },
+   "M05": {
+    "lint_recomendado": "AUTENTICA_COMO: None: Duplicate key: \"AuthenticatesAs\"",
+    "gen_owl": "AUTENTICA_COMO: ValueError: Duplicate key: \"AuthenticatesAs\"",
+    "lint_recomendado_mais_extensao": "AUTENTICA_COMO: None: Duplicate key: \"AuthenticatesAs\""
+   },
+   "M06": {
+    "lint_recomendado_mais_extensao": "Achado <- AchadoDeCodigo: Finding: Additional properties are not allowed ('index', 'key_description', 'storage' were unexpected) in /"
+   },
+   "M07": {
+    "lint_recomendado_mais_extensao": "Imagem: Image: 'storage' is a required property in /"
+   },
+   "M08": {
+    "lint_recomendado_mais_extensao": "Risco: Risk: 'index' is a required property in /"
+   },
+   "M09": {
+    "lint_recomendado": "Funcao.pai: valid-schema: In classes > Function: Additional properties are not allowed ('isa' was unexpected)",
+    "gen_owl": "Funcao.pai: TypeError: ClassDefinition.__init__() got an unexpected keyword argument 'isa'. Did you mean 'is_a'?",
+    "lint_recomendado_mais_extensao": "Funcao.pai: valid-schema: In classes > Function: Additional properties are not allowed ('isa' was unexpected)"
+   },
+   "M10": {
+    "lint_recomendado_mais_extensao": "ACESSA: Accesses: 'sim' is not of type 'boolean', 'null' in /transitive"
+   }
+  }
+ },
+ "exploratorio_ciclo_entre_filhos": [
+  {
+   "caso": "Computacao <- MaquinaVirtual",
+   "S0": true,
+   "S1": [],
+   "lint_recomendado": [],
+   "gen_owl": [],
+   "extensao": []
+  },
+  {
+   "caso": "Dados <- Banco",
+   "S0": true,
+   "S1": [],
+   "lint_recomendado": [],
+   "gen_owl": [],
+   "extensao": []
+  },
+  {
+   "caso": "Computacao <- Workload",
+   "S0": true,
+   "S1": [],
+   "lint_recomendado": [],
+   "gen_owl": [],
+   "extensao": []
+  }
+ ],
+ "X5L3": {
+  "L5": {
+   "owl": {
+    "codigo_de_saida": 0,
+    "linhas": 1445,
+    "linhas_de_aviso": 22
+   },
+   "shacl": {
+    "codigo_de_saida": 0,
+    "linhas": 2844,
+    "linhas_de_aviso": 0
+   },
+   "json-schema": {
+    "codigo_de_saida": 0,
+    "linhas": 3511,
+    "linhas_de_aviso": 0
+   },
+   "owl_classes_da_ontologia": 27,
+   "owl_classes_faltando": [],
+   "owl_hierarquia_divergente": []
+  },
+  "resumo": {
+   "V6": {
+    "classes_detectadas_por_completo": 11,
+    "classes_detectadas_em_parte": 0,
+    "mutantes_detectados": 110,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 112.4
+   },
+   "V7": {
+    "classes_detectadas_por_completo": 11,
+    "classes_detectadas_em_parte": 0,
+    "mutantes_detectados": 110,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 257.0
+   }
+  },
+  "classes_detectadas_por_V6_ou_V7": 14,
+  "matriz_igual_a_do_segundo_teste": true
+ }
+}

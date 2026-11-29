@@ -1,0 +1,698 @@
+{
+ "ambiente": {
+  "bibliotecas": {
+   "linkml": "1.12.1",
+   "linkml-runtime": "1.12.1",
+   "pyshacl": "0.40.2",
+   "rdflib": "7.6.0",
+   "jsonschema": "4.26.0"
+  },
+  "mutantes": 221,
+  "refeitas_depois": []
+ },
+ "L5": {
+  "owl": {
+   "codigo_de_saida": 0,
+   "linhas": 1345,
+   "linhas_de_aviso": 22
+  },
+  "shacl": {
+   "codigo_de_saida": 0,
+   "linhas": 2824,
+   "linhas_de_aviso": 0
+  },
+  "json-schema": {
+   "codigo_de_saida": 0,
+   "linhas": 3477,
+   "linhas_de_aviso": 0
+  },
+  "owl_classes_da_ontologia": 27,
+  "owl_classes_faltando": [],
+  "owl_hierarquia_divergente": []
+ },
+ "L1": {
+  "linhas": [
+   {
+    "construcao": "versao",
+    "quantidade": 1,
+    "categoria": "nativo",
+    "equivalente": "version",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "armazenamentos",
+    "quantidade": 3,
+    "categoria": "propria",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "propriedades_de_aresta",
+    "quantidade": 4,
+    "categoria": "nativo",
+    "equivalente": "slots da classe Relationship",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "escada_de_correlacao",
+    "quantidade": 5,
+    "categoria": "propria",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "tipos: existência",
+    "quantidade": 27,
+    "categoria": "nativo",
+    "equivalente": "classes",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: pai",
+    "quantidade": 14,
+    "categoria": "nativo",
+    "equivalente": "is_a",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: abstrato",
+    "quantidade": 5,
+    "categoria": "nativo",
+    "equivalente": "abstract",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "tipos: armazenamento",
+    "quantidade": 13,
+    "categoria": "propria",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: chave",
+    "quantidade": 13,
+    "categoria": "nativo",
+    "equivalente": "identifier e unique_keys",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: indice",
+    "quantidade": 3,
+    "categoria": "propria",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: descricao",
+    "quantidade": 14,
+    "categoria": "nativo",
+    "equivalente": "description",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: existência",
+    "quantidade": 16,
+    "categoria": "nativo",
+    "equivalente": "classe de associação",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: de",
+    "quantidade": 16,
+    "categoria": "nativo",
+    "equivalente": "slot_usage de subject, com any_of",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: para",
+    "quantidade": 16,
+    "categoria": "nativo",
+    "equivalente": "slot_usage de object, com any_of",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: transitiva",
+    "quantidade": 1,
+    "categoria": "propria",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "relacoes: armazenamento fatos",
+    "quantidade": 3,
+    "categoria": "propria",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: atributos",
+    "quantidade": 3,
+    "categoria": "nativo",
+    "equivalente": "attributes da classe",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "relacoes: descricao",
+    "quantidade": 6,
+    "categoria": "nativo",
+    "equivalente": "description",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "herança: niveis_de_origem",
+    "quantidade": 5,
+    "categoria": "nativo",
+    "equivalente": "enum",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "herança: atributos",
+    "quantidade": 5,
+    "categoria": "propria",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "herança: regras",
+    "quantidade": 6,
+    "categoria": "texto",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "definicoes",
+    "quantidade": 3,
+    "categoria": "texto",
+    "equivalente": "annotations",
+    "lida_pelo_codigo": false
+   }
+  ],
+  "lidas_pelo_codigo": {
+   "total": 142,
+   "nativo": 123,
+   "parcela": 0.8662
+  },
+  "todas": {
+   "total": 182,
+   "nativo": 140,
+   "parcela": 0.7692
+  },
+  "sensibilidade_chave_como_propria": {
+   "lidas_pelo_codigo": {
+    "total": 142,
+    "nativo": 110,
+    "parcela": 0.7746
+   },
+   "todas": {
+    "total": 182,
+    "nativo": 127,
+    "parcela": 0.6978
+   }
+  },
+  "lidas_sem_equivalente_em_nenhuma_linguagem": 19
+ },
+ "L2": {
+  "tipos": 27,
+  "relacoes": 16,
+  "diferencas": [],
+  "versao_igual": true
+ },
+ "L4": {
+  "yaml": {
+   "linhas": 211,
+   "caracteres": 7315
+  },
+  "linkml": {
+   "linhas": 516,
+   "caracteres": 12497,
+   "razao_linhas": 2.45,
+   "razao_caracteres": 1.71
+  },
+  "linkml_estilo_compacto": {
+   "linhas": 334,
+   "caracteres": 11734,
+   "razao_linhas": 1.58,
+   "razao_caracteres": 1.6
+  }
+ },
+ "L6": {
+  "V6": {
+   "mediana_s": 0.502,
+   "min_s": 0.493,
+   "max_s": 1.271
+  },
+  "V7": {
+   "mediana_s": 1.187,
+   "min_s": 1.132,
+   "max_s": 1.506
+  }
+ },
+ "L3": {
+  "matriz": {
+   "N0": {
+    "V6": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "N1": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "N2": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "N3": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "N4": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D01": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D02": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D03": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D04": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D05": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D06": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D07": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D08": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D09": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D10": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D11": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D12": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D13": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D14": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D15": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D16": {
+    "V6": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D17": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D18": {
+    "V6": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V7": {
+     "reprovados": 0,
+     "total": 10
+    }
+   }
+  },
+  "resumo": {
+   "V6": {
+    "classes_detectadas_por_completo": 11,
+    "classes_detectadas_em_parte": 0,
+    "mutantes_detectados": 110,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 110.7
+   },
+   "V7": {
+    "classes_detectadas_por_completo": 11,
+    "classes_detectadas_em_parte": 0,
+    "mutantes_detectados": 110,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 251.6
+   }
+  },
+  "classes_detectadas_por_V6_ou_V7": 14,
+  "motivos": {
+   "D01": {
+    "V6": [
+     "{'id': 'arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-dev', 'type': 'TipoInexi",
+     "{'id': 'arn:aws:organizations::111111111111:account/o-synt000001/222222222202', 'type': 'T",
+     "{'id': 'sha256:7923ae90d68dfc24915470f9f14367212ae9ca83c85cf939e948866a60124eeb', 'type': ",
+     "{'id': 'vpc-pagamentos-dev/10.21.3.184', 'type': 'TipoInexistente', 'network': 'vpc-pagame",
+     "{'id': 'vpc-pagamentos-prod/10.20.3.100', 'type': 'TipoInexistente', 'network': 'vpc-pagam",
+     "{'id': 'vpc-pagamentos-prod/10.20.3.137', 'type': 'TipoInexistente', 'network': 'vpc-pagam",
+     "{'id': 'vpc-pagamentos-prod/10.20.3.240', 'type': 'TipoInexistente', 'network': 'vpc-pagam",
+     "{'id': 'vpc-pagamentos-prod/10.20.3.98', 'type': 'TipoInexistente', 'network': 'vpc-pagame",
+     "{'id': 'vpc-synt-analytics-prod/10.20.3.77', 'type': 'TipoInexistente', 'network': 'vpc-sy",
+     "{'id': 'vpc-synt-orfao/10.20.1.18', 'type': 'TipoInexistente', 'network': 'vpc-synt-orfao'"
+    ],
+    "V7": [
+     "ClassConstraintComponent",
+     "OrConstraintComponent"
+    ]
+   },
+   "D02": {
+    "V6": [
+     "{'id': '//sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios', ",
+     "{'id': '//storage.googleapis.com/datasets-ml', 'type': 'DataStore', 'environment': 'desenv",
+     "{'id': '//storage.googleapis.com/lake-vendas', 'type': 'DataStore', 'environment': 'produc",
+     "{'id': 'arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b7d74658', 'type': 'Compute",
+     "{'id': 'arn:aws:iam::222222222202:role/api-checkout-role', 'type': 'Identity', 'cloud_prov",
+     "{'id': 'arn:aws:iam::222222222203:role/rastreio-01-role', 'type': 'Identity', 'cloud_provi",
+     "{'id': 'arn:aws:iam::222222222203:role/rastreio-02-role', 'type': 'Identity', 'cloud_provi",
+     "{'id': 'arn:aws:iam::222222222203:user/bruno.exemplo', 'type': 'Identity', 'cloud_provider",
+     "{'id': 'arn:aws:iam::222222222204:role/ci-runner-01-role', 'type': 'Identity', 'cloud_prov",
+     "{'id': 'arn:aws:s3:::comprovantes-pagamentos', 'type': 'DataStore', 'environment': 'produc"
+    ]
+   },
+   "D03": {
+    "V7": [
+     "ClassConstraintComponent",
+     "OrConstraintComponent"
+    ]
+   },
+   "D04": {
+    "V7": [
+     "ClassConstraintComponent"
+    ]
+   },
+   "D05": {
+    "V6": [
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:ec2:sa-east-1:222222222203:instance/i-c",
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:ec2:sa-east-1:222222222204:instance/i-c",
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-",
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:eks:sa-east-1:222222222202:cluster/eks-",
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:iam::222222222202:role/api-checkout-rol",
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:iam::222222222203:user/bruno.exemplo', ",
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:organizations::111111111111:account/o-s",
+     "{'type': 'RelacaoInexistente', 'subject': 'arn:aws:s3:::comprovantes-pagamentos', 'object'",
+     "{'type': 'RelacaoInexistente', 'subject': 'sha256:f39b268ac3f476a30328cd445e90d6a79efb5ae6"
+    ]
+   },
+   "D06": {
+    "V6": [
+     "{'type': 'Accesses', 'subject': '//iam.googleapis.com/projects/synt-ml-dev/serviceAccounts",
+     "{'type': 'Accesses', 'subject': 'arn:aws:iam::222222222203:role/rastreio-01-role', 'object",
+     "{'type': 'BelongsTo', 'subject': '//storage.googleapis.com/lake-vendas', 'object': 'bu:dad",
+     "{'type': 'BelongsTo', 'subject': 'sha256:f39b268ac3f476a30328cd445e90d6a79efb5ae601c4903a3",
+     "{'type': 'HasAddress', 'subject': '//container.googleapis.com/projects/synt-analytics-prod",
+     "{'type': 'HasAddress', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagament",
+     "{'type': 'HasAddress', 'subject': 'arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagament",
+     "{'type': 'LocatedIn', 'subject': '//compute.googleapis.com/projects/synt-orfao/zones/south",
+     "{'type': 'LocatedIn', 'subject': 'arn:aws:iam::222222222201:role/notifica-pagamento-role',"
+    ],
+    "V7": [
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D07": {
+    "V6": [
+     "{'type': 'Accesses', 'subject': '//iam.googleapis.com/projects/synt-ml-dev/serviceAccounts",
+     "{'type': 'Accesses', 'subject': 'arn:aws:iam::222222222201:user/ana.exemplo', 'object': 'a",
+     "{'type': 'BelongsTo', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamento",
+     "{'type': 'HasAddress', 'subject': '//container.googleapis.com/projects/synt-analytics-prod",
+     "{'type': 'LocatedIn', 'subject': '//compute.googleapis.com/projects/synt-orfao/zones/south",
+     "{'type': 'LocatedIn', 'subject': '//container.googleapis.com/projects/synt-analytics-prod/",
+     "{'type': 'OwnedBy', 'subject': 'arn:aws:s3:::logs-centralizados', 'object': 'time-platafor",
+     "{'type': 'RunsOn', 'subject': 'arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-d",
+     "{'type': 'UsesIdentity', 'subject': 'arn:aws:ec2:sa-east-1:222222222203:instance/i-19af690",
+     "{'type': 'UsesIdentity', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagame"
+    ],
+    "V7": [
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D09": {
+    "V6": [
+     "{'type': 'Accesses', 'subject': 'arn:aws:iam::222222222201:role/api-checkout-role', 'objec",
+     "{'type': 'BelongsTo', 'subject': 'arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b",
+     "{'type': 'BuiltFrom', 'subject': 'sha256:5acd65c51783e6f3463cee2611b64c4bfc289774f4d2d071e",
+     "{'type': 'LocatedIn', 'subject': 'arn:aws:ec2:sa-east-1:222222222205:instance/i-236e988960",
+     "{'type': 'OwnedBy', 'subject': 'arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-",
+     "{'type': 'OwnedBy', 'subject': 'arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos', 'obj",
+     "{'type': 'OwnedBy', 'subject': 'arn:aws:rds:sa-east-1:222222222203:db:db-rotas', 'object':",
+     "{'type': 'OwnedBy', 'subject': 'https://github.com/org-sintetica/api-antifraude', 'object'",
+     "{'type': 'OwnedBy', 'subject': 'sha256:128023dca711d589fc7c8866925ebb3fc83c98a7b3b17596f1a",
+     "{'type': 'RunsImage', 'subject': 'arn:aws:lambda:sa-east-1:222222222201:function:notifica-"
+    ],
+    "V7": [
+     "DatatypeConstraintComponent"
+    ]
+   },
+   "D10": {
+    "V7": [
+     "ClassConstraintComponent"
+    ]
+   },
+   "D11": {
+    "V6": [
+     "{'id': 'sha256:7923ae90d68dfc24915470f9f14367212ae9ca83c85cf939e948866a60124eeb', 'type': ",
+     "{'id': 'vpc-pagamentos-dev/10.21.3.184', 'type': 'NetworkAddress', 'synthetic': True, 'val",
+     "{'id': 'vpc-pagamentos-dev/10.21.3.198', 'type': 'NetworkAddress', 'synthetic': True, 'val",
+     "{'id': 'vpc-pagamentos-prod/10.20.3.20', 'type': 'NetworkAddress', 'synthetic': True, 'val",
+     "{'id': 'vpc-pagamentos-prod/10.20.3.206', 'type': 'NetworkAddress', 'synthetic': True, 'va",
+     "{'id': 'vpc-pagamentos-prod/10.20.3.249', 'type': 'NetworkAddress', 'synthetic': True, 'va",
+     "{'id': 'vpc-sandbox-legado/10.20.1.15', 'type': 'NetworkAddress', 'synthetic': True, 'valu",
+     "{'id': 'vpc-synt-analytics-prod/10.20.3.20', 'type': 'NetworkAddress', 'synthetic': True, ",
+     "{'id': 'vpc-synt-analytics-prod/10.20.3.89', 'type': 'NetworkAddress', 'synthetic': True, ",
+     "{'id': 'vpc-synt-orfao/10.20.1.18', 'type': 'NetworkAddress', 'synthetic': True, 'value': "
+    ],
+    "V7": [
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D13": {
+    "V6": [
+     "{'type': 'Accesses', 'subject': 'arn:aws:iam::222222222201:role/api-antifraude-role', 'obj",
+     "{'type': 'Accesses', 'subject': 'arn:aws:iam::222222222201:role/api-checkout-role', 'objec",
+     "{'type': 'BelongsTo', 'subject': 'arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos', 'o",
+     "{'type': 'HasAddress', 'subject': '//container.googleapis.com/projects/synt-analytics-prod",
+     "{'type': 'HasAddress', 'subject': 'arn:aws:ec2:sa-east-1:222222222204:instance/i-d0157a8a0",
+     "{'type': 'HasAddress', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagament",
+     "{'type': 'OwnedBy', 'subject': 'arn:aws:s3:::comprovantes-pagamentos', 'object': 'time-pag",
+     "{'type': 'OwnedBy', 'subject': 'arn:aws:s3:::logs-centralizados', 'object': 'time-platafor"
+    ]
+   },
+   "D14": {
+    "V6": [
+     "{'type': 'Accesses', 'subject': 'arn:aws:iam::222222222201:role/api-antifraude-role', 'obj",
+     "{'type': 'BelongsTo', 'subject': 'arn:aws:ec2:sa-east-1:222222222203:instance/i-cee33c067b",
+     "{'type': 'BelongsTo', 'subject': 'arn:aws:s3:::logs-centralizados', 'object': 'bu:platafor",
+     "{'type': 'BuiltFrom', 'subject': 'sha256:7923ae90d68dfc24915470f9f14367212ae9ca83c85cf939e",
+     "{'type': 'ChildOf', 'subject': '//cloudresourcemanager.googleapis.com/projects/synt-ml-dev",
+     "{'type': 'HasAddress', 'subject': '//container.googleapis.com/projects/synt-analytics-prod",
+     "{'type': 'HasAddress', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagament",
+     "{'type': 'LocatedIn', 'subject': '//iam.googleapis.com/projects/synt-analytics-prod/servic",
+     "{'type': 'OwnedBy', 'subject': 'arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos', 'obj"
+    ],
+    "V7": [
+     "MaxInclusiveConstraintComponent",
+     "MinInclusiveConstraintComponent"
+    ]
+   },
+   "D15": {
+    "V6": [
+     "{'type': 'Affects', 'subject': '//container.googleapis.com/projects/synt-analytics-prod/lo",
+     "{'type': 'Affects', 'subject': 'arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b7d",
+     "{'type': 'Affects', 'subject': 'arn:aws:ec2:sa-east-1:222222222203:instance/i-cee33c067bc9",
+     "{'type': 'Affects', 'subject': 'arn:aws:ec2:sa-east-1:222222222205:instance/i-236e98896002",
+     "{'type': 'Affects', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos'",
+     "{'type': 'Affects', 'subject': 'arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/",
+     "{'type': 'Affects', 'subject': 'arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-",
+     "{'type': 'Affects', 'subject': 'arn:aws:lambda:sa-east-1:222222222201:function:notifica-pa",
+     "{'type': 'Affects', 'subject': 'arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos', 'obj",
+     "{'type': 'Affects', 'subject': 'arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev', "
+    ],
+    "V7": [
+     "ClassConstraintComponent"
+    ]
+   },
+   "D16": {
+    "V6": [
+     "'regiao' is not one of ['organizacao', 'agrupador', 'escopo'] in /nodes/0/level",
+     "'regiao' is not one of ['organizacao', 'agrupador', 'escopo'] in /nodes/1/level",
+     "'regiao' is not one of ['organizacao', 'agrupador', 'escopo'] in /nodes/4/level",
+     "'regiao' is not one of ['organizacao', 'agrupador', 'escopo'] in /nodes/46/level",
+     "'total' is not one of ['leitura', 'escrita', 'administracao'] in /relationships/146/level",
+     "'total' is not one of ['leitura', 'escrita', 'administracao'] in /relationships/152/level",
+     "'total' is not one of ['leitura', 'escrita', 'administracao'] in /relationships/170/level",
+     "'total' is not one of ['leitura', 'escrita', 'administracao'] in /relationships/176/level",
+     "'total' is not one of ['leitura', 'escrita', 'administracao'] in /relationships/30/level",
+     "'total' is not one of ['leitura', 'escrita', 'administracao'] in /relationships/33/level"
+    ],
+    "V7": [
+     "InConstraintComponent"
+    ]
+   }
+  }
+ }
+}

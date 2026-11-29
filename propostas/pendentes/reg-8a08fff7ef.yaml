@@ -1,0 +1,56 @@
+id: reg-8a08fff7ef
+especie: regra
+fonte: tenable_vm
+estado: pendente
+resumo: 'regra ESTA_EM na fonte tenable_vm: asset.cloud.instance_id -> cloud.account.id'
+relacao: ESTA_EM
+nome_provisorio: false
+de:
+  campo: asset.cloud.instance_id
+  tipo: MaquinaVirtual
+para:
+  campo: cloud.account.id
+  tipo: Escopo
+diff:
+  adaptador:
+    relacoes:
+    - id: maquina_esta_em_cloud_account_id
+      de: maquina
+      rel: ESTA_EM
+      para: cloud_account_id
+      desde: '@timestamp'
+      proposta: reg-8a08fff7ef
+evidencia:
+  suporte: 36
+  tipos_observados:
+    de:
+    - MaquinaVirtual
+    para:
+    - Escopo
+  cardinalidade:
+    destinos_por_origem:
+      max: 1
+      media: 1.0
+    origens_por_destino:
+      max: 2
+      media: 1.17
+    rotulo: muitos_para_um
+  amostras:
+  - //compute.googleapis.com/projects/synt-ml-dev/zones/southamerica-east1-a/instances/treino-gpu-01 -> //cloudresourcemanager.googleapis.com/projects/synt-ml-dev
+  - //compute.googleapis.com/projects/synt-orfao/zones/southamerica-east1-a/instances/vm-esquecida -> //cloudresourcemanager.googleapis.com/projects/synt-orfao
+  - arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b7d74658 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+  - arn:aws:ec2:sa-east-1:222222222203:instance/i-19af6904f5321c180 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
+  - arn:aws:ec2:sa-east-1:222222222203:instance/i-cee33c067bc901c86 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
+  sobreposicao:
+    existentes: 7
+    fontes:
+    - sintetico
+depende_de:
+- map-57ea18e384
+impacto:
+  arestas: 7
+  arestas_novas: 0
+julgamentos: []
+teste: null
+decisao: null
+assinatura: 787a394b44

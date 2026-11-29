@@ -1,0 +1,1241 @@
+{
+ "ambiente": {
+  "python": "3.14.4",
+  "semente": 42,
+  "bibliotecas": {
+   "rdflib": "7.6.0",
+   "pyshacl": "0.40.2",
+   "owlrl": "7.6.2",
+   "pyoxigraph": "0.5.13",
+   "PyYAML": "6.0.4"
+  },
+  "grafo": {
+   "nos": 132,
+   "arestas": 236
+  },
+  "ontologia_versao": "0.1.0",
+  "mutantes": 221,
+  "refeitas_depois": [
+   "H2",
+   "H4"
+  ]
+ },
+ "H1": {
+  "linhas": [
+   {
+    "construcao": "versao",
+    "quantidade": 1,
+    "categoria": "padrao",
+    "equivalente": "owl:versionInfo",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "armazenamentos",
+    "quantidade": 3,
+    "categoria": "propria",
+    "equivalente": "indivíduos sec:Store",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "propriedades_de_aresta",
+    "quantidade": 4,
+    "categoria": "padrao",
+    "equivalente": "owl:DatatypeProperty sobre rdf:Statement, exigidas por SHACL",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "escada_de_correlacao",
+    "quantidade": 5,
+    "categoria": "propria",
+    "equivalente": "lista em anotação",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "tipos: existência",
+    "quantidade": 27,
+    "categoria": "padrao",
+    "equivalente": "owl:Class",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: pai",
+    "quantidade": 14,
+    "categoria": "padrao",
+    "equivalente": "rdfs:subClassOf",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: abstrato",
+    "quantidade": 5,
+    "categoria": "propria",
+    "equivalente": "sec:abstract (OWL não tem classe abstrata)",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "tipos: armazenamento",
+    "quantidade": 13,
+    "categoria": "propria",
+    "equivalente": "sec:storage",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: chave",
+    "quantidade": 13,
+    "categoria": "propria",
+    "equivalente": "sec:keyDescription (ver análise de sensibilidade)",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: indice",
+    "quantidade": 3,
+    "categoria": "propria",
+    "equivalente": "sec:index",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "tipos: descricao",
+    "quantidade": 14,
+    "categoria": "padrao",
+    "equivalente": "rdfs:comment",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: existência",
+    "quantidade": 16,
+    "categoria": "padrao",
+    "equivalente": "owl:ObjectProperty",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: de",
+    "quantidade": 16,
+    "categoria": "padrao",
+    "equivalente": "rdfs:domain, com owl:unionOf",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: para",
+    "quantidade": 16,
+    "categoria": "padrao",
+    "equivalente": "rdfs:range, com owl:unionOf",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: transitiva",
+    "quantidade": 1,
+    "categoria": "padrao",
+    "equivalente": "owl:TransitiveProperty",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "relacoes: armazenamento fatos",
+    "quantidade": 3,
+    "categoria": "propria",
+    "equivalente": "sec:storage",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "relacoes: atributos",
+    "quantidade": 3,
+    "categoria": "propria",
+    "equivalente": "sec:edgeAttribute",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "relacoes: descricao",
+    "quantidade": 6,
+    "categoria": "padrao",
+    "equivalente": "rdfs:comment",
+    "lida_pelo_codigo": true
+   },
+   {
+    "construcao": "herança: niveis_de_origem",
+    "quantidade": 5,
+    "categoria": "padrao",
+    "equivalente": "sh:in",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "herança: atributos",
+    "quantidade": 5,
+    "categoria": "propria",
+    "equivalente": "sec:inheritable",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "herança: regras",
+    "quantidade": 6,
+    "categoria": "texto",
+    "equivalente": "rdfs:comment; no YAML também é só texto",
+    "lida_pelo_codigo": false
+   },
+   {
+    "construcao": "definicoes",
+    "quantidade": 3,
+    "categoria": "texto",
+    "equivalente": "rdfs:comment; no YAML também é só texto",
+    "lida_pelo_codigo": false
+   }
+  ],
+  "por_categoria": {
+   "padrao": 120,
+   "propria": 53,
+   "texto": 9
+  },
+  "lidas_pelo_codigo": {
+   "total": 142,
+   "padrao": 110,
+   "parcela": 0.7746
+  },
+  "todas": {
+   "total": 182,
+   "padrao": 120,
+   "parcela": 0.6593
+  },
+  "sensibilidade_chave_como_padrao": {
+   "lidas_pelo_codigo": {
+    "total": 142,
+    "padrao": 123,
+    "parcela": 0.8662
+   },
+   "todas": {
+    "total": 182,
+    "padrao": 133,
+    "parcela": 0.7308
+   }
+  }
+ },
+ "H2": {
+  "tipos": 27,
+  "relacoes": 16,
+  "diferencas": [],
+  "versao_igual": true
+ },
+ "H3": {
+  "matriz": {
+   "N0": {
+    "V0": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "V1": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "V2": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "V3": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 1
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 1
+    }
+   },
+   "N1": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "N2": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "N3": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "N4": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D01": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D02": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D03": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 2,
+     "total": 10
+    }
+   },
+   "D04": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 10,
+     "total": 10
+    }
+   },
+   "D05": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D06": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D07": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D08": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D09": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D10": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D11": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D12": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D13": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D14": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D15": {
+    "V0": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D16": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D17": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   },
+   "D18": {
+    "V0": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V1": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V2": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V3": {
+     "reprovados": 10,
+     "total": 10
+    },
+    "V4a": {
+     "reprovados": 0,
+     "total": 10
+    },
+    "V4b": {
+     "reprovados": 0,
+     "total": 10
+    }
+   }
+  },
+  "resumo": {
+   "V0": {
+    "classes_detectadas_por_completo": 9,
+    "classes_detectadas_em_parte": 0,
+    "classes": 18,
+    "mutantes_detectados": 90,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 0.13
+   },
+   "V1": {
+    "classes_detectadas_por_completo": 18,
+    "classes_detectadas_em_parte": 0,
+    "classes": 18,
+    "mutantes_detectados": 180,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 1.19
+   },
+   "V2": {
+    "classes_detectadas_por_completo": 16,
+    "classes_detectadas_em_parte": 0,
+    "classes": 18,
+    "mutantes_detectados": 160,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 135.62
+   },
+   "V3": {
+    "classes_detectadas_por_completo": 18,
+    "classes_detectadas_em_parte": 0,
+    "classes": 18,
+    "mutantes_detectados": 180,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 959.76
+   },
+   "V4a": {
+    "classes_detectadas_por_completo": 0,
+    "classes_detectadas_em_parte": 0,
+    "classes": 18,
+    "mutantes_detectados": 0,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 227.37
+   },
+   "V4b": {
+    "classes_detectadas_por_completo": 1,
+    "classes_detectadas_em_parte": 1,
+    "classes": 18,
+    "mutantes_detectados": 12,
+    "mutantes": 180,
+    "alarmes_falsos": 0,
+    "controles": 41,
+    "segundos_no_lote": 233.22
+   }
+  },
+  "mutantes_impuros_segundo_V1": [],
+  "motivos": {
+   "D01": {
+    "V1": [
+     "D01"
+    ],
+    "V2": [
+     "ClassConstraintComponent",
+     "InConstraintComponent",
+     "OrConstraintComponent"
+    ],
+    "V3": [
+     "ClassConstraintComponent",
+     "InConstraintComponent",
+     "OrConstraintComponent"
+    ]
+   },
+   "D02": {
+    "V1": [
+     "D02"
+    ],
+    "V2": [
+     "InConstraintComponent"
+    ],
+    "V3": [
+     "InConstraintComponent"
+    ]
+   },
+   "D03": {
+    "V1": [
+     "D03"
+    ],
+    "V2": [
+     "ClassConstraintComponent",
+     "OrConstraintComponent"
+    ],
+    "V3": [
+     "ClassConstraintComponent",
+     "OrConstraintComponent"
+    ]
+   },
+   "D04": {
+    "V1": [
+     "D04"
+    ],
+    "V2": [
+     "ClassConstraintComponent"
+    ],
+    "V3": [
+     "ClassConstraintComponent"
+    ]
+   },
+   "D05": {
+    "V1": [
+     "D05"
+    ],
+    "V2": [
+     "InConstraintComponent"
+    ],
+    "V3": [
+     "InConstraintComponent"
+    ]
+   },
+   "D06": {
+    "V1": [
+     "D06"
+    ],
+    "V2": [
+     "MinCountConstraintComponent"
+    ],
+    "V3": [
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D07": {
+    "V1": [
+     "D07"
+    ],
+    "V2": [
+     "MinCountConstraintComponent"
+    ],
+    "V3": [
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D08": {
+    "V1": [
+     "D08"
+    ],
+    "V2": [
+     "LessThanConstraintComponent"
+    ],
+    "V3": [
+     "LessThanConstraintComponent"
+    ]
+   },
+   "D09": {
+    "V1": [
+     "D09"
+    ],
+    "V2": [
+     "DatatypeConstraintComponent"
+    ],
+    "V3": [
+     "DatatypeConstraintComponent"
+    ]
+   },
+   "D10": {
+    "V1": [
+     "D10"
+    ],
+    "V2": [
+     "ClassConstraintComponent",
+     "MinCountConstraintComponent"
+    ],
+    "V3": [
+     "ClassConstraintComponent",
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D11": {
+    "V1": [
+     "D11"
+    ],
+    "V2": [
+     "MinCountConstraintComponent"
+    ],
+    "V3": [
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D12": {
+    "V1": [
+     "D12"
+    ],
+    "V3": [
+     "SPARQLConstraintComponent"
+    ]
+   },
+   "D13": {
+    "V1": [
+     "D13"
+    ],
+    "V2": [
+     "OrConstraintComponent"
+    ],
+    "V3": [
+     "OrConstraintComponent"
+    ]
+   },
+   "D14": {
+    "V1": [
+     "D14"
+    ],
+    "V2": [
+     "MaxInclusiveConstraintComponent",
+     "MinInclusiveConstraintComponent"
+    ],
+    "V3": [
+     "MaxInclusiveConstraintComponent",
+     "MinInclusiveConstraintComponent"
+    ]
+   },
+   "D15": {
+    "V1": [
+     "D15"
+    ],
+    "V2": [
+     "InConstraintComponent"
+    ],
+    "V3": [
+     "InConstraintComponent"
+    ]
+   },
+   "D16": {
+    "V1": [
+     "D16"
+    ],
+    "V2": [
+     "InConstraintComponent",
+     "OrConstraintComponent"
+    ],
+    "V3": [
+     "InConstraintComponent",
+     "OrConstraintComponent"
+    ]
+   },
+   "D17": {
+    "V1": [
+     "D17"
+    ],
+    "V2": [
+     "MinCountConstraintComponent"
+    ],
+    "V3": [
+     "MinCountConstraintComponent"
+    ]
+   },
+   "D18": {
+    "V1": [
+     "D18"
+    ],
+    "V3": [
+     "SPARQLConstraintComponent"
+    ]
+   }
+  }
+ },
+ "H4": [
+  {
+   "relacao": "TEM_DONO",
+   "tipo_do_no": "IdentidadeDeWorkload",
+   "tipos_antes": [
+    "WorkloadIdentity"
+   ],
+   "tipos_inferidos": [
+    "Identity"
+   ],
+   "erros_sem_disjuntas": 0,
+   "erros_com_disjuntas": 0,
+   "mensagem": ""
+  },
+  {
+   "relacao": "USA_IDENTIDADE",
+   "tipo_do_no": "Escopo",
+   "tipos_antes": [
+    "Scope"
+   ],
+   "tipos_inferidos": [
+    "Compute",
+    "Resource"
+   ],
+   "erros_sem_disjuntas": 0,
+   "erros_com_disjuntas": 1,
+   "mensagem": "Disjoint classes https://example.org/security#Resource and https://example.org/security#Scope have a common individual urn:sec:%2F%2Fcloudresourcemanager.googleapis.com%2Ffolders%2F800000000001"
+  },
+  {
+   "relacao": "ESTA_EM",
+   "tipo_do_no": "Escopo",
+   "tipos_antes": [
+    "Scope"
+   ],
+   "tipos_inferidos": [],
+   "erros_sem_disjuntas": 0,
+   "erros_com_disjuntas": 0,
+   "mensagem": ""
+  }
+ ],
+ "H5": {
+  "reificacao": {
+   "triplas": 2584,
+   "lida_por_rdflib": true,
+   "consulta_temporal": {
+    "alerta": true,
+    "antes": true,
+    "depois": true,
+    "intervalo_sem_dono": true
+   },
+   "ligacoes_recuperadas_de_237": 237,
+   "shacl_core_pega_ligacao_sem_fonte": true
+  },
+  "naria": {
+   "triplas": 2348,
+   "lida_por_rdflib": true,
+   "consulta_temporal": {
+    "alerta": true,
+    "antes": true,
+    "depois": true,
+    "intervalo_sem_dono": true
+   },
+   "ligacoes_recuperadas_de_237": 237,
+   "shacl_core_pega_ligacao_sem_fonte": true,
+   "shacl_core_aprova_controle": true
+  },
+  "direta": {
+   "triplas": 959,
+   "lida_por_rdflib": true,
+   "consulta_temporal": {
+    "alerta": false,
+    "antes": false,
+    "depois": false,
+    "intervalo_sem_dono": false
+   },
+   "ligacoes_recuperadas_de_237": 236,
+   "shacl_core_pega_ligacao_sem_fonte": false
+  },
+  "rdf12": {
+   "bytes": 211299,
+   "lida_por_rdflib": false,
+   "erro_rdflib": "BadSyntax: at line 725 of <>:\nBad syntax (expected '.' or '}' or ']' at end of statement) at ^ in:\n\"...b'sourcemanager.googleapis.com%2Forganizations%2F900000000001>'^b' ~",
+   "lida_por_pyoxigraph": true,
+   "triplas": 1876,
+   "consulta_temporal": {
+    "alerta": true,
+    "antes": true,
+    "depois": true,
+    "intervalo_sem_dono": true
+   },
+   "ligacoes_recuperadas_de_237": 237,
+   "validada_por_pyshacl": false,
+   "erro_pyshacl": "BadSyntax: at line 725 of <>:\nBad syntax (expected '.' or '}' or ']' at end of statement) at ^ in:\n\"...b'sourcemanager.googleapis.com%2Forganizations%2F900000000001>'^b' ~"
+  }
+ },
+ "H6": {
+  "yaml": {
+   "linhas": 211,
+   "caracteres": 7315
+  },
+  "turtle_vocabulario": {
+   "linhas": 253,
+   "caracteres": 11870,
+   "razao_linhas": 1.2,
+   "razao_caracteres": 1.62
+  },
+  "shacl_core": {
+   "linhas": 78,
+   "caracteres": 6065
+  },
+  "shacl_sparql": {
+   "linhas": 39,
+   "caracteres": 1813
+  },
+  "turtle_mais_shacl": {
+   "linhas": 370,
+   "caracteres": 19748,
+   "razao_linhas": 1.75,
+   "razao_caracteres": 2.7
+  },
+  "python_estendido_v1": {
+   "linhas": 68,
+   "caracteres": 3003
+  }
+ },
+ "H7": {
+  "V1": {
+   "mediana_s": 0.0051,
+   "min_s": 0.0049,
+   "max_s": 0.0053
+  },
+  "V2": {
+   "mediana_s": 0.5666,
+   "min_s": 0.5398,
+   "max_s": 0.5702
+  },
+  "V3": {
+   "mediana_s": 4.0595,
+   "min_s": 3.9734,
+   "max_s": 4.3129
+  }
+ },
+ "H8": {
+  "turtle": {
+   "comentarios_antes": 6,
+   "apos_biblioteca_rdflib": 0,
+   "apos_acrescimo_textual": 6,
+   "linhas_originais_preservadas_pela_biblioteca": "111 de 253"
+  },
+  "yaml": {
+   "comentarios_antes": 27,
+   "apos_biblioteca_pyyaml": 0,
+   "apos_acrescimo_textual": 27,
+   "linhas_originais_preservadas_pela_biblioteca": "82 de 211"
+  }
+ }
+}

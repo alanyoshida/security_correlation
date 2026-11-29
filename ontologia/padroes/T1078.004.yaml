@@ -1,0 +1,113 @@
+# Padrão de investigação: credencial de cloud comprometida
+#
+# Diz de onde partir e quais saltos percorrer. Cada salto precisa existir como
+# relação em ontologia/ontologia.yaml (python3 ontologia/validar.py).
+#
+# Campos de um salto:
+#   a_partir_de  "inicio" ou o id de saltos anteriores (um ou uma lista)
+#   de, relacao, para   como na ontologia
+#   sentido      "direto" (padrão) parte de "de" e chega em "para"; "inverso" faz o contrário
+#   ate          profundidade máxima quando a relação se repete
+
+tecnica: T1078.004
+nome: Contas válidas, contas de cloud
+cenario: Uso anômalo de uma chave de acesso ou de uma identidade de cloud.
+
+parte_de: Credencial
+observaveis_aceitos:
+  - id_da_chave_de_acesso
+  - id_provedor_da_identidade
+
+saltos:
+  - id: identidade
+    a_partir_de: inicio
+    de: Credencial
+    relacao: AUTENTICA_COMO
+    para: Identidade
+    pergunta: De quem é esta credencial?
+
+  - id: identidades_assumiveis
+    a_partir_de: identidade
+    de: Identidade
+    relacao: PODE_ASSUMIR
+    para: Identidade
+    ate: 3
+    pergunta: Em quais outras identidades ela consegue se transformar?
+
+  - id: alcance
+    a_partir_de: [identidade, identidades_assumiveis]
+    de: Identidade
+    relacao: ACESSA
+    para: Recurso
+    pergunta: O que essas identidades alcançam, e com que nível?
+
+  - id: escopo
+    a_partir_de: alcance
+    de: Recurso
+    relacao: ESTA_EM
+    para: Escopo
+    pergunta: Em qual conta, projeto ou assinatura estão os recursos?
+
+  - id: bu
+    a_partir_de: alcance
+    de: Recurso
+    relacao: PERTENCE_A
+    para: BU
+    pergunta: De qual unidade de negócio, e de qual nível veio a resposta?
+
+  - id: dono
+    a_partir_de: alcance
+    de: Recurso
+    relacao: TEM_DONO
+    para: Responsavel
+    pergunta: Quem deve ser avisado?
+
+  - id: imagem
+    a_partir_de: alcance
+    de: Computacao
+    relacao: EXECUTA
+    para: Imagem
+    pergunta: Qual código roda nos recursos de computação alcançados?
+
+  - id: repo
+    a_partir_de: imagem
+    de: Imagem
+    relacao: CONSTRUIDA_DE
+    para: Repo
+    pergunta: De qual repositório vem esse código?
+
+# Depois da travessia: buscar no Elastic filtrando pelos IDs encontrados em "alvo".
+fatos:
+  - id: achados_dos_recursos
+    alvo: alcance
+    de: Achado
+    relacao: AFETA
+    para: Recurso
+  - id: achados_dos_repos
+    alvo: repo
+    de: Achado
+    relacao: AFETA
+    para: Repo
+  - id: riscos_da_bu
+    alvo: bu
+    de: Risco
+    relacao: REFERE_SE_A
+    para: BU
+  - id: incidentes_anteriores
+    alvo: identidade
+    de: Incidente
+    relacao: ENVOLVE
+    para: Identidade
+
+# Consultas ao vivo no SecOps.
+atividade:
+  - O que a credencial fez na janela do alerta e nas 24 horas anteriores.
+  - De quais endereços de origem ela foi usada, e se algum é inédito.
+  - Se houve leitura ou alteração nos recursos de dados alcançados.
+
+saida_esperada:
+  - Contenção imediata da credencial.
+  - Recursos possivelmente afetados, ordenados por evidência de uso.
+  - Quem avisar, com o nível de origem do dono.
+  - Permissões a reduzir (alcançável mas sem uso).
+  - Riscos cadastrados e incidentes anteriores relacionados.

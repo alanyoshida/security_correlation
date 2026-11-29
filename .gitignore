@@ -1,0 +1,19 @@
+# Segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Dados exportados das fontes e do grafo
+dados/
+*.dump
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Trava das decisões da descoberta
+propostas/.trava
