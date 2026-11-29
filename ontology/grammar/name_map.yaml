@@ -126,12 +126,25 @@ keys:
     justificativa: justification
     motivo: reason
     assinatura: signature
+    erros: errors
+    ativo: active
+    fatos: facts
     vira_alvo_do_fato: becomes_fact_target
     entidades: entities
     relacoes: relationships
     proposta: proposal
     desde: since
     rel: relationship
+  history:
+    versao: version
+    proposta: proposal
+    especie: kind
+    fonte: source
+    resumo: summary
+    aprovado_por: approved_by
+    quando: at
+    relacao: relationship
+    justificativa: justification
   thresholds:
     min_distintos: min_distinct
     min_razao_distintos: min_distinct_ratio
@@ -312,6 +325,60 @@ values:
     recurso_exposto: exposed_resource
     incidente_ativo: active_incident
     a_definir: to_be_defined
+
+  credential_type: {chave_de_acesso: access_key}
+  risk_severity: {alto: high, medio: medium, baixo: low}
+  spreadsheet_target_type: {recurso: resource, escopo: scope, agrupador: group, organizacao: organization}
+  # Classification of a raw field by discovery (proposals/report.yaml).
+  field_class:
+    proposta: proposal
+    fraco: weak
+    ambiguo: ambiguous
+    valores_ambiguos: ambiguous_values
+    sem_casamento: no_match
+    cardinalidade: low_cardinality
+    ja_mapeado: already_mapped
+  # Shape of the values of a raw field (evidence.shape of a proposal); unchanged ones are not listed.
+  field_shape:
+    recurso_gcp: gcp_resource
+    id_instancia_aws: aws_instance_id
+    url_git: git_url
+    caminho_de_repo: repo_path
+    numero: number
+    texto: text
+    vazio: empty
+  # Why a raw value did not resolve to one entity (keys of the load's pending list).
+  resolution_failure: {sem_correspondencia: unmatched, ambiguo: ambiguous}
+  unknown_answer: {sem_resposta: no_answer}
+
+# Columns of the business unit spreadsheet (data/synthetic/business_units.csv).
+spreadsheet_columns:
+  tipo_alvo: target_type
+  escopo: scope
+  nome: name
+  bu: business_unit
+  dono: owner
+  atualizado_em: updated_at
+
+# Pending items written by the load (data/synthetic/pending.json). <attribute> is an inheritable attribute.
+pending:
+  linhas_sem_correspondencia: unmatched_rows
+  "sem_<atributo>": "without_<attribute>"
+  "codigo_sem_<atributo>": "code_without_<attribute>"
+  escopo desconhecido: unknown scope
+  recurso não encontrado no escopo: resource not found in the scope
+
+# Files written by the synthetic generator (data/synthetic/).
+synthetic_files:
+  grafo.json: graph.json
+  gabarito_achados.json: findings_answer_key.json
+  brutos/: raw/
+  descoberta_gabarito.json: discovery_answer_key.json
+  incidentes.json: incidents.json
+  riscos.json: risks.json
+  cenario.json: scenario.json
+  planilha_bus.csv: business_units.csv
+  pendencias.json: pending.json
 
 normalizations:
   value:

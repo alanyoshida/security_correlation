@@ -341,6 +341,8 @@ def convert_proposal(old, names):
     if "normalization" in ev:
         a, _, b = ev["normalization"].partition(" -> ")
         ev["normalization"] = f"{norm['value'].get(a, a)} -> {norm['key'].get(b, b)}"
+    if "shape" in ev:
+        ev["shape"] = values["field_shape"].get(ev["shape"], ev["shape"])
     if "observed_types" in ev:
         ev["observed_types"] = {side: [names.type(t) for t in ts] for side, ts in ev["observed_types"].items()}
     if "cardinality" in ev and "label" in ev["cardinality"]:

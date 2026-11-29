@@ -1,4 +1,5 @@
 import copy
+import csv
 import filecmp
 import json
 import shutil
@@ -6,7 +7,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 from context import adapt
+from context import verify
 from context.adapt import EntityIndex
 from ontology import validate
 from synthetic import generate
@@ -101,7 +105,8 @@ class Generator(unittest.TestCase):
         cls.a, cls.b = Path(cls.tmp.name, "a"), Path(cls.tmp.name, "b")
         generate.generate(cls.a)
         generate.generate(cls.b)
-        cls.graph = json.loads((cls.a / "grafo.json").read_text(encoding="utf-8"))
+        cls.graph = json.loads((cls.a / "graph.json").read_text(encoding="utf-8"))
+        cls.model = validate.load_model()
 
     @classmethod
     def tearDownClass(cls):
@@ -109,82 +114,134 @@ class Generator(unittest.TestCase):
 
     def test_deterministic(self):
         names = sorted(str(p.relative_to(self.a)) for p in self.a.rglob("*") if p.is_file())
-        self.assertIn("brutos/fonte_x.json", names)
+        self.assertIn("raw/source_x.json", names)
         _, different, errors = filecmp.cmpfiles(self.a, self.b, names, shallow=False)
         self.assertEqual((different, errors), ([], []))
 
     def test_follows_the_ontology(self):
-        onto = validate.load_ontology()
-        types = onto["tipos"]
-        relationships = {r["nome"]: r for r in onto["relacoes"]}
-        type_of_node = {n["id"]: n["tipo"] for n in self.graph["nos"]}
-        for node in self.graph["nos"]:
-            self.assertIn(node["tipo"], types)
-            self.assertFalse(types[node["tipo"]].get("abstrato"), f"{node['tipo']} is abstract")
-        for a in self.graph["arestas"]:
-            rel = relationships[a["rel"]]
-            self.assertTrue(validate.compatible(types, type_of_node[a["de"]], rel["de"]), a)
-            self.assertTrue(validate.compatible(types, type_of_node[a["para"]], rel["para"]), a)
-            self.assertIn("fonte", a["props"])
-            self.assertIn("desde", a["props"])
+        """The generated graph has no defect for the verifier (before the load adds the cascade)."""
+        self.assertEqual(verify.verify(self.model, self.graph["nodes"], self.graph["edges"]), [])
+        type_of_node = {n["id"]: n["type"] for n in self.graph["nodes"]}
+        for a in self.graph["edges"]:
+            rel = self.model.relationships[a["relationship"]]
+            self.assertTrue(self.model.accepts(rel.sources, type_of_node[a["from"]]), a)
+            self.assertTrue(self.model.accepts(rel.targets, type_of_node[a["to"]]), a)
 
     def test_fact_targets_exist(self):
-        ids = {n["id"] for n in self.graph["nos"]}
-        for doc in json.loads((self.a / "gabarito_achados.json").read_text(encoding="utf-8")):
-            self.assertIn(doc["contexto"]["alvo"]["id"], ids)
+        ids = {n["id"] for n in self.graph["nodes"]}
+        for doc in json.loads((self.a / "findings_answer_key.json").read_text(encoding="utf-8")):
+            self.assertIn(doc["context"]["target"]["id"], ids)
 
     def test_adapters_rebuild_the_findings(self):
         """The raw sources, passed through the adapters, return to the canonical format with no difference."""
-        onto = validate.load_ontology()
-        index = EntityIndex.from_file(self.graph["nos"], onto["tipos"])
+        index = EntityIndex.from_file(self.graph["nodes"], self.model)
         obtained = {}
         for source, ad in validate.load_adapters().items():
-            raw = json.loads((self.a / "brutos" / f"{source}.json").read_text(encoding="utf-8"))
-            for fact in adapt.apply(ad, raw, index, onto["versao"])[0]:
-                self.assertEqual(fact["contexto"].pop("fonte"), source)
-                obtained[fact["contexto"]["id"]] = fact
-        expected = json.loads((self.a / "gabarito_achados.json").read_text(encoding="utf-8"))
+            raw = json.loads((self.a / "raw" / f"{source}.json").read_text(encoding="utf-8"))
+            for fact in adapt.apply(ad, raw, index, self.model.version)[0]:
+                self.assertEqual(fact["context"].pop("source"), source)
+                obtained[fact["context"]["id"]] = fact
+        expected = json.loads((self.a / "findings_answer_key.json").read_text(encoding="utf-8"))
         self.assertEqual(len(obtained), len(expected))
         for doc in expected:
-            self.assertEqual(obtained.get(doc["contexto"]["id"]), doc)
+            self.assertEqual(obtained.get(doc["context"]["id"]), doc)
 
-    def test_usa_identidade_comes_from_the_inventory(self):
-        self.assertFalse([a for a in self.graph["arestas"] if a["rel"] == "USA_IDENTIDADE"])
-        onto = validate.load_ontology()
-        index = EntityIndex.from_file(self.graph["nos"], onto["tipos"])
-        raw = json.loads((self.a / "brutos" / "inventario_computacao.json").read_text(encoding="utf-8"))
-        ad = validate.load_adapters()["inventario_computacao"]
-        _, edges, pending = adapt.apply(ad, raw, index, onto["versao"])
+    def test_uses_identity_comes_from_the_inventory(self):
+        self.assertFalse([a for a in self.graph["edges"] if a["relationship"] == "USES_IDENTITY"])
+        index = EntityIndex.from_file(self.graph["nodes"], self.model)
+        raw = json.loads((self.a / "raw" / "compute_inventory.json").read_text(encoding="utf-8"))
+        ad = validate.load_adapters()["compute_inventory"]
+        _, edges, pending = adapt.apply(ad, raw, index, self.model.version)
         self.assertEqual(len(edges), len(raw))
         self.assertEqual(pending, {})
-        self.assertEqual({a["props"]["regra"] for a in edges}, {"usa_identidade"})
+        self.assertEqual({a["props"]["rule"] for a in edges}, {"compute_uses_identity_identity"})
 
     def test_discovery_answer_key_cites_the_ontology(self):
-        onto = validate.load_ontology()
-        g = json.loads((self.a / "descoberta_gabarito.json").read_text(encoding="utf-8"))
-        relationships = {r["nome"] for r in onto["relacoes"]}
-        for m in g["mapeamentos"] + g["redescoberta"]["mapeamentos"] + g["aceitaveis"]["mapeamentos"]:
-            self.assertIn(m["tipo"], onto["tipos"])
-        for r in g["relacoes"] + g["redescoberta"]["relacoes"]:
-            self.assertIn(r["de"], onto["tipos"])
-            self.assertIn(r["para"], onto["tipos"])
-            if r["especie"] == "regra":
-                self.assertIn(r["rel"], relationships)
-        self.assertIn(g["redescoberta"]["remover"]["relacao"], relationships)
+        g = json.loads((self.a / "discovery_answer_key.json").read_text(encoding="utf-8"))
+        types, relationships = self.model.types, self.model.relationships
+        for m in g["mappings"] + g["rediscovery"]["mappings"] + g["acceptable"]["mappings"]:
+            self.assertIn(m["type"], types)
+        for r in g["relationships"] + g["rediscovery"]["relationships"]:
+            self.assertIn(r["from"], types)
+            self.assertIn(r["to"], types)
+        for r in g["acceptable"]["relationships"]:
+            self.assertIn(r["relationship"], relationships)
+        self.assertIn(g["rediscovery"]["remove"]["relationship"], relationships)
+        source, rule = g["rediscovery"]["remove"]["rule"]
+        self.assertIn(rule, [r["id"] for r in validate.load_adapters()[source]["relationships"]])
 
     def test_planted_defects(self):
-        scenario = json.loads((self.a / "cenario.json").read_text(encoding="utf-8"))
-        addresses = {n["id"] for n in self.graph["nos"]
-                     if n["tipo"] == "EnderecoRede" and n["props"]["valor"] == scenario["ip"]}
+        scenario = json.loads((self.a / "scenario.json").read_text(encoding="utf-8"))
+        addresses = {n["id"] for n in self.graph["nodes"]
+                     if n["type"] == "NetworkAddress" and n["props"]["value"] == scenario["ip"]}
         self.assertEqual(len(addresses), 2)  # the same IP in two networks is two addresses
-        ip_owners = [a for a in self.graph["arestas"] if a["rel"] == "TEM_ENDERECO" and a["para"] in addresses]
+        ip_owners = [a for a in self.graph["edges"] if a["relationship"] == "HAS_ADDRESS" and a["to"] in addresses]
         self.assertEqual(len(ip_owners), 4)  # three in the same network, one in another cloud
-        with_image = {a["de"] for a in self.graph["arestas"] if a["rel"] == "EXECUTA"}
-        images_with_repo = {a["de"] for a in self.graph["arestas"] if a["rel"] == "CONSTRUIDA_DE"}
-        images = {a["para"] for a in self.graph["arestas"] if a["rel"] == "EXECUTA"}
+        with_image = {a["from"] for a in self.graph["edges"] if a["relationship"] == "RUNS_IMAGE"}
+        images_with_repo = {a["from"] for a in self.graph["edges"] if a["relationship"] == "BUILT_FROM"}
+        images = {a["to"] for a in self.graph["edges"] if a["relationship"] == "RUNS_IMAGE"}
         self.assertTrue(images - images_with_repo, "there should be an image without a repository")
-        machines = {n["id"] for n in self.graph["nos"] if n["tipo"] == "MaquinaVirtual"}
+        machines = {n["id"] for n in self.graph["nodes"] if n["type"] == "VirtualMachine"}
         self.assertFalse(machines & with_image, "a virtual machine has no known image")
+
+
+class GeneratedNames(unittest.TestCase):
+    """The generated files use none of the old data names of ontology/grammar/name_map.yaml."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dest = Path(cls.tmp.name)
+        generate.generate(cls.dest)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_no_old_name_in_the_generated_files(self):
+        old = old_data_names()
+        self.assertIn("EnderecoRede", old)
+        self.assertIn("contexto.alvo.id", old)
+        found = set()
+        for path in sorted(self.dest.rglob("*")):
+            if path.suffix == ".json":
+                found |= {(path.name, w) for w in words_of(json.loads(path.read_text(encoding="utf-8"))) if w in old}
+            elif path.suffix == ".csv":
+                with open(path, encoding="utf-8") as f:
+                    found |= {(path.name, cell) for row in csv.reader(f) for cell in row if cell in old}
+            if path.name in old or f"{path.name}/" in old:
+                found.add((path.name, path.name))
+        self.assertEqual(sorted(found), [])
+
+
+def old_data_names():
+    """Old names of types, relationships, properties, fact fields, indices, sources and values
+    (only the ones that changed)."""
+    m = yaml.safe_load((ONTOLOGY / "grammar" / "name_map.yaml").read_text(encoding="utf-8"))
+    pairs = []
+    for section in ("types", "relationships", "node_properties", "edge_properties", "fact_fields",
+                    "indices", "sources", "spreadsheet_columns", "synthetic_files"):
+        pairs += list(m[section].items())
+    for group in m["values"].values():
+        pairs += list(group.items())
+    return {old for old, new in pairs if old != new}
+
+
+def words_of(data, prefix=""):
+    """Every key (also as a dotted path), every string value and the parts of a "prefix-..." value."""
+    if isinstance(data, dict):
+        for key, value in data.items():
+            path = f"{prefix}{key}"
+            yield key
+            yield path
+            yield from words_of(value, f"{path}.")
+    elif isinstance(data, list):
+        for item in data:
+            yield from words_of(item, prefix)
+    elif isinstance(data, str):
+        yield data
+        if "-" in data:
+            yield data.split("-", 1)[0] + "-"
 
 
 if __name__ == "__main__":
