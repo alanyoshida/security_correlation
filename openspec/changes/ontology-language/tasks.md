@@ -39,10 +39,10 @@
 
 ## 6. Verificador do grafo
 
-- [ ] 6.1 Implementar `context/verify.py` com entrada em memória (modelo, nós, arestas) e as checagens embutidas: tipo e relação desconhecidos, tipo abstrato ou mixin, lados não permitidos, nó inexistente, relação de fatos no grafo, propriedades de toda aresta e `until` antes de `since`; verificar com um teste por cenário
-- [ ] 6.2 Implementar a interpretação de `attributes` (obrigatória, faixa, enum), `rules`, `unique_keys`, `required_from` e `single_source`; verificar com os cenários de `specs/graph-validation/spec.md`, incluindo os casos sem defeito (períodos que não se sobrepõem, chave composta)
-- [ ] 6.3 Trazer o gerador de defeitos de `experiments/semantic-standards/mutantes.py` para `tests/`, em inglês e com os nomes novos, e escrever o teste de cobertura; verificar 180 de 180 grafos com defeito acusados, nas 18 classes, e 0 de 41 controles acusados
-- [ ] 6.4 Implementar o leitor do Neo4j (só leitura), o relatório por classe e o comando `python3 -m context.verify`; verificar que o código de saída é zero sem defeito e diferente de zero com defeito, usando um grafo de teste em memória
+- [x] 6.1 Implementar `context/verify.py` com entrada em memória (modelo, nós, arestas) e as checagens embutidas: tipo e relação desconhecidos, tipo abstrato ou mixin, lados não permitidos, nó inexistente, relação de fatos no grafo, propriedades de toda aresta e `until` antes de `since`; verificar com um teste por cenário
+- [x] 6.2 Implementar a interpretação de `attributes` (obrigatória, faixa, enum), `rules`, `unique_keys`, `required_from` e `single_source`; verificar com os cenários de `specs/graph-validation/spec.md`, incluindo os casos sem defeito (períodos que não se sobrepõem, chave composta)
+- [x] 6.3 Trazer o gerador de defeitos de `experiments/semantic-standards/mutantes.py` para `tests/`, em inglês e com os nomes novos, e escrever o teste de cobertura; verificar 180 de 180 grafos com defeito acusados, nas 18 classes, e 0 de 41 controles acusados
+- [x] 6.4 Implementar o leitor do Neo4j (só leitura), o relatório por classe e o comando `python3 -m context.verify`; verificar que o código de saída é zero sem defeito e diferente de zero com defeito, usando um grafo de teste em memória
 
 ## 7. Gramática dos outros arquivos
 
