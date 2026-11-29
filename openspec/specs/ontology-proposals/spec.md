@@ -7,7 +7,7 @@ Define como uma mudança sugerida pela descoberta é apresentada com evidência,
 ## Requirements
 
 ### Requirement: Proposta como arquivo com evidência
-Cada proposta SHALL ser um arquivo versionável com identificador estável, tipo (mapeamento, regra de relação ou relação nova), o diff da ontologia e do adaptador, a taxa ou o suporte, amostras de acerto, contraexemplos e o impacto estimado.
+Cada proposta SHALL ser um arquivo versionável com identificador estável, tipo (mapeamento, regra de relação, relação nova ou edição manual), o diff da ontologia e do adaptador, a taxa ou o suporte, amostras de acerto, contraexemplos e o impacto estimado. Uma proposta de edição manual MUST trazer, no lugar da taxa, das amostras e dos contraexemplos, o texto novo dos arquivos, a versão de partida, os avisos de lint e os defeitos do grafo que entram e saem com a edição.
 
 #### Scenario: Conteúdo mínimo
 - **WHEN** a descoberta gera uma proposta de mapeamento
@@ -16,6 +16,10 @@ Cada proposta SHALL ser um arquivo versionável com identificador estável, tipo
 #### Scenario: Identificador estável
 - **WHEN** a descoberta roda de novo sobre os mesmos dados
 - **THEN** a mesma proposta recebe o mesmo identificador e o arquivo não muda
+
+#### Scenario: Proposta de edição manual
+- **WHEN** uma pessoa salva uma edição da ontologia pelo editor do portal
+- **THEN** o arquivo da proposta tem a espécie `edit`, o identificador `edt-` seguido do hash do conteúdo, o texto novo dos arquivos, a versão de partida e a evidência da edição, e passa na gramática das propostas
 
 ### Requirement: Impacto estimado
 Cada proposta SHALL estimar o efeito de ser aprovada: quantos fatos ganham alvo, quantos achados abertos ganham BU, quantas arestas são criadas e quantas pendências são resolvidas. As propostas MUST ser listadas em ordem de impacto.
