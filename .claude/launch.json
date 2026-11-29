@@ -28,6 +28,18 @@
       ],
       "port": 5173,
       "url": "http://127.0.0.1:5173"
+    },
+    {
+      "name": "incident-mcp",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": [
+        "-m",
+        "incident",
+        "--http",
+        "--port",
+        "8020"
+      ],
+      "port": 8020
     }
   ]
 }

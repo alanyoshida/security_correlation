@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "context-graph-incident": {
+      "command": ".venv/bin/python",
+      "args": [
+        "-m",
+        "incident"
+      ],
+      "env": {
+        "PYTHONPATH": ".",
+        "INCIDENT_PROPOSAL": "",
+        "PORTAL_WORKSPACE": ""
+      }
+    }
+  }
+}

@@ -19,11 +19,9 @@ has synthetic data; real data needs the security sign-off first.
 import json
 import os
 import time
-import uuid
 
-from context import tools as investigation
 from context.stores import config
-from ontology import validate
+from context.toolbox import Toolbox, spec  # noqa: F401  (Toolbox is used by the endpoints and the checks)
 
 DEFAULT_MODEL = "claude-opus-5-5"
 MAX_ROUNDS = 15
@@ -50,56 +48,9 @@ Rules:
   is and where it runs, the likely way in, containment, fix, blast radius through its
   identity, and the related risks and past incidents."""
 
-TOOLS = [
-    {
-        "name": "resolve_observable",
-        "description": ("Turns the observable of an alert into graph entities. For an IP (type NetworkAddress) "
-                        "returns the resources that had the address at the given time, with network and scope; "
-                        "an IP can exist in more than one network. For other types returns the entity with that ID."),
-        "strict": True,
-        "input_schema": {
-            "type": "object", "additionalProperties": False,
-            "required": ["type", "value", "at", "network", "scope"],
-            "properties": {
-                "type": {"type": "string", "description": "Ontology type of the observable, e.g. NetworkAddress."},
-                "value": {"type": "string", "description": "The value, e.g. 10.20.3.17."},
-                "at": {"type": ["string", "null"], "description": "ISO 8601 instant of the alert; required for an IP."},
-                "network": {"type": ["string", "null"], "description": "Network name that narrows an IP, or null."},
-                "scope": {"type": ["string", "null"], "description": "Account or project that narrows an IP, or null."},
-            },
-        },
-    },
-    {
-        "name": "traverse",
-        "description": ("Runs an investigation pattern (an ATT&CK technique such as T1071) on the graph from the "
-                        "given entity IDs and returns the hops in order, each with the entities reached. "
-                        "Returns a traversal_id for search_facts."),
-        "strict": True,
-        "input_schema": {
-            "type": "object", "additionalProperties": False, "required": ["pattern", "start", "at"],
-            "properties": {
-                "pattern": {"type": "string", "description": "Technique of the pattern, e.g. T1071."},
-                "start": {"type": "array", "items": {"type": "string"},
-                          "description": "IDs to start from: for an IP, the address id that resolve_observable "
-                                         "returned (network/ip); otherwise the entity id."},
-                "at": {"type": ["string", "null"], "description": "ISO 8601 instant; only relationships in force count."},
-            },
-        },
-    },
-    {
-        "name": "search_facts",
-        "description": ("Searches the findings, risks and incidents linked to the entities of a traversal, "
-                        "grouped as the pattern defines. Open findings only."),
-        "strict": True,
-        "input_schema": {
-            "type": "object", "additionalProperties": False, "required": ["pattern", "traversal_id"],
-            "properties": {
-                "pattern": {"type": "string", "description": "The same technique used in traverse."},
-                "traversal_id": {"type": "string", "description": "ID returned by traverse."},
-            },
-        },
-    },
-]
+# The agent of the portal uses three of the shared tools (context/toolbox.py), strict for the Messages API.
+AGENT_TOOLS = ("resolve_observable", "traverse", "search_facts")
+TOOLS = [{**spec(name), "strict": True} for name in AGENT_TOOLS]
 TOOL_NAMES = {t["name"] for t in TOOLS}
 
 
@@ -117,59 +68,6 @@ def settings():
 def default_client(key):
     import anthropic
     return anthropic.Anthropic(api_key=key, max_retries=2)
-
-
-class Toolbox:
-    """The three read-only tools, with the proposal and the ontology fixed by the server."""
-
-    def __init__(self, graph, facts, proposal=None, ontology=None):
-        self.graph, self.facts = graph, facts
-        self.proposal = proposal
-        self.ontology = ontology
-        self.model = validate.load_model(ontology)
-        self.traversals = {}
-
-    def run(self, name, args):
-        if name == "resolve_observable":
-            rows = investigation.resolve_observable(self.graph, args["type"], args["value"], args.get("at"),
-                                                    args.get("scope"), args.get("network"), self.proposal)
-            return {"candidates": [{k: r.get(k) for k in ("id", "type", "name", "scope", "network", "address",
-                                                          "cloud") if r.get(k) is not None} for r in rows]}
-        if name == "traverse":
-            pattern = validate.load_pattern(args["pattern"], self.ontology)
-            result = investigation.traverse(self.graph, pattern, args["start"], args.get("at"),
-                                            proposal=self.proposal)
-            traversal_id = f"tr-{uuid.uuid4().hex[:8]}"
-            self.traversals[traversal_id] = (args["pattern"], result)
-            hops = []
-            for hop in pattern["hops"]:
-                rows = result.get(hop["id"], [])
-                hops.append({"hop": hop["id"], "question": hop.get("question"), "relationship": hop["relationship"],
-                             "reached": [{"id": r["node"]["id"], "type": r["node"].get("type"),
-                                          "name": r["node"].get("name"), "from": r["from"],
-                                          "source": (r["edge"] or {}).get("source")} for r in rows]})
-            return {"traversal_id": traversal_id, "hops": hops}
-        if name == "search_facts":
-            if args["traversal_id"] not in self.traversals:
-                raise ValueError(f"unknown traversal_id {args['traversal_id']}; call traverse first")
-            technique, result = self.traversals[args["traversal_id"]]
-            pattern = validate.load_pattern(args.get("pattern") or technique, self.ontology)
-            found = investigation.search_facts(self.facts, self.model, pattern, result, proposal=self.proposal)
-            out = {}
-            for group, docs in found.items():
-                out[group] = []
-                for d in docs:
-                    c = d.get("context") or {}
-                    out[group].append({k: v for k, v in {
-                        "id": c.get("id"), "type": c.get("type"), "title": d.get("title"),
-                        "severity": (d.get("vulnerability") or {}).get("severity") or d.get("severity"),
-                        "cve": (d.get("vulnerability") or {}).get("id"), "state": c.get("state"),
-                        "public_exploit": c.get("public_exploit"), "fixed_in_version": c.get("fixed_in_version"),
-                        "target": (c.get("target") or {}).get("id"), "business_unit": c.get("business_unit"),
-                        "owner": c.get("owner"), "description": d.get("description"),
-                        "resolution": d.get("resolution")}.items() if v is not None})
-            return out
-        raise ValueError(f"unknown tool {name}")
 
 
 def block_dict(block):

@@ -6,6 +6,8 @@ pyjwt[crypto]==2.15.1
 neo4j==5.28.8
 anthropic==2.14.0
 websockets==17.4
+# Official MCP SDK, for the incident MCP server (incident/).
+mcp==2.3.0
 # Test client of FastAPI.
 httpx==0.29.0
 # The COGL package of this repository, with the language server.

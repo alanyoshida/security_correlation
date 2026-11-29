@@ -29,6 +29,8 @@ MAPPING = {
         "commit": {"type": "keyword"},
         "method": {"type": "keyword"},
         "path": {"type": "keyword"},
+        "transport": {"type": "keyword"},
+        "proposal": {"type": "keyword"},
         "at": {"type": "date"},
     },
 }
@@ -73,6 +75,8 @@ class Audit:
         except StoreError as error:
             if "resource_already_exists_exception" not in str(error):
                 raise
+            # An index made before new fields were added gets them now (adding fields is allowed).
+            self.facts.call("PUT", f"{self.index}/_mapping", {"properties": MAPPING["properties"]})
         self._ready = True
 
     def write(self, record):
