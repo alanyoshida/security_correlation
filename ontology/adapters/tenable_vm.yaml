@@ -1,30 +1,40 @@
-fonte: tenable_vm
-indice: bruto-tenable_vm
-descricao: Vulnerabilidades de host e de imagem do Tenable Vulnerability Management.
-entidades:
-  maquina:
-    campo: asset.cloud.instance_id
-    tipo: MaquinaVirtual
-    normalizacao: {valor: identidade, chave: ultimo_segmento}
-    proposta: null
-  imagem:
-    campo: asset.image.digest
-    tipo: Imagem
-    normalizacao: {valor: sem_prefixo_digest, chave: id}
-    proposta: null
-fato:
-  tipo: VulnDeInfra
+source: tenable_vm
+index: raw-tenable_vm
+description: Vulnerabilidades de host e de imagem do Tenable Vulnerability Management.
+entities:
+  machine:
+    field: asset.cloud.instance_id
+    type: VirtualMachine
+    normalization:
+      value: identity
+      key: last_segment
+    proposal: null
+  image:
+    field: asset.image.digest
+    type: Image
+    normalization:
+      value: strip_digest_prefix
+      key: id
+    proposal: null
+fact:
+  type: InfraVulnerability
   id: finding_id
-  alvo: [maquina, imagem]
-  campos:
+  target:
+    - machine
+    - image
+  fields:
     '@timestamp': '@timestamp'
     event.dataset: event.dataset
     cloud.provider: cloud.provider
     cloud.account.id: cloud.account.id
-    titulo: plugin.name
+    title: plugin.name
     vulnerability.severity: vulnerability.severity
     vulnerability.id: vulnerability.id
-    contexto.estado: {campo: state, valores: {open: aberto, fixed: corrigido}}
-  fixos:
-    contexto.sintetico: true
-relacoes: []
+    context.state:
+      field: state
+      values:
+        open: open
+        fixed: fixed
+  fixed:
+    context.synthetic: true
+relationships: []

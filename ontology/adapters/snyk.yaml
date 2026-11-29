@@ -1,25 +1,32 @@
-fonte: snyk
-indice: bruto-snyk
-descricao: Achados de SAST e SCA do Snyk, no formato da integração do Elastic.
-entidades:
-  repo:
-    campo: project.name
-    tipo: Repo
-    normalizacao: {valor: url_repo, chave: id}
-    proposta: null
-fato:
-  tipo: AchadoDeCodigo
+source: snyk
+index: raw-snyk
+description: Achados de SAST e SCA do Snyk, no formato da integração do Elastic.
+entities:
+  repository:
+    field: project.name
+    type: Repository
+    normalization:
+      value: repo_url
+      key: id
+    proposal: null
+fact:
+  type: CodeFinding
   id: issue.id
-  alvo: [repo]
-  campos:
+  target:
+    - repository
+  fields:
     '@timestamp': '@timestamp'
     event.dataset: event.dataset
-    titulo: issue.title
+    title: issue.title
     vulnerability.severity: issue.severity
     vulnerability.id: issue.cve
-    contexto.estado: {campo: issue.status, valores: {open: aberto, resolved: corrigido}}
-    contexto.exploit_publico: issue.exploit
-    contexto.corrigido_na_versao: issue.fixed_in
-  fixos:
-    contexto.sintetico: true
-relacoes: []
+    context.state:
+      field: issue.status
+      values:
+        open: open
+        resolved: fixed
+    context.public_exploit: issue.exploit
+    context.fixed_in_version: issue.fixed_in
+  fixed:
+    context.synthetic: true
+relationships: []

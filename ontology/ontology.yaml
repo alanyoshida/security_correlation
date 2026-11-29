@@ -1,211 +1,283 @@
-# Ontologia do Grafo de Contexto de Segurança
+# Security Context Graph ontology
 #
-# Contrato único entre adaptadores, armazenamentos e agente. Fala de conceitos,
-# não de fornecedores. Decisões e motivos: openspec/changes/context-graph-spike/design.md
+# Single contract between source adapters, stores and the agent. It talks about
+# concepts, not vendors. Written in ontology language 1.0, described in
+# docs/linguagem-da-ontologia.md. Decisions: openspec/changes/context-graph-spike/design.md
 #
-# Validar com:  python3 ontologia/validar.py
+# Check with:  python3 ontology/validate.py
 
-versao: 0.1.0
+language: "1.0"
+version: 0.2.0
 
-# Onde cada coisa mora.
-armazenamentos:
-  grafo: Neo4j. Topologia, ou seja, entidades e as relações entre elas.
-  fatos: Elastic. Documentos volumosos, ligados ao grafo pelo ID canônico.
-  eventos: Google SecOps. Consultado ao vivo, nunca copiado.
+# Where each thing lives.
+stores:
+  graph: Neo4j. Topology, that is, entities and the relationships between them.
+  facts: Elastic. High-volume documents, linked to the graph by the canonical ID.
+  events: Google SecOps. Queried live, never copied.
 
-# Toda relação do grafo carrega estas propriedades. Nada é apagado: o que deixa
-# de valer ganha data de fim.
-propriedades_de_aresta:
-  fonte: Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).
-  desde: Início da validade.
-  ate: Fim da validade. Vazio enquanto valer.
-  confianca: De 0 a 1. Obrigatória quando a fonte é "inferido".
+enums:
+  Environment:
+    permissible_values: {production: {}, staging: {}, development: {}}
+  ScopeLevel:
+    description: Which container of the provider hierarchy a scope is.
+    permissible_values:
+      organization: {}
+      group: {description: "Folder, OU or management group."}
+      scope: {description: "Account, project or subscription."}
+  AccessLevel:
+    permissible_values: {read: {}, write: {}, admin: {}}
+  OriginLevel:
+    description: Where an inherited owner or business unit came from, from the most specific.
+    permissible_values: {direct: {}, scope: {}, group: {}, organization: {}, execution: {}}
+  LoadState:
+    permissible_values:
+      in_trial: {description: Written by a proposal under trial; only that proposal sees it.}
 
-# Como o valor de um observável vira uma entidade. Sobe-se um degrau por vez.
-# Ligação inferida nunca entra como fato.
-escada_de_correlacao:
-  - id_exato
-  - nome_normalizado
-  - semelhanca_de_texto_no_mesmo_escopo
-  - embedding_apenas_candidatos
-  - confirmacao_humana
+# Every relationship in the graph carries these properties. Nothing is deleted:
+# what stops being true gets an end date.
+edge_properties:
+  attributes:
+    source:
+      required: true
+      description: System of origin (cartography, spreadsheet, tenable_cs, inferred, human).
+    since: {range: datetime, required: true, description: Start of validity.}
+    until: {range: datetime, description: End of validity. Empty while it holds.}
+    confidence: {range: float, minimum_value: 0, maximum_value: 1, description: From 0 to 1.}
+    rule: {description: Adapter rule that created the edge.}
+    proposal: {description: Discovery proposal that created the edge.}
+    ontology_version: {description: Ontology version in force when the edge was created.}
+    load_state: {range: LoadState}
+  rules:
+    - description: An inferred relationship must say how confident it is.
+      preconditions: {slot_conditions: {source: {equals_string: inferred}}}
+      postconditions: {slot_conditions: {confidence: {required: true}}}
 
-tipos:
-  # --- Recursos ---------------------------------------------------------
-  Recurso:
-    abstrato: true
-    armazenamento: grafo
-    chave: id_provedor
-    descricao: >
-      Qualquer coisa provisionada em cloud. A chave é o ID nativo do provedor
-      (ARN na AWS, nome completo de recurso no GCP, resource ID no Azure),
-      sempre junto de cloud.provider.
-  Computacao: {pai: Recurso, abstrato: true}
-  MaquinaVirtual: {pai: Computacao}
+# How an observable value becomes an entity. One step at a time.
+# An inferred link never enters as a fact.
+correlation_ladder:
+  - exact_id
+  - normalized_name
+  - text_similarity_in_same_scope
+  - embedding_candidates_only
+  - human_confirmation
+
+types:
+  # --- Resources --------------------------------------------------------
+  Resource:
+    abstract: true
+    storage: graph
+    key: provider_id
+    description: >
+      Anything provisioned in a cloud. The key is the provider's native ID
+      (ARN on AWS, full resource name on GCP, resource ID on Azure),
+      always together with cloud.provider.
+    attributes:
+      name: {required: true}
+      environment: {range: Environment}
+      cloud_provider: {}
+      scope_name: {}
+  Compute: {is_a: Resource, abstract: true}
+  VirtualMachine: {is_a: Compute}
   Workload:
-    pai: Computacao
-    descricao: Carga em Kubernetes (deployment, statefulset) e seus pods.
-  Funcao: {pai: Computacao, descricao: Serverless.}
-  Cluster: {pai: Computacao}
-  Dados: {pai: Recurso, abstrato: true}
-  Banco: {pai: Dados}
-  Bucket: {pai: Dados}
-  Rede: {pai: Recurso}
+    is_a: Compute
+    description: Kubernetes workload (deployment, statefulset) and its pods.
+  Function: {is_a: Compute, description: Serverless.}
+  Cluster: {is_a: Compute}
+  DataStore: {is_a: Resource, abstract: true}
+  Database: {is_a: DataStore}
+  Bucket: {is_a: DataStore}
+  Network: {is_a: Resource}
 
-  # --- Identidades ------------------------------------------------------
-  Identidade:
-    abstrato: true
-    armazenamento: grafo
-    chave: id_provedor
-  IdentidadeHumana: {pai: Identidade}
-  IdentidadeDeWorkload:
-    pai: Identidade
-    descricao: Role, service account, service principal, managed identity.
-  Credencial:
-    armazenamento: grafo
-    chave: id_da_credencial
-    descricao: Chave de acesso, chave de service account, segredo de cliente.
+  # --- Identities -------------------------------------------------------
+  Identity:
+    abstract: true
+    storage: graph
+    key: provider_id
+    attributes:
+      name: {required: true}
+      cloud_provider: {}
+  HumanIdentity: {is_a: Identity}
+  WorkloadIdentity:
+    is_a: Identity
+    description: Role, service account, service principal, managed identity.
+  Credential:
+    storage: graph
+    key: credential_id
+    description: Access key, service account key, client secret.
+    attributes:
+      name: {required: true}
+      credential_type: {}
 
-  # --- Organização ------------------------------------------------------
-  Escopo:
-    armazenamento: grafo
-    chave: id_provedor
-    descricao: >
-      Contêiner da hierarquia do provedor. O atributo "nivel" diz qual:
-      organizacao, agrupador (pasta, OU, grupo de gestão) ou
-      escopo (conta, projeto, assinatura).
-  BU:
-    armazenamento: grafo
-    chave: codigo_bu
-    descricao: Unidade de negócio.
-  Responsavel:
-    armazenamento: grafo
-    chave: email_ou_id_do_time
-    descricao: Pessoa ou time dono de algo.
+  # --- Organization -----------------------------------------------------
+  Scope:
+    storage: graph
+    key: provider_id
+    description: Container in the provider's hierarchy. The level says which.
+    attributes:
+      name: {required: true}
+      level: {range: ScopeLevel, required: true}
+      environment: {range: Environment}
+      cloud_provider: {}
+  BusinessUnit:
+    storage: graph
+    key: bu_code
+    description: Business unit.
+    attributes:
+      name: {required: true}
+  Owner:
+    storage: graph
+    key: email_or_team_id
+    description: Person or team that owns something.
+    attributes:
+      name: {required: true}
 
-  # --- Código -----------------------------------------------------------
-  Repo: {armazenamento: grafo, chave: url_canonica}
-  Imagem:
-    armazenamento: grafo
-    chave: digest
-    descricao: Imagem de container. A chave é o digest, nunca a tag.
-  Servico:
-    armazenamento: grafo
-    chave: nome_do_servico
-    descricao: Agrupamento lógico de recursos e repositórios.
+  # --- Code -------------------------------------------------------------
+  Repository:
+    storage: graph
+    key: canonical_url
+    attributes:
+      name: {required: true}
+      url: {required: true}
+    unique_keys: {repository_url: [url]}
+  Image:
+    storage: graph
+    key: digest
+    description: Container image. The key is the digest, never the tag.
+    attributes:
+      name: {required: true}
+      digest: {required: true}
+      tag: {}
+    unique_keys: {image_digest: [digest]}
+  Service:
+    storage: graph
+    key: service_name
+    description: Logical grouping of resources and repositories.
+    attributes:
+      name: {required: true}
 
-  # --- Rede observável --------------------------------------------------
-  EnderecoRede:
-    armazenamento: grafo
-    chave: rede_e_valor
-    descricao: >
-      IP ou hostname dentro de uma rede (VPC, VNet). A chave é "rede/valor",
-      porque IPs privados se repetem entre redes. O vínculo com o recurso é
-      sempre temporal.
+  # --- Observable network -----------------------------------------------
+  NetworkAddress:
+    storage: graph
+    key: network_and_value
+    description: >
+      IP or hostname inside a network (VPC, VNet). The key is "network/value",
+      because private IPs repeat across networks. The link to the resource is
+      always temporal.
+    attributes:
+      network: {required: true}
+      value: {required: true}
+    unique_keys: {network_value: [network, value]}
 
-  # --- Fatos (Elastic) --------------------------------------------------
-  # "indice" é o índice do Elastic. O documento guarda os IDs dos alvos em
-  # contexto.alvo.id, que é por onde a busca filtra.
-  Achado:
-    abstrato: true
-    armazenamento: fatos
-    indice: achados
-    chave: id_na_fonte
-  AchadoDeCodigo: {pai: Achado, descricao: SAST e SCA.}
-  AchadoDePostura: {pai: Achado, descricao: CSPM.}
-  VulnDeInfra: {pai: Achado, descricao: Vulnerabilidade em host ou imagem.}
-  Incidente: {armazenamento: fatos, indice: incidentes, chave: id_do_incidente}
-  Risco: {armazenamento: fatos, indice: riscos, chave: id_do_risco}
+  # --- Facts (Elastic) --------------------------------------------------
+  # "index" is the Elastic index. The document keeps the target IDs in
+  # context.target.id, which is what the search filters on.
+  Finding:
+    abstract: true
+    storage: facts
+    index: findings
+    key: source_id
+  CodeFinding: {is_a: Finding, description: SAST and SCA.}
+  PostureFinding: {is_a: Finding, description: CSPM.}
+  InfraVulnerability: {is_a: Finding, description: Vulnerability in a host or image.}
+  Incident: {storage: facts, index: incidents, key: incident_id}
+  Risk: {storage: facts, index: risks, key: risk_id}
 
-relacoes:
-  # --- Grafo ------------------------------------------------------------
-  - nome: AUTENTICA_COMO
-    de: [Credencial]
-    para: [Identidade]
-    descricao: A credencial pertence a esta identidade.
-  - nome: PODE_ASSUMIR
-    de: [Identidade]
-    para: [Identidade]
-    descricao: Assunção de role, impersonation, delegação.
-  - nome: ACESSA
-    de: [Identidade]
-    para: [Recurso]
-    atributos: [nivel]   # leitura, escrita, administracao
-    descricao: Permissão efetiva. É o raio de impacto de uma identidade.
-  - nome: ESTA_EM
-    de: [Recurso, Identidade]
-    para: [Escopo]
-  - nome: FILHO_DE
-    de: [Escopo]
-    para: [Escopo]
-    transitiva: true
-  - nome: PERTENCE_A
-    de: [Recurso, Escopo, Imagem, Repo]
-    para: [BU]
-    atributos: [nivel_de_origem]
-  - nome: TEM_DONO
-    de: [Recurso, Escopo, Imagem, Repo, Servico]
-    para: [Responsavel]
-    atributos: [nivel_de_origem]
-  - nome: EXECUTA
-    de: [Computacao]
-    para: [Imagem]
-  - nome: RODA_EM
-    de: [Workload]
-    para: [Cluster]
-  - nome: USA_IDENTIDADE
-    de: [Computacao]
-    para: [Identidade]
-    descricao: >
-      Identidade com que a computação age (instance profile, service account
-      do workload). É por ela que uma máquina comprometida alcança outros recursos.
-  - nome: CONSTRUIDA_DE
-    de: [Imagem]
-    para: [Repo]
-    descricao: Vem das labels OCI de origem gravadas pelo pipeline.
-  - nome: PARTE_DE
-    de: [Recurso, Repo]
-    para: [Servico]
-  - nome: TEM_ENDERECO
-    de: [Recurso]
-    para: [EnderecoRede]
-    descricao: Sempre com desde e ate. IP de pod dura minutos.
+relationships:
+  # --- Graph ------------------------------------------------------------
+  - name: AUTHENTICATES_AS
+    from: [Credential]
+    to: [Identity]
+    description: The credential belongs to this identity.
+  - name: CAN_ASSUME
+    from: [Identity]
+    to: [Identity]
+    description: Role assumption, impersonation, delegation.
+  - name: ACCESSES
+    from: [Identity]
+    to: [Resource]
+    attributes:
+      level: {range: AccessLevel, required: true}
+    description: Effective permission. It is the blast radius of an identity.
+  - name: LOCATED_IN
+    from: [Resource, Identity]
+    to: [Scope]
+    required_from: [Resource]
+  - name: CHILD_OF
+    from: [Scope]
+    to: [Scope]
+    transitive: true
+  - name: BELONGS_TO
+    from: [Resource, Scope, Image, Repository]
+    to: [BusinessUnit]
+    attributes:
+      origin_level: {range: OriginLevel, required: true}
+  - name: OWNED_BY
+    from: [Resource, Scope, Image, Repository, Service]
+    to: [Owner]
+    attributes:
+      origin_level: {range: OriginLevel, required: true}
+  - name: RUNS_IMAGE
+    from: [Compute]
+    to: [Image]
+  - name: RUNS_ON
+    from: [Workload]
+    to: [Cluster]
+  - name: USES_IDENTITY
+    from: [Compute]
+    to: [Identity]
+    description: >
+      Identity the compute acts as (instance profile, workload service account).
+      It is how a compromised machine reaches other resources.
+  - name: BUILT_FROM
+    from: [Image]
+    to: [Repository]
+    description: Comes from the OCI source labels written by the pipeline.
+  - name: PART_OF
+    from: [Resource, Repository]
+    to: [Service]
+  - name: HAS_ADDRESS
+    from: [Resource]
+    to: [NetworkAddress]
+    single_source: true
+    attributes:
+      pod: {description: "Pod that held the address, for Kubernetes workloads."}
+    description: Always with since and until. A pod IP lasts minutes.
 
-  # --- Fatos ligados por ID (o documento no Elastic guarda o ID do alvo) -
-  - nome: AFETA
-    de: [Achado]
-    para: [Recurso, Repo, Imagem]
-    armazenamento: fatos
-  - nome: ENVOLVE
-    de: [Incidente]
-    para: [Identidade, Credencial, Recurso, EnderecoRede]
-    armazenamento: fatos
-  - nome: REFERE_SE_A
-    de: [Risco]
-    para: [BU, Servico, Recurso]
-    armazenamento: fatos
+  # --- Facts linked by ID (the Elastic document keeps the target ID) ----
+  - name: AFFECTS
+    from: [Finding]
+    to: [Resource, Repository, Image]
+    storage: facts
+  - name: INVOLVES
+    from: [Incident]
+    to: [Identity, Credential, Resource, NetworkAddress]
+    storage: facts
+  - name: REFERS_TO
+    from: [Risk]
+    to: [BusinessUnit, Service, Resource]
+    storage: facts
 
-  # --- Aprovadas por proposta ---
-  # Relações acrescentadas pela aprovação de propostas da descoberta (descoberta/decisao.py).
-  # A ferramenta acrescenta cada uma logo abaixo desta linha; o histórico fica em historico.yaml.
+  # --- Approved by proposal ---
+  # Relationships added by approving discovery proposals (discovery/decision.py).
+  # The tool adds each one right below this line; the history is in history.yaml.
 
-# Atributos resolvidos em cascata: recurso, escopo, agrupador, organização.
-# O resultado guarda de qual nível veio.
-atributos_herdaveis:
-  niveis_de_origem: [direto, escopo, agrupador, organizacao, execucao]
-  atributos: [dono, bu, ambiente, criticidade, classificacao_de_dados]
-  regras:
-    - O mais específico vence.
-    - Cada atributo sobe a hierarquia por conta própria.
+# Attributes resolved in cascade: resource, scope, group, organization.
+# The result keeps which level it came from.
+inheritable_attributes:
+  origin_levels: [direct, scope, group, organization, execution]
+  attributes: [owner, business_unit, environment, criticality, data_classification]
+  notes:
+    - The most specific wins.
+    - Each attribute climbs the hierarchy on its own.
     - >
-      Imagem e Repo herdam dos recursos que executam o código (nível execucao).
-      Valores divergentes são todos mantidos.
-    - Nome de recurso é casado dentro do escopo (escopo + nome).
-    - O nível "organizacao" vale só como contato de último recurso.
-    - O que não resolve vai para a lista de pendências.
+      Image and Repository inherit from the resources that run the code
+      (level execution). Diverging values are all kept.
+    - A resource name is matched inside the scope (scope + name).
+    - The "organization" level is only a last-resort contact.
+    - What does not resolve goes to the pending list.
 
-# Camada semântica: cada termo é definido uma vez. Ainda por definir com o time.
-definicoes:
-  achado_critico: a_definir
-  recurso_exposto: a_definir
-  incidente_ativo: a_definir
+# Semantic layer: each term is defined once. Still to be defined with the team.
+definitions:
+  critical_finding: to_be_defined
+  exposed_resource: to_be_defined
+  active_incident: to_be_defined

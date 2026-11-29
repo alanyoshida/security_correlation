@@ -1,0 +1,51 @@
+id: map-4e0e33e864
+kind: mapping
+source: source_x
+state: pending
+summary: fonte_x.hx_ref identifica Computacao (minusculas -> id)
+field: hx_ref
+local_name: hx_ref
+type: Compute
+value: lowercase
+key: id
+diff:
+  adapter:
+    entities:
+      hx_ref:
+        field: hx_ref
+        type: Compute
+        normalization:
+          value: lowercase
+          key: id
+        proposal: map-4e0e33e864
+    becomes_fact_target: false
+evidence:
+  rate: 1.0
+  unique_rate: 1.0
+  distinct: 6
+  shape: arn_aws
+  normalization: lowercase -> id
+  other_rates:
+    Compute: 1.0
+    Resource: 1.0
+    Workload: 0.833
+    Function: 0.167
+  samples:
+    - //CONTAINER.GOOGLEAPIS.COM/PROJECTS/SYNT-ANALYTICS-PROD/LOCATIONS/SOUTHAMERICA-EAST1/CLUSTERS/GKE-ANALYTICS/NAMESPACES/APPS/DEPLOYMENTS/ETL-VENDAS
+      -> //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics/namespaces/apps/deployments/etl-vendas
+    - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-ANTIFRAUDE -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-antifraude
+    - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+    - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/WORKER-CONCILIACAO ->
+      arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/worker-conciliacao
+    - ARN:AWS:EKS:SA-EAST-1:222222222202:CLUSTER/EKS-PAGAMENTOS-DEV/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT ->
+      arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-dev/namespaces/apps/deployments/api-checkout
+  counterexamples: []
+depends_on: []
+impact:
+  resolved_values: 6
+  facts_gaining_target: 0
+  findings_gaining_business_unit: 0
+judgments: []
+trial: null
+decision: null
+signature: 194d4b644c

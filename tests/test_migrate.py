@@ -110,5 +110,28 @@ class Conversion(unittest.TestCase):
         self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*.yaml")}, before)
 
 
+class ProjectOntology(unittest.TestCase):
+    """The project's ontology, converted and enriched by hand, keeps the content of the old one."""
+
+    def setUp(self):
+        self.text = (ROOT / "ontology" / "ontology.yaml").read_text(encoding="utf-8")
+        self.new = yaml.safe_load(self.text)
+
+    def test_it_follows_the_language(self):
+        self.assertEqual(language.check_text(self.text)[1], [])
+
+    def test_content_is_equivalent_to_the_old_one(self):
+        old = yaml.safe_load((OLD / "ontology.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(essence_of_new(self.new), essence_of_old(old))
+
+    def test_marker_appears_once_inside_relationships(self):
+        lines = self.text.split("\n")
+        marks = [i for i, line in enumerate(lines) if line == "  " + migrate.MARKER]
+        self.assertEqual(len(marks), 1)
+        start = lines.index("relationships:")
+        end = next(i for i in range(start + 1, len(lines)) if lines[i] and not lines[i].startswith((" ", "#")))
+        self.assertTrue(start < marks[0] < end)
+
+
 if __name__ == "__main__":
     unittest.main()

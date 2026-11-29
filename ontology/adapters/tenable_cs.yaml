@@ -1,24 +1,31 @@
-fonte: tenable_cs
-indice: bruto-tenable_cs
-descricao: Achados de postura (CSPM) do Tenable Cloud Security.
-entidades:
-  recurso:
-    campo: resource.id
-    tipo: Recurso
-    normalizacao: {valor: identidade, chave: id}
-    proposta: null
-fato:
-  tipo: AchadoDePostura
+source: tenable_cs
+index: raw-tenable_cs
+description: Achados de postura (CSPM) do Tenable Cloud Security.
+entities:
+  resource:
+    field: resource.id
+    type: Resource
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+fact:
+  type: PostureFinding
   id: finding.id
-  alvo: [recurso]
-  campos:
+  target:
+    - resource
+  fields:
     '@timestamp': '@timestamp'
     event.dataset: event.dataset
     cloud.provider: cloud.provider
     cloud.account.id: cloud.account.id
-    titulo: finding.title
+    title: finding.title
     vulnerability.severity: finding.severity
-    contexto.estado: {campo: finding.status, valores: {OPEN: aberto, RESOLVED: corrigido}}
-  fixos:
-    contexto.sintetico: true
-relacoes: []
+    context.state:
+      field: finding.status
+      values:
+        OPEN: open
+        RESOLVED: fixed
+  fixed:
+    context.synthetic: true
+relationships: []
