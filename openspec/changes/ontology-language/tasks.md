@@ -66,7 +66,7 @@
 
 ## 9. Documentação e outras changes
 
-- [ ] 9.1 Atualizar `docs/descoberta.md`, `docs/spike/` e os demais documentos onde citam pastas, comandos, chaves, tipos, relações, campos ou índices antigos, mantendo o texto em português; verificar que os comandos documentados rodam como escritos
+- [x] 9.1 Atualizar `docs/descoberta.md`, `docs/spike/` e os demais documentos onde citam pastas, comandos, chaves, tipos, relações, campos ou índices antigos, mantendo o texto em português; verificar que os comandos documentados rodam como escritos
 - [ ] 9.2 Atualizar os nomes citados nos artefatos de `ontology-discovery`, `ontology-portal` e `context-graph-spike`, sem mudar o comportamento descrito; verificar com `openspec validate` nas três
 - [ ] 9.3 Acrescentar ao documento de referência o roteiro "como acrescentar um tipo, uma relação, uma lista de valores e uma regra"; verificar seguindo o roteiro num arquivo de teste e validando o resultado
 
