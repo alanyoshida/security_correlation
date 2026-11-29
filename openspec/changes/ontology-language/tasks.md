@@ -53,7 +53,7 @@
 
 ## 8. Conversão dos dados e troca do código
 
-- [ ] 8.1 Implementar `ontology/migrate.py`, que troca palavras e nomes pela tabela de correspondência preservando comentários e ordem, recalcula a assinatura das propostas e não faz nada em arquivo já convertido; verificar com teste sobre cópias dos arquivos atuais e com segunda execução sem alteração
+- [x] 8.1 Implementar `ontology/migrate.py`, que troca palavras e nomes pela tabela de correspondência preservando comentários e ordem, recalcula a assinatura das propostas e não faz nada em arquivo já convertido; verificar com teste sobre cópias dos arquivos atuais e com segunda execução sem alteração
 - [ ] 8.2 Converter a ontologia, os 2 padrões, os 4 adaptadores e as 7 propostas pendentes; verificar que a contagem de tipos (27), relações (16), adaptadores, padrões e propostas é a mesma e que as 7 propostas continuam em `proposals/pending/` com estado pendente
 - [ ] 8.3 Enriquecer a ontologia convertida com `attributes`, `enums`, a regra de confiança, `unique_keys`, `required_from` e `single_source`, e atualizar o marcador para `# --- Approved by proposal ---`; verificar que o validador não acusa nada, que o marcador aparece uma vez dentro de `relationships` e que o teste de equivalência (tipos, pais, abstratos, armazenamentos, índices, chaves e pares origem-destino iguais aos de antes, pela tabela) passa
 - [ ] 8.4 Trocar `ontology/validate.py` e `ontology/normalizations.py` para o modelo resolvido e os nomes novos; verificar que `python3 ontology/validate.py` sai com zero no repositório convertido e que o teste de ontologia e gerador passa
