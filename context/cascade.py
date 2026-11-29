@@ -1,127 +1,127 @@
-"""Resolução de atributos herdáveis (dono, BU) em cascata.
+"""Cascading resolution of inheritable attributes (owner, BU).
 
-Procura do mais específico para o mais geral: o próprio recurso, o escopo em
-que ele está, os agrupadores acima e a organização. Cada atributo é resolvido
-separadamente e guarda de qual nível veio. Função pura, sem acesso a banco.
+Searches from the most specific to the most general: the resource itself, the
+scope it is in, the groupings above and the organization. Each attribute is
+resolved separately and keeps the level it came from. Pure function, without
+database access.
 """
 
-ATRIBUTOS = ("bu", "dono")
+ATTRIBUTES = ("bu", "dono")
 
 
-def resolver(recursos, escopos, planilha, atributos=ATRIBUTOS):
-    """Resolve os atributos de cada recurso.
+def resolve(resources, scopes, spreadsheet, attributes=ATTRIBUTES):
+    """Resolves the attributes of each resource.
 
-    recursos: [{"id", "nome", "escopo"}]         "escopo" é o id do escopo do recurso
-    escopos:  {id: {"nome", "nivel", "pai"}}      "nivel" é escopo, agrupador ou organizacao
-    planilha: [{"tipo_alvo", "escopo", "nome", <atributos>, "atualizado_em"}]
-              "escopo" e "nome" são nomes, como na planilha
+    resources:   [{"id", "nome", "escopo"}]         "escopo" is the id of the resource's scope
+    scopes:      {id: {"nome", "nivel", "pai"}}      "nivel" is escopo, agrupador or organizacao
+    spreadsheet: [{"tipo_alvo", "escopo", "nome", <attributes>, "atualizado_em"}]
+                 "escopo" and "nome" are names, as in the spreadsheet
 
-    Devolve (resolvidos, pendencias):
-      resolvidos = {id do recurso: {atributo: {"valor", "nivel_de_origem", "atualizado_em"}}}
-      pendencias = {"linhas_sem_correspondencia": [...], "sem_<atributo>": [ids]}
+    Returns (resolved, pending):
+      resolved = {resource id: {attribute: {"valor", "nivel_de_origem", "atualizado_em"}}}
+      pending  = {"linhas_sem_correspondencia": [...], "sem_<attribute>": [ids]}
     """
-    escopo_por_nome = {e["nome"]: id_ for id_, e in escopos.items()}
-    recursos_por_chave = {(r["escopo"], r["nome"]): r["id"] for r in recursos}
+    scope_by_name = {e["nome"]: id_ for id_, e in scopes.items()}
+    resources_by_key = {(r["escopo"], r["nome"]): r["id"] for r in resources}
 
-    diretos, por_escopo, sem_correspondencia = {}, {}, []
-    for linha in planilha:
-        escopo_id = escopo_por_nome.get(linha.get("escopo"))
-        if escopo_id is None:
-            sem_correspondencia.append({**linha, "motivo": "escopo desconhecido"})
-        elif linha.get("tipo_alvo") == "recurso":
-            recurso_id = recursos_por_chave.get((escopo_id, linha.get("nome")))
-            if recurso_id is None:
-                sem_correspondencia.append({**linha, "motivo": "recurso não encontrado no escopo"})
+    direct, by_scope, unmatched = {}, {}, []
+    for row in spreadsheet:
+        scope_id = scope_by_name.get(row.get("escopo"))
+        if scope_id is None:
+            unmatched.append({**row, "motivo": "escopo desconhecido"})
+        elif row.get("tipo_alvo") == "recurso":
+            resource_id = resources_by_key.get((scope_id, row.get("nome")))
+            if resource_id is None:
+                unmatched.append({**row, "motivo": "recurso não encontrado no escopo"})
             else:
-                diretos[recurso_id] = linha
+                direct[resource_id] = row
         else:
-            por_escopo[escopo_id] = linha
+            by_scope[scope_id] = row
 
-    def cadeia(escopo_id):
-        vistos = []
-        while escopo_id and escopo_id not in vistos:
-            vistos.append(escopo_id)
-            escopo_id = escopos[escopo_id].get("pai")
-        return vistos
+    def chain(scope_id):
+        seen = []
+        while scope_id and scope_id not in seen:
+            seen.append(scope_id)
+            scope_id = scopes[scope_id].get("pai")
+        return seen
 
-    resolvidos = {}
-    pendencias = {"linhas_sem_correspondencia": sem_correspondencia}
-    pendencias.update({f"sem_{a}": [] for a in atributos})
-    for recurso in recursos:
-        candidatos = []
-        if recurso["id"] in diretos:
-            candidatos.append(("direto", diretos[recurso["id"]]))
-        for escopo_id in cadeia(recurso["escopo"]):
-            if escopo_id in por_escopo:
-                candidatos.append((escopos[escopo_id]["nivel"], por_escopo[escopo_id]))
-        resultado = {}
-        for atributo in atributos:
-            for nivel, linha in candidatos:
-                if linha.get(atributo):
-                    resultado[atributo] = {
-                        "valor": linha[atributo],
-                        "nivel_de_origem": nivel,
-                        "atualizado_em": linha.get("atualizado_em"),
+    resolved = {}
+    pending = {"linhas_sem_correspondencia": unmatched}
+    pending.update({f"sem_{a}": [] for a in attributes})
+    for resource in resources:
+        candidates = []
+        if resource["id"] in direct:
+            candidates.append(("direto", direct[resource["id"]]))
+        for scope_id in chain(resource["escopo"]):
+            if scope_id in by_scope:
+                candidates.append((scopes[scope_id]["nivel"], by_scope[scope_id]))
+        result = {}
+        for attribute in attributes:
+            for level, row in candidates:
+                if row.get(attribute):
+                    result[attribute] = {
+                        "valor": row[attribute],
+                        "nivel_de_origem": level,
+                        "atualizado_em": row.get("atualizado_em"),
                     }
                     break
             else:
-                pendencias[f"sem_{atributo}"].append(recurso["id"])
-        resolvidos[recurso["id"]] = resultado
-    return resolvidos, pendencias
+                pending[f"sem_{attribute}"].append(resource["id"])
+        resolved[resource["id"]] = result
+    return resolved, pending
 
 
-def derivar_por_execucao(resolvidos, executa, construida_de, atributos=ATRIBUTOS):
-    """Atributos de imagens e repositórios, herdados dos recursos que executam o código.
+def derive_from_execution(resolved, runs, built_from, attributes=ATTRIBUTES):
+    """Attributes of images and repositories, inherited from the resources that run the code.
 
-    O código não tem lugar na hierarquia de escopos, então herda de quem o
-    executa (nível "execucao"). Se recursos com valores diferentes executam o
-    mesmo código, todos os valores são mantidos: um achado nesse código afeta
-    todas essas BUs.
+    Code has no place in the scope hierarchy, so it inherits from whoever runs
+    it (level "execucao"). If resources with different values run the same
+    code, every value is kept: a finding in that code affects all those BUs.
 
-    resolvidos:    saída de resolver(), por id de recurso
-    executa:       [(id do recurso, id da imagem)]
-    construida_de: [(id da imagem, id do repositório)]
+    resolved:   output of resolve(), by resource id
+    runs:       [(resource id, image id)]
+    built_from: [(image id, repository id)]
 
-    Devolve (derivados, pendencias):
-      derivados  = {id: {atributo: {"valores", "nivel_de_origem", "origem", "atualizado_em"}}}
-      pendencias = {"codigo_sem_<atributo>": [ids]}
+    Returns (derived, pending):
+      derived = {id: {attribute: {"valores", "nivel_de_origem", "origem", "atualizado_em"}}}
+      pending = {"codigo_sem_<attribute>": [ids]}
     """
-    executores = {}
-    for recurso, imagem in executa:
-        executores.setdefault(imagem, set()).add(recurso)
-    for imagem, repo in construida_de:
-        executores.setdefault(imagem, set())
-        executores.setdefault(repo, set()).update(executores[imagem])
+    runners = {}
+    for resource, image in runs:
+        runners.setdefault(image, set()).add(resource)
+    for image, repo in built_from:
+        runners.setdefault(image, set())
+        runners.setdefault(repo, set()).update(runners[image])
 
-    derivados = {}
-    pendencias = {f"codigo_sem_{a}": [] for a in atributos}
-    for entidade in sorted(executores):
-        resultado = {}
-        for atributo in atributos:
-            com_valor = sorted(r for r in executores[entidade] if atributo in resolvidos.get(r, {}))
-            if not com_valor:
-                pendencias[f"codigo_sem_{atributo}"].append(entidade)
+    derived = {}
+    pending = {f"codigo_sem_{a}": [] for a in attributes}
+    for entity in sorted(runners):
+        result = {}
+        for attribute in attributes:
+            with_value = sorted(r for r in runners[entity] if attribute in resolved.get(r, {}))
+            if not with_value:
+                pending[f"codigo_sem_{attribute}"].append(entity)
                 continue
-            fontes = [resolvidos[r][atributo] for r in com_valor]
-            resultado[atributo] = {
-                "valores": sorted({f["valor"] for f in fontes}),
+            sources = [resolved[r][attribute] for r in with_value]
+            result[attribute] = {
+                "valores": sorted({f["valor"] for f in sources}),
                 "nivel_de_origem": "execucao",
-                "origem": com_valor,
-                "atualizado_em": max(f["atualizado_em"] or "" for f in fontes) or None,
+                "origem": with_value,
+                "atualizado_em": max(f["atualizado_em"] or "" for f in sources) or None,
             }
-        derivados[entidade] = resultado
-    return derivados, pendencias
+        derived[entity] = result
+    return derived, pending
 
 
-def valores(entrada):
-    """Os valores de um atributo resolvido, direto ou derivado, sempre como lista."""
-    return entrada.get("valores") or [entrada["valor"]]
+def values(entry):
+    """The values of a resolved attribute, direct or derived, always as a list."""
+    return entry.get("valores") or [entry["valor"]]
 
 
-def resumo_por_nivel(resolvidos, atributo):
-    """Quantos recursos tiveram o atributo resolvido em cada nível."""
-    contagem = {}
-    for resultado in resolvidos.values():
-        nivel = resultado.get(atributo, {}).get("nivel_de_origem", "sem_resposta")
-        contagem[nivel] = contagem.get(nivel, 0) + 1
-    return contagem
+def summary_by_level(resolved, attribute):
+    """How many resources had the attribute resolved at each level."""
+    count = {}
+    for result in resolved.values():
+        level = result.get(attribute, {}).get("nivel_de_origem", "sem_resposta")
+        count[level] = count.get(level, 0) + 1
+    return count

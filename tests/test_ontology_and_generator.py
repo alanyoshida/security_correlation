@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from context import adapt as adaptar
-from context.adapt import IndiceDeEntidades
+from context import adapt
+from context.adapt import EntityIndex
 from ontology import validate
 from synthetic import generate as gerar
 
@@ -95,11 +95,11 @@ class Gerador(unittest.TestCase):
     def test_adaptadores_reconstroem_os_achados(self):
         """As fontes brutas, passadas pelos adaptadores, voltam ao formato canônico sem diferença."""
         onto = validate.load_ontology()
-        indice = IndiceDeEntidades.de_arquivo(self.grafo["nos"], onto["tipos"])
+        indice = EntityIndex.from_file(self.grafo["nos"], onto["tipos"])
         obtidos = {}
         for fonte, ad in validate.load_adapters().items():
             brutos = json.loads((self.a / "brutos" / f"{fonte}.json").read_text(encoding="utf-8"))
-            for fato in adaptar.aplicar(ad, brutos, indice, onto["versao"])[0]:
+            for fato in adapt.apply(ad, brutos, indice, onto["versao"])[0]:
                 self.assertEqual(fato["contexto"].pop("fonte"), fonte)
                 obtidos[fato["contexto"]["id"]] = fato
         esperados = json.loads((self.a / "gabarito_achados.json").read_text(encoding="utf-8"))
@@ -110,10 +110,10 @@ class Gerador(unittest.TestCase):
     def test_usa_identidade_vem_do_inventario(self):
         self.assertFalse([a for a in self.grafo["arestas"] if a["rel"] == "USA_IDENTIDADE"])
         onto = validate.load_ontology()
-        indice = IndiceDeEntidades.de_arquivo(self.grafo["nos"], onto["tipos"])
+        indice = EntityIndex.from_file(self.grafo["nos"], onto["tipos"])
         brutos = json.loads((self.a / "brutos" / "inventario_computacao.json").read_text(encoding="utf-8"))
         ad = validate.load_adapters()["inventario_computacao"]
-        _, arestas, pendencias = adaptar.aplicar(ad, brutos, indice, onto["versao"])
+        _, arestas, pendencias = adapt.apply(ad, brutos, indice, onto["versao"])
         self.assertEqual(len(arestas), len(brutos))
         self.assertEqual(pendencias, {})
         self.assertEqual({a["props"]["regra"] for a in arestas}, {"usa_identidade"})

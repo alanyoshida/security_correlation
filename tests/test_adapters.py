@@ -2,8 +2,8 @@
 import copy
 import unittest
 
-from context import adapt as adaptar
-from context.adapt import IndiceDeEntidades
+from context import adapt
+from context.adapt import EntityIndex
 from ontology import normalizations as n
 from ontology import validate
 
@@ -88,7 +88,7 @@ class Aplicacao(unittest.TestCase):
 
     def setUp(self):
         self.onto = validate.load_ontology()
-        self.indice = IndiceDeEntidades(self.NOS, self.onto["tipos"])
+        self.indice = EntityIndex(self.NOS, self.onto["tipos"])
         self.ad = {
             "fonte": "teste", "indice": "bruto-teste",
             "entidades": {
@@ -105,7 +105,7 @@ class Aplicacao(unittest.TestCase):
     def test_fato_e_aresta(self):
         docs = [{"fid": "F1", "t": "x", "s": "open", "visto": "2026-01-02T00:00:00Z",
                  "host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}]
-        fatos, arestas, pend = adaptar.aplicar(self.ad, docs, self.indice, "0.1.0")
+        fatos, arestas, pend = adapt.apply(self.ad, docs, self.indice, "0.1.0")
         self.assertEqual(fatos[0]["contexto"]["alvo"], {"id": self.NOS[0]["id"], "tipo": "MaquinaVirtual", "nome": "vm-a"})
         self.assertEqual(fatos[0]["contexto"]["estado"], "aberto")
         self.assertEqual(fatos[0]["contexto"]["fonte"], "teste")
@@ -117,25 +117,25 @@ class Aplicacao(unittest.TestCase):
 
     def test_valor_sem_correspondencia_vira_pendencia(self):
         docs = [{"fid": "F2", "host": {"id": "i-99"}}]
-        fatos, arestas, pend = adaptar.aplicar(self.ad, docs, self.indice, "0.1.0")
+        fatos, arestas, pend = adapt.apply(self.ad, docs, self.indice, "0.1.0")
         self.assertNotIn("alvo", fatos[0]["contexto"])
         self.assertEqual(pend, {"teste:host.id:sem_correspondencia": ["i-99"]})
 
     def test_valor_ambiguo_nao_e_escolhido(self):
         docs = [{"fid": "F3", "host": {"name": "dup"}}]
-        fatos, _, pend = adaptar.aplicar(self.ad, docs, self.indice, "0.1.0")
+        fatos, _, pend = adapt.apply(self.ad, docs, self.indice, "0.1.0")
         self.assertNotIn("alvo", fatos[0]["contexto"])
         self.assertEqual(pend, {"teste:host.name:ambiguo": ["dup"]})
 
     def test_aresta_repetida_fica_com_o_inicio_mais_antigo(self):
         base = {"host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}
         docs = [{**base, "fid": "a", "visto": "2026-03-01T00:00:00Z"}, {**base, "fid": "b", "visto": "2026-02-01T00:00:00Z"}]
-        _, arestas, _ = adaptar.aplicar(self.ad, docs, self.indice, "0.1.0")
+        _, arestas, _ = adapt.apply(self.ad, docs, self.indice, "0.1.0")
         self.assertEqual([a["props"]["desde"] for a in arestas], ["2026-02-01T00:00:00Z"])
 
     def test_marca_de_teste(self):
         docs = [{"fid": "F1", "host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}]
-        fatos, arestas, _ = adaptar.aplicar(self.ad, docs, self.indice, "0.1.0",
+        fatos, arestas, _ = adapt.apply(self.ad, docs, self.indice, "0.1.0",
                                             {"estado": "em_teste", "estado_carga": "em_teste", "proposta": "p1"})
         self.assertEqual((arestas[0]["props"]["estado"], arestas[0]["props"]["proposta"]), ("em_teste", "p1"))
         self.assertEqual((fatos[0]["contexto"]["estado_carga"], fatos[0]["contexto"]["proposta"]), ("em_teste", "p1"))

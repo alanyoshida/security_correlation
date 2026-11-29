@@ -6,9 +6,9 @@ propostas/ (e o relatório em proposals/report.yaml).
 import time
 import tracemalloc
 
-from context import adapt as adaptar
-from context.adapt import IndiceDeEntidades
-from context.load import bu_e_dono_do_grafo, indice_bruto, ler_indice
+from context import adapt
+from context.adapt import EntityIndex
+from context.load import bu_and_owner_from_graph, raw_index, read_index
 from discovery import mappings as mapeamentos, profile as perfil, proposals as propostas, relationships as relacoes
 from discovery.workspace import Espaco, gravar_yaml, limites as ler_limites
 from ontology import validate
@@ -16,7 +16,7 @@ from ontology import validate
 
 def fontes_brutas(fatos):
     try:
-        return sorted(i.removeprefix("bruto-") for i in fatos.chamar("GET", "bruto-*/_mapping"))
+        return sorted(i.removeprefix("bruto-") for i in fatos.call("GET", "bruto-*/_mapping"))
     except Exception:  # nenhum índice bruto
         return []
 
@@ -29,10 +29,10 @@ def impacto_de_mapeamento(p, adaptador, docs, indice, onto, grafo):
     impacto["valores_resolvidos"] = round(p["evidencia"]["taxa_unica"] * p["evidencia"]["distintos"])
     if not (adaptador or {}).get("fato") or not p["diff"]["adaptador"]["vira_alvo_do_fato"]:
         return {**impacto, "fatos_que_ganham_alvo": 0, "achados_que_ganham_bu": 0}
-    antes = adaptar.aplicar(adaptador, docs, indice, onto["versao"])[0]
-    depois = adaptar.aplicar(novo, docs, indice, onto["versao"])[0]
+    antes = adapt.apply(adaptador, docs, indice, onto["versao"])[0]
+    depois = adapt.apply(novo, docs, indice, onto["versao"])[0]
     ganharam = [d for a, d in zip(antes, depois) if not a["contexto"].get("alvo") and d["contexto"].get("alvo")]
-    com_bu = bu_e_dono_do_grafo(grafo, {d["contexto"]["alvo"]["id"] for d in ganharam})
+    com_bu = bu_and_owner_from_graph(grafo, {d["contexto"]["alvo"]["id"] for d in ganharam})
     abertos = [d for d in ganharam if d["contexto"].get("estado") == "aberto"
                and "bu" in com_bu.get(d["contexto"]["alvo"]["id"], {})]
     return {**impacto, "fatos_que_ganham_alvo": len(ganharam), "achados_que_ganham_bu": len(abertos)}
@@ -40,21 +40,21 @@ def impacto_de_mapeamento(p, adaptador, docs, indice, onto, grafo):
 
 def descobrir(espaco=None, grafo=None, fatos=None, gravar=True):
     """Devolve (relatório, propostas). Com gravar=True, atualiza os arquivos em propostas/."""
-    from context.stores import Fatos, Grafo
+    from context.stores import Facts, Graph
     espaco = espaco or Espaco()
-    grafo, fatos = grafo or Grafo(), fatos or Fatos()
+    grafo, fatos = grafo or Graph(), fatos or Facts()
     inicio = time.perf_counter()
     tracemalloc.start()
     onto = validate.load_ontology(espaco.ontologia)
     adaptadores = validate.load_adapters(espaco.ontologia)
     limites = ler_limites()
-    indice = IndiceDeEntidades.do_grafo(grafo, onto["tipos"])
+    indice = EntityIndex.from_graph(grafo, onto["tipos"])
     uso = relacoes.uso_das_relacoes(grafo)
 
     relatorio, geradas = {"fontes": {}}, []
     for fonte in fontes_brutas(fatos):
         ad = adaptadores.get(fonte)
-        perfis, datas = perfil.perfilar(fatos, indice_bruto(fonte), limites)
+        perfis, datas = perfil.perfilar(fatos, raw_index(fonte), limites)
         ja = {e["campo"] for e in ((ad or {}).get("entidades") or {}).values()}
         campos, maps = [], []
         for campo, pf in perfis.items():
@@ -69,7 +69,7 @@ def descobrir(espaco=None, grafo=None, fatos=None, gravar=True):
             campos.append(linha)
             if r["classe"] == mapeamentos.PROPOSTA:
                 maps.append(propostas.de_mapeamento(fonte, ad, r, onto, limites))
-        docs = ler_indice(fatos, indice_bruto(fonte))
+        docs = read_index(fatos, raw_index(fonte))
         for p in maps:
             p["impacto"] = impacto_de_mapeamento(p, ad, docs, indice, onto, grafo)
         cands, descartados = relacoes.candidatos(fonte, ad, maps, docs, indice, onto, limites, uso)

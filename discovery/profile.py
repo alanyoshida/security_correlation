@@ -27,7 +27,7 @@ def forma(valor):
 
 def campos(fatos, indice):
     """[(campo, campo agregável, tipo)] dos campos folha que podem identificar algo, e os campos de data."""
-    mapping = fatos.chamar("GET", f"{indice}/_mapping")
+    mapping = fatos.call("GET", f"{indice}/_mapping")
     props = next(iter(mapping.values()))["mappings"].get("properties", {})
     saida, datas = [], []
 
@@ -57,7 +57,7 @@ def valores_distintos(fatos, indice, campo_agregavel, maximo):
         comp = {"size": min(1000, maximo - len(valores)), "sources": [{"v": {"terms": {"field": campo_agregavel}}}]}
         if depois:
             comp["after"] = depois
-        resp = fatos.chamar("POST", f"{indice}/_search", {"size": 0, "aggs": {"c": {"composite": comp}}})
+        resp = fatos.call("POST", f"{indice}/_search", {"size": 0, "aggs": {"c": {"composite": comp}}})
         baldes = resp["aggregations"]["c"]["buckets"]
         valores += [str(b["key"]["v"]) for b in baldes]
         depois = resp["aggregations"]["c"].get("after_key")
@@ -69,10 +69,10 @@ def valores_distintos(fatos, indice, campo_agregavel, maximo):
 def perfilar(fatos, indice, limites):
     """{campo: perfil} de todos os campos candidatos do índice. Determinístico para os mesmos dados."""
     lista, datas = campos(fatos, indice)
-    total = fatos.chamar("GET", f"{indice}/_count")["count"]
+    total = fatos.call("GET", f"{indice}/_count")["count"]
     perfis = {}
     for campo, agregavel, tipo in lista:
-        resp = fatos.chamar("POST", f"{indice}/_search", {"size": 0, "aggs": {
+        resp = fatos.call("POST", f"{indice}/_search", {"size": 0, "aggs": {
             "presentes": {"value_count": {"field": agregavel}}}})
         presentes = resp["aggregations"]["presentes"]["value"]
         valores = valores_distintos(fatos, indice, agregavel, limites["max_distintos"])

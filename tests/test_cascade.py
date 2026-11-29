@@ -1,6 +1,6 @@
 import unittest
 
-from context import cascade as cascata
+from context import cascade
 
 ESCOPOS = {
     "org": {"nome": "org", "nivel": "organizacao", "pai": None},
@@ -35,7 +35,7 @@ PLANILHA = [
 
 class Cascata(unittest.TestCase):
     def setUp(self):
-        self.resolvidos, self.pendencias = cascata.resolver(RECURSOS, ESCOPOS, PLANILHA)
+        self.resolvidos, self.pendencias = cascade.resolve(RECURSOS, ESCOPOS, PLANILHA)
 
     def nivel(self, recurso, atributo):
         return self.resolvidos[recurso][atributo]["nivel_de_origem"]
@@ -70,7 +70,7 @@ class Cascata(unittest.TestCase):
     def test_linhas_sem_correspondencia(self):
         planilha = PLANILHA + [linha("recurso", "proj-a", "nao-existe", bu="X"),
                                linha("escopo", "proj-fantasma", bu="Y")]
-        _, pendencias = cascata.resolver(RECURSOS, ESCOPOS, planilha)
+        _, pendencias = cascade.resolve(RECURSOS, ESCOPOS, planilha)
         motivos = {l["nome"] or l["escopo"]: l["motivo"] for l in pendencias["linhas_sem_correspondencia"]}
         self.assertEqual(motivos, {"nao-existe": "recurso não encontrado no escopo",
                                    "proj-fantasma": "escopo desconhecido"})
@@ -78,12 +78,12 @@ class Cascata(unittest.TestCase):
     def test_nome_so_casa_dentro_do_escopo(self):
         # "vm" existe em proj-c e proj-d; a linha de proj-c não pode valer para proj-d.
         planilha = [linha("recurso", "proj-c", "vm", bu="SoDoC")]
-        resolvidos, _ = cascata.resolver(RECURSOS, ESCOPOS, planilha)
+        resolvidos, _ = cascade.resolve(RECURSOS, ESCOPOS, planilha)
         self.assertEqual(resolvidos["r-organizacao"]["bu"]["valor"], "SoDoC")
         self.assertNotIn("bu", resolvidos["r-orfao"])
 
     def test_resumo_por_nivel(self):
-        self.assertEqual(cascata.resumo_por_nivel(self.resolvidos, "bu"),
+        self.assertEqual(cascade.summary_by_level(self.resolvidos, "bu"),
                          {"direto": 1, "escopo": 1, "agrupador": 1, "organizacao": 1, "sem_resposta": 1})
 
 
@@ -91,10 +91,10 @@ class DerivacaoPorExecucao(unittest.TestCase):
     """Imagens e repositórios herdam de quem executa o código."""
 
     def setUp(self):
-        self.resolvidos, _ = cascata.resolver(RECURSOS, ESCOPOS, PLANILHA)
+        self.resolvidos, _ = cascade.resolve(RECURSOS, ESCOPOS, PLANILHA)
 
     def derivar(self, executa, construida_de=()):
-        return cascata.derivar_por_execucao(self.resolvidos, executa, list(construida_de))
+        return cascade.derive_from_execution(self.resolvidos, executa, list(construida_de))
 
     def test_imagem_herda_de_quem_a_executa(self):
         derivados, _ = self.derivar([("r-escopo", "img")])
@@ -132,9 +132,9 @@ class DerivacaoPorExecucao(unittest.TestCase):
         self.assertEqual(pendencias["codigo_sem_dono"], ["img"])
 
     def test_valores_de_entrada_direta_e_derivada(self):
-        self.assertEqual(cascata.valores(self.resolvidos["r-direto"]["bu"]), ["Direta"])
+        self.assertEqual(cascade.values(self.resolvidos["r-direto"]["bu"]), ["Direta"])
         derivados, _ = self.derivar([("r-escopo", "img"), ("r-agrupador", "img")])
-        self.assertEqual(cascata.valores(derivados["img"]["bu"]), ["DaPasta", "DoProjeto"])
+        self.assertEqual(cascade.values(derivados["img"]["bu"]), ["DaPasta", "DoProjeto"])
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import yaml
 
-from context.stores import ErroDeArmazenamento, Fatos, Grafo
-from context.load import recarregar_fonte
+from context.stores import StoreError, Facts, Graph
+from context.load import reload_source
 
 ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontology"
 
@@ -15,7 +15,7 @@ ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontology"
 def contagens(grafo, fatos):
     por_fonte = {l["fonte"]: l["n"] for l in grafo.cypher(
         "MATCH ()-[r]->() RETURN coalesce(r.fonte, '-') AS fonte, count(r) AS n")}
-    achados = fatos.chamar("POST", "achados/_search", {"size": 0, "aggs": {
+    achados = fatos.call("POST", "achados/_search", {"size": 0, "aggs": {
         "f": {"terms": {"field": "contexto.fonte", "size": 50}}}})["aggregations"]["f"]["buckets"]
     return por_fonte, {b["key"]: b["doc_count"] for b in achados}
 
@@ -23,11 +23,11 @@ def contagens(grafo, fatos):
 class RecarregarFonte(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.grafo, cls.fatos = Grafo(), Fatos()
+        cls.grafo, cls.fatos = Graph(), Facts()
         try:
             n = cls.grafo.cypher("MATCH ()-[r {regra: 'usa_identidade'}]->() RETURN count(r) AS n")[0]["n"]
-            cls.fatos.chamar("GET", "bruto-inventario_computacao/_count")
-        except ErroDeArmazenamento as erro:
+            cls.fatos.call("GET", "bruto-inventario_computacao/_count")
+        except StoreError as erro:
             raise unittest.SkipTest(f"armazenamentos indisponíveis: {erro}")
         if not n:
             raise unittest.SkipTest("grafo sem arestas de adaptador; rode python3 -m context.load")
@@ -42,8 +42,8 @@ class RecarregarFonte(unittest.TestCase):
             ad["relacoes"] = []
             caminho.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
             try:
-                resumo = recarregar_fonte("inventario_computacao", self.grafo, self.fatos, copia)
-                self.assertEqual(resumo["arestas"], 0)
+                resumo = reload_source("inventario_computacao", self.grafo, self.fatos, copia)
+                self.assertEqual(resumo["edges"], 0)
                 n = self.grafo.cypher("MATCH ()-[r {regra: 'usa_identidade'}]->() RETURN count(r) AS n")[0]["n"]
                 self.assertEqual(n, 0)
                 depois_grafo, depois_fatos = contagens(self.grafo, self.fatos)
@@ -51,15 +51,15 @@ class RecarregarFonte(unittest.TestCase):
                                  {k: v for k, v in antes_grafo.items() if k != "inventario_computacao"})
                 self.assertEqual(depois_fatos, antes_fatos)
             finally:
-                recarregar_fonte("inventario_computacao", self.grafo, self.fatos)
+                reload_source("inventario_computacao", self.grafo, self.fatos)
         self.assertEqual(contagens(self.grafo, self.fatos), (antes_grafo, antes_fatos))
 
     def test_reprocessar_fonte_de_fatos_mantem_contagem_e_bu(self):
         antes = contagens(self.grafo, self.fatos)
-        resumo = recarregar_fonte("snyk", self.grafo, self.fatos)
-        self.assertEqual(resumo["fatos"], antes[1]["snyk"])
+        resumo = reload_source("snyk", self.grafo, self.fatos)
+        self.assertEqual(resumo["facts"], antes[1]["snyk"])
         self.assertEqual(contagens(self.grafo, self.fatos), antes)
-        doc = self.fatos.buscar("achados", {"size": 1, "query": {"term": {"contexto.id": "ACH-SYNT-00001"}}})
+        doc = self.fatos.search("achados", {"size": 1, "query": {"term": {"contexto.id": "ACH-SYNT-00001"}}})
         contexto = doc["hits"]["hits"][0]["_source"]["contexto"]
         self.assertEqual((contexto["bu"], contexto["nivel_de_origem_bu"]), ("Pagamentos", "execucao"))
 

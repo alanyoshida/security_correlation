@@ -8,9 +8,9 @@ import json
 import unittest
 from pathlib import Path
 
-from context.stores import ErroDeArmazenamento, Fatos, Grafo
-from context.tools import buscar_fatos, percorrer, resolver_observavel
-from context.investigate import investigar, relatorio
+from context.stores import StoreError, Facts, Graph
+from context.tools import search_facts, traverse, resolve_observable
+from context.investigate import investigate, report
 from ontology import validate
 
 ORIGEM = Path(__file__).resolve().parent.parent / "data" / "synthetic"
@@ -27,22 +27,22 @@ class Cenario(unittest.TestCase):
             raise unittest.SkipTest("dados sintéticos não gerados")
         cls.c = json.loads((ORIGEM / "cenario.json").read_text(encoding="utf-8"))
         cls.e = cls.c["esperado"]
-        cls.grafo, cls.fatos = Grafo(), Fatos()
+        cls.grafo, cls.fatos = Graph(), Facts()
         try:
             carregados = cls.grafo.cypher("MATCH (n:Entidade) RETURN count(n) AS n")[0]["n"]
-            cls.fatos.chamar("GET", "achados/_count")
-        except ErroDeArmazenamento as erro:
+            cls.fatos.call("GET", "achados/_count")
+        except StoreError as erro:
             raise unittest.SkipTest(f"armazenamentos indisponíveis: {erro}")
         if not carregados:
             raise unittest.SkipTest("grafo vazio; rode python3 -m context.load")
         cls.onto = validate.load_ontology()
         cls.padrao = validate.load_pattern("T1071")
-        cls.travessia = percorrer(cls.grafo, cls.padrao, [cls.e["endereco"]], cls.c["quando"])
+        cls.travessia = traverse(cls.grafo, cls.padrao, [cls.e["endereco"]], cls.c["quando"])
 
     def resolver(self, quando, escopo="pagamentos-prod", ip=None, rede=None):
-        return resolver_observavel(self.grafo, "EnderecoRede", ip or self.c["ip"], quando, escopo, rede)
+        return resolve_observable(self.grafo, "EnderecoRede", ip or self.c["ip"], quando, escopo, rede)
 
-    # --- resolver_observavel -------------------------------------------
+    # --- resolve_observable -------------------------------------------
     def test_ip_no_horario_do_alerta(self):
         achou = self.resolver(self.c["quando"])
         self.assertEqual([r["id"] for r in achou], [self.e["recurso"]])
@@ -71,9 +71,9 @@ class Cenario(unittest.TestCase):
 
     def test_endereco_exige_horario(self):
         with self.assertRaises(ValueError):
-            resolver_observavel(self.grafo, "EnderecoRede", self.c["ip"])
+            resolve_observable(self.grafo, "EnderecoRede", self.c["ip"])
 
-    # --- percorrer ------------------------------------------------------
+    # --- traverse ------------------------------------------------------
     def test_travessia_devolve_o_gabarito(self):
         t, e = self.travessia, self.e
         self.assertEqual(ids(t["recurso"]), [e["recurso"]])
@@ -104,37 +104,37 @@ class Cenario(unittest.TestCase):
         # Partindo do endereço da rede certa, o filtro de horário já escolhe um só recurso.
         self.assertEqual(ids(self.travessia["recurso"]), [self.e["recurso"]])
         # Partindo dos dois, a travessia segue os dois candidatos.
-        livre = percorrer(self.grafo, self.padrao, enderecos, self.c["quando"])
+        livre = traverse(self.grafo, self.padrao, enderecos, self.c["quando"])
         self.assertEqual(ids(livre["recurso"]), self.c["armadilhas"]["sem_dica_de_escopo"])
 
     def test_padrao_de_outro_cenario_roda_sem_codigo_novo(self):
         padrao = validate.load_pattern("T1078.004")
-        t = percorrer(self.grafo, padrao, ["AKIASYNTEXEMPLO00001"], self.c["quando"])
+        t = traverse(self.grafo, padrao, ["AKIASYNTEXEMPLO00001"], self.c["quando"])
         self.assertEqual([l["no"]["nome"] for l in t["identidade"]], ["ana.exemplo"])
         self.assertEqual([l["no"]["nome"] for l in t["alcance"]], ["comprovantes-pagamentos"])
         self.assertEqual([l["no"]["nome"] for l in t["bu"]], ["Pagamentos"])
 
-    # --- buscar_fatos ---------------------------------------------------
+    # --- search_facts ---------------------------------------------------
     def test_fatos_devolvem_o_gabarito(self):
-        achou = buscar_fatos(self.fatos, self.onto, self.padrao, self.travessia)
+        achou = search_facts(self.fatos, self.onto, self.padrao, self.travessia)
         obtido = {k: sorted(d["contexto"]["id"] for d in docs) for k, docs in achou.items()}
         self.assertEqual(obtido, self.e["fatos"])
 
     def test_achados_vem_ordenados_por_severidade(self):
-        achou = buscar_fatos(self.fatos, self.onto, self.padrao, self.travessia)
+        achou = search_facts(self.fatos, self.onto, self.padrao, self.travessia)
         self.assertEqual(achou["achados_do_repo"][0]["vulnerability"]["severity"], "critical")
 
     def test_achados_carregam_bu_e_nivel(self):
-        achou = buscar_fatos(self.fatos, self.onto, self.padrao, self.travessia)
+        achou = search_facts(self.fatos, self.onto, self.padrao, self.travessia)
         contexto = achou["achados_do_recurso"][0]["contexto"]
         self.assertEqual((contexto["bu"], contexto["nivel_de_origem_bu"]), ("Pagamentos", "escopo"))
 
     def test_codigo_herda_bu_de_quem_executa(self):
-        achou = buscar_fatos(self.fatos, self.onto, self.padrao, self.travessia)
+        achou = search_facts(self.fatos, self.onto, self.padrao, self.travessia)
         for fato in ("achados_do_repo", "achados_da_imagem"):
             contexto = achou[fato][0]["contexto"]
             self.assertEqual((contexto["bu"], contexto["nivel_de_origem_bu"]), ("Pagamentos", "execucao"), fato)
-        sem_bu = self.fatos.buscar("achados", {"size": 0, "query": {"bool": {
+        sem_bu = self.fatos.search("achados", {"size": 0, "query": {"bool": {
             "filter": [{"term": {"contexto.estado": "aberto"}},
                        {"terms": {"contexto.alvo.tipo": ["Repo", "Imagem"]}}],
             "must_not": [{"exists": {"field": "contexto.bu"}}]}}})
@@ -147,7 +147,7 @@ class Cenario(unittest.TestCase):
         self.assertEqual(linhas, [{"bu": "Pagamentos", "fonte": "derivado_da_execucao"}])
 
     def test_agregacao_por_bu(self):
-        resposta = self.fatos.buscar("achados", {
+        resposta = self.fatos.search("achados", {
             "size": 0, "query": {"term": {"contexto.estado": "aberto"}},
             "aggs": {"por_bu": {"terms": {"field": "contexto.bu", "missing": "(sem BU)"}}}})
         baldes = {b["key"]: b["doc_count"] for b in resposta["aggregations"]["por_bu"]["buckets"]}
@@ -156,21 +156,21 @@ class Cenario(unittest.TestCase):
 
     # --- investigação ponta a ponta ------------------------------------
     def test_relatorio_do_cenario(self):
-        r = investigar(self.c["ip"], self.c["quando"], self.c["dica_de_escopo"])
-        texto = relatorio(r)
+        r = investigate(self.c["ip"], self.c["quando"], self.c["dica_de_escopo"])
+        texto = report(r)
         for esperado in ("api-checkout", "pagamentos-prod", "vpc-pagamentos-prod", "aws", "producao", "eks-pagamentos",
                          "tag: 1.8.2", "org-sintetica/api-checkout", "api-checkout-role",
-                         "db-pagamentos", "logs-centralizados", "Pagamentos", "nivel de origem: escopo",
-                         "fonte: planilha", "CVE-0000-10001", "exploit público", "RSK-SYNT-0001",
+                         "db-pagamentos", "logs-centralizados", "Pagamentos", "origin level: escopo",
+                         "source: planilha", "CVE-0000-10001", "public exploit", "RSK-SYNT-0001",
                          "INC-SYNT-0001"):
             self.assertIn(esperado, texto)
 
     def test_relatorio_ambiguo_e_sem_resultado(self):
-        ambiguo = relatorio(investigar(self.c["ip"], self.c["quando"]))
-        self.assertIn("Observável ambíguo", ambiguo)
+        ambiguo = report(investigate(self.c["ip"], self.c["quando"]))
+        self.assertIn("Ambiguous observable", ambiguo)
         self.assertIn("etl-vendas", ambiguo)
-        vazio = relatorio(investigar(self.c["armadilhas"]["ip_desconhecido"], self.c["quando"]))
-        self.assertIn("Nenhuma entidade encontrada", vazio)
+        vazio = report(investigate(self.c["armadilhas"]["ip_desconhecido"], self.c["quando"]))
+        self.assertIn("No entity found", vazio)
 
 
 if __name__ == "__main__":

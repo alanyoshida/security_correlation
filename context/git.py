@@ -1,7 +1,8 @@
-"""Commit automático das decisões, só com os arquivos da decisão.
+"""Automatic commit of the decisions, with only the files of the decision.
 
-Usa o executável git, sem biblioteca. O autor é quem decidiu; o committer é a
-conta que roda o processo (ou "grafo-de-contexto" quando o git não tem uma).
+Uses the git executable, without a library. The author is whoever decided; the
+committer is the account running the process (or "grafo-de-contexto" when git
+has none).
 """
 import os
 import re
@@ -9,65 +10,65 @@ import subprocess
 from pathlib import Path
 
 
-class ErroDeGit(RuntimeError):
+class GitError(RuntimeError):
     pass
 
 
-AUTOR = re.compile(r"^[^<>]+ <[^<>@\s]+@[^<>\s]+>$")
+AUTHOR = re.compile(r"^[^<>]+ <[^<>@\s]+@[^<>\s]+>$")
 
 
-def _git(raiz, *args, env=None):
-    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True, env=env)
+def _git(root, *args, env=None):
+    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=env)
     if r.returncode != 0:
-        raise ErroDeGit(f"git {' '.join(args[:2])}: {(r.stderr or r.stdout).strip()}")
+        raise GitError(f"git {' '.join(args[:2])}: {(r.stderr or r.stdout).strip()}")
     return r.stdout.strip()
 
 
-def raiz_do_repositorio(caminho):
-    return Path(_git(caminho, "rev-parse", "--show-toplevel"))
+def repository_root(path):
+    return Path(_git(path, "rev-parse", "--show-toplevel"))
 
 
-def tem_commits(raiz):
+def has_commits(root):
     try:
-        _git(raiz, "rev-parse", "--verify", "-q", "HEAD")
+        _git(root, "rev-parse", "--verify", "-q", "HEAD")
         return True
-    except ErroDeGit:
+    except GitError:
         return False
 
 
-def rastreado(raiz, caminho):
+def is_tracked(root, path):
     try:
-        _git(raiz, "ls-files", "--error-unmatch", "--", str(caminho))
+        _git(root, "ls-files", "--error-unmatch", "--", str(path))
         return True
-    except ErroDeGit:
+    except GitError:
         return False
 
 
-def commit(raiz, caminhos, mensagem, autor):
-    """Commita só os caminhos dados (criados, alterados ou apagados) e devolve o hash."""
-    if not AUTOR.match(autor or ""):
-        raise ErroDeGit(f"autor inválido: {autor!r} (use 'Nome <email>')")
-    if not tem_commits(raiz):
-        raise ErroDeGit("o repositório não tem nenhum commit; faça o commit inicial antes de aprovar")
-    relativos = []
-    for c in caminhos:
-        c = Path(c).resolve().relative_to(Path(raiz).resolve())
-        if (Path(raiz) / c).exists() or rastreado(raiz, c):
-            relativos.append(str(c))
+def commit(root, paths, message, author):
+    """Commits only the given paths (created, changed or deleted) and returns the hash."""
+    if not AUTHOR.match(author or ""):
+        raise GitError(f"invalid author: {author!r} (use 'Name <email>')")
+    if not has_commits(root):
+        raise GitError("the repository has no commits; make the initial commit before approving")
+    relative = []
+    for c in paths:
+        c = Path(c).resolve().relative_to(Path(root).resolve())
+        if (Path(root) / c).exists() or is_tracked(root, c):
+            relative.append(str(c))
     env = dict(os.environ)
     try:
-        _git(raiz, "config", "user.name")
-    except ErroDeGit:
+        _git(root, "config", "user.name")
+    except GitError:
         env.setdefault("GIT_COMMITTER_NAME", "grafo-de-contexto")
         env.setdefault("GIT_COMMITTER_EMAIL", "grafo-de-contexto@localhost")
-    _git(raiz, "add", "-A", "--", *relativos)
-    _git(raiz, "commit", "--only", "-q", "-m", mensagem, "--author", autor, "--", *relativos, env=env)
-    return _git(raiz, "rev-parse", "HEAD")
+    _git(root, "add", "-A", "--", *relative)
+    _git(root, "commit", "--only", "-q", "-m", message, "--author", author, "--", *relative, env=env)
+    return _git(root, "rev-parse", "HEAD")
 
 
-def desfazer_stage(raiz, caminhos):
-    rel = [str(Path(c).resolve().relative_to(Path(raiz).resolve())) for c in caminhos]
+def unstage(root, paths):
+    rel = [str(Path(c).resolve().relative_to(Path(root).resolve())) for c in paths]
     try:
-        _git(raiz, "reset", "-q", "--", *rel)
-    except ErroDeGit:
+        _git(root, "reset", "-q", "--", *rel)
+    except GitError:
         pass

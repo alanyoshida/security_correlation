@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import yaml
 
 from context import git
-from context.load import recarregar_fonte
+from context.load import reload_source
 from discovery import proposals as propostas, trial as teste
 from discovery.workspace import Espaco, gravar_yaml
 from ontology import validate
@@ -86,13 +86,13 @@ def _restaurar(backup):
 def _commitar(espaco, backup, mensagem, revisor):
     caminhos = list(backup)
     try:
-        raiz = git.raiz_do_repositorio(espaco.raiz)
+        raiz = git.repository_root(espaco.raiz)
         return git.commit(raiz, caminhos, mensagem, revisor)
-    except git.ErroDeGit as erro:
+    except git.GitError as erro:
         _restaurar(backup)
         try:
-            git.desfazer_stage(git.raiz_do_repositorio(espaco.raiz), caminhos)
-        except git.ErroDeGit:
+            git.unstage(git.repository_root(espaco.raiz), caminhos)
+        except git.GitError:
             pass
         raise Recusa(f"commit falhou, nada foi alterado: {erro}") from erro
 
@@ -101,7 +101,7 @@ def aprovar(id_, revisor, espaco=None, grafo=None, fatos=None, nome_relacao=None
             reprocessar=True):
     """Aprova uma proposta pendente. Devolve o commit, a versão da ontologia e o reprocessamento."""
     espaco = espaco or Espaco()
-    if not git.AUTOR.match(revisor or ""):
+    if not git.AUTHOR.match(revisor or ""):
         raise Recusa("informe o revisor como 'Nome <email>'")
     with trava(espaco):
         estado, caminho = espaco.onde_esta(id_)
@@ -167,16 +167,16 @@ def aprovar(id_, revisor, espaco=None, grafo=None, fatos=None, nome_relacao=None
     resultado = {"proposta": id_, "commit": commit, "ontologia_versao": versao}
     if reprocessar:
         try:
-            resultado["reprocessamento"] = recarregar_fonte(p["fonte"], grafo, fatos, espaco.ontologia, proposta=id_)
+            resultado["reprocessamento"] = reload_source(p["fonte"], grafo, fatos, espaco.ontologia, proposal=id_)
         except Exception as erro:  # a aprovação já vale; o reprocessamento pode ser repetido
             resultado["reprocessamento"] = {"erro": str(erro),
-                                            "repetir": f"python3 -m context.load --fonte {p['fonte']}"}
+                                            "repetir": f"python3 -m context.load --source {p['fonte']}"}
     return resultado
 
 
 def rejeitar(id_, revisor, motivo, espaco=None, grafo=None, fatos=None):
     espaco = espaco or Espaco()
-    if not git.AUTOR.match(revisor or ""):
+    if not git.AUTHOR.match(revisor or ""):
         raise Recusa("informe o revisor como 'Nome <email>'")
     if not (motivo or "").strip():
         raise Recusa("a rejeição precisa de um motivo")

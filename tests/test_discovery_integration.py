@@ -11,11 +11,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from context.adapt import IndiceDeEntidades
-from context.stores import ErroDeArmazenamento, Fatos, Grafo
-from context.load import carregar
-from context.tools import buscar_fatos, percorrer
-from context.investigate import investigar
+from context.adapt import EntityIndex
+from context.stores import StoreError, Facts, Graph
+from context.load import load
+from context.tools import search_facts, traverse
+from context.investigate import investigate
 from discovery import __main__ as cli
 from discovery import decision as decisao, mappings as mapeamentos, profile as perfil, trial as teste
 from discovery.evaluate import preparar_copia
@@ -29,11 +29,11 @@ REVISOR = "Ana Revisora <ana@exemplo.test>"
 
 
 def armazenamentos():
-    grafo, fatos = Grafo(), Fatos()
+    grafo, fatos = Graph(), Facts()
     try:
         grafo.cypher("RETURN 1")
-        fatos.chamar("GET", "bruto-fonte_x/_count")
-    except ErroDeArmazenamento as erro:
+        fatos.call("GET", "bruto-fonte_x/_count")
+    except StoreError as erro:
         raise unittest.SkipTest(f"armazenamentos indisponíveis ou sem fontes brutas: {erro}")
     if not (ORIGEM / "descoberta_gabarito.json").exists():
         raise unittest.SkipTest("dados sintéticos não gerados")
@@ -42,7 +42,7 @@ def armazenamentos():
 
 def contagem(grafo, fatos):
     g = grafo.cypher("MATCH (n:Entidade) WITH count(n) AS n MATCH ()-[r]->() RETURN n, count(r) AS r")[0]
-    return g, {i: fatos.chamar("GET", f"{i}/_count")["count"] for i in ("achados", "incidentes", "riscos")}
+    return g, {i: fatos.call("GET", f"{i}/_count")["count"] for i in ("achados", "incidentes", "riscos")}
 
 
 def ids(linhas):
@@ -57,7 +57,7 @@ class Descoberta(unittest.TestCase):
         cls.grafo, cls.fatos = armazenamentos()
         cls.onto = validate.load_ontology()
         cls.limites = limites()
-        cls.indice = IndiceDeEntidades.do_grafo(cls.grafo, cls.onto["tipos"])
+        cls.indice = EntityIndex.from_graph(cls.grafo, cls.onto["tipos"])
         cls.perfis = {f: perfil.perfilar(cls.fatos, f"bruto-{f}", cls.limites)[0] for f in ("tenable_vm", "fonte_x")}
 
     def classe(self, fonte, campo, ja=()):
@@ -78,7 +78,7 @@ class Descoberta(unittest.TestCase):
         self.assertEqual((r["classe"], r["medida"]["tipo"], r["medida"]["chave"]),
                          (mapeamentos.PROPOSTA, "MaquinaVirtual", "ultimo_segmento"))
         amostra = self.perfis["tenable_vm"]["asset.cloud.instance_id"]["valores"][0]
-        self.assertEqual(self.indice.candidatos(amostra, "identidade", "id", "MaquinaVirtual"), [])
+        self.assertEqual(self.indice.candidates(amostra, "identidade", "id", "MaquinaVirtual"), [])
         self.assertEqual(self.classe("tenable_vm", "asset.ipv4")["classe"], mapeamentos.VALORES_AMBIGUOS)
 
     def test_decisao_de_mapeamento(self):
@@ -128,12 +128,12 @@ class CicloNaCopia(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        assert carregar(ORIGEM, cls.grafo, cls.fatos)["confere"]
+        assert load(ORIGEM, cls.grafo, cls.fatos)["consistent"]
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.espaco = preparar_copia(Path(self.tmp.name) / "espaco", self.gabarito)
-        self.assertTrue(carregar(ORIGEM, self.grafo, self.fatos, self.espaco.ontologia)["confere"])
+        self.assertTrue(load(ORIGEM, self.grafo, self.fatos, self.espaco.ontologia)["consistent"])
         _, self.geradas = descobrir(self.espaco, self.grafo, self.fatos)
 
     def tearDown(self):
@@ -143,9 +143,9 @@ class CicloNaCopia(unittest.TestCase):
         return next(p for p in self.geradas if p["fonte"] == fonte and p["especie"] == especie
                     and (campo is None or p.get("campo") == campo))
 
-    def investigar(self, proposta=None):
-        return investigar(self.cenario["ip"], self.cenario["quando"], rede="vpc-pagamentos-prod",
-                          grafo=self.grafo, fatos=self.fatos, proposta=proposta)
+    def investigate(self, proposta=None):
+        return investigate(self.cenario["ip"], self.cenario["quando"], network="vpc-pagamentos-prod",
+                          graph=self.grafo, facts=self.fatos, proposal=proposta)
 
     def test_ordem_por_impacto(self):
         primeira = self.geradas[0]
@@ -158,11 +158,11 @@ class CicloNaCopia(unittest.TestCase):
         teste.preparar(inv["id"], self.espaco, self.grafo, self.fatos, nome_relacao="USA_IDENTIDADE")
         teste.preparar(fx["id"], self.espaco, self.grafo, self.fatos, nome_relacao="CONECTA_A")
         e = self.cenario["esperado"]
-        self.assertEqual(self.investigar()["travessia"]["identidade"], [])
-        com = self.investigar(inv["id"])["travessia"]
+        self.assertEqual(self.investigate()["traversal"]["identidade"], [])
+        com = self.investigate(inv["id"])["traversal"]
         self.assertEqual(ids(com["identidade"]), [e["identidade"]])
         self.assertEqual(ids(com["alcance"]), e["alcance"])
-        self.assertEqual(self.investigar(fx["id"])["travessia"]["identidade"], [])  # só os dados dela
+        self.assertEqual(self.investigate(fx["id"])["traversal"]["identidade"], [])  # só os dados dela
         self.assertEqual(teste.descartar(inv["id"], self.espaco, self.grafo, self.fatos)["arestas"], 14)
         teste.descartar(fx["id"], self.espaco, self.grafo, self.fatos)
         resto = self.grafo.cypher("MATCH ()-[r {estado: 'em_teste'}]->() RETURN count(r) AS n")[0]["n"]
@@ -171,15 +171,15 @@ class CicloNaCopia(unittest.TestCase):
     def test_fatos_em_teste(self):
         snyk = self.achar("snyk", "mapeamento", "project.name")
         onto, padrao = validate.load_ontology(), validate.load_pattern("T1071")
-        travessia = percorrer(self.grafo, padrao, [self.cenario["esperado"]["endereco"]], self.cenario["quando"])
-        self.assertEqual(buscar_fatos(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
+        travessia = traverse(self.grafo, padrao, [self.cenario["esperado"]["endereco"]], self.cenario["quando"])
+        self.assertEqual(search_facts(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
         resumo = teste.preparar(snyk["id"], self.espaco, self.grafo, self.fatos)
         self.assertEqual(resumo["fatos"], 63)
-        com = buscar_fatos(self.fatos, onto, padrao, travessia, proposta=snyk["id"])
+        com = search_facts(self.fatos, onto, padrao, travessia, proposal=snyk["id"])
         self.assertEqual(sorted(d["contexto"]["id"] for d in com["achados_do_repo"]),
                          self.cenario["esperado"]["fatos"]["achados_do_repo"])
         self.assertEqual(com["achados_do_repo"][0]["contexto"]["nivel_de_origem_bu"], "execucao")
-        self.assertEqual(buscar_fatos(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
+        self.assertEqual(search_facts(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
 
     def test_ciclo_da_fonte_nova(self):
         antes = contagem(self.grafo, self.fatos)[1]
@@ -199,7 +199,7 @@ class CicloNaCopia(unittest.TestCase):
         self.assertEqual({(a["estado"], a["p"], a["v"]) for a in arestas}, {(None, rel["id"], "0.2.0")})
         padrao = {"parte_de": "Computacao", "saltos": [
             {"id": "banco", "a_partir_de": "inicio", "de": "Computacao", "relacao": "CONECTA_A", "para": "Banco"}]}
-        t = percorrer(self.grafo, padrao, [self.cenario["esperado"]["recurso"]], self.cenario["quando"])
+        t = traverse(self.grafo, padrao, [self.cenario["esperado"]["recurso"]], self.cenario["quando"])
         self.assertEqual([l["no"]["nome"] for l in t["banco"]], ["db-pagamentos"])
         self.assertEqual(contagem(self.grafo, self.fatos)[1], antes)
 
@@ -210,7 +210,7 @@ class CicloNaCopia(unittest.TestCase):
                            "--nome-relacao", "USA_IDENTIDADE"])
         self.assertEqual(codigo, 0)
         e = self.cenario["esperado"]
-        t = self.investigar()["travessia"]
+        t = self.investigate()["traversal"]
         self.assertEqual(ids(t["identidade"]), [e["identidade"]])
         self.assertEqual(ids(t["alcance"]), e["alcance"])
         n = self.grafo.cypher("MATCH ()-[r:USA_IDENTIDADE {estado: 'em_teste'}]->() RETURN count(r) AS n")[0]["n"]

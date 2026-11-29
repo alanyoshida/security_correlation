@@ -5,10 +5,10 @@ proposta (ver contexto/ferramentas.visivel e filtro_de_teste).
 """
 import copy
 
-from context import adapt as adaptar
-from context.adapt import IndiceDeEntidades
-from context.load import (bu_e_dono_do_grafo, criar_arestas, enriquecer, id_do_fato, indice_bruto,
-                            indice_do_fato, ler_indice)
+from context import adapt
+from context.adapt import EntityIndex
+from context.load import (bu_and_owner_from_graph, create_edges, enrich, fact_id, raw_index,
+                            fact_index, read_index)
 from discovery import proposals as propostas
 from discovery.workspace import Espaco, gravar_yaml
 from ontology import validate
@@ -21,14 +21,14 @@ def _pendentes(espaco):
 
 
 def descartar(id_, espaco=None, grafo=None, fatos=None, atualizar_arquivo=True):
-    from context.stores import Fatos, Grafo
-    espaco, grafo, fatos = espaco or Espaco(), grafo or Grafo(), fatos or Fatos()
+    from context.stores import Facts, Graph
+    espaco, grafo, fatos = espaco or Espaco(), grafo or Graph(), fatos or Facts()
     n = grafo.cypher("MATCH ()-[r]->() WHERE r.proposta = $p AND r.estado = 'em_teste' "
                      "DELETE r RETURN count(*) AS n", p=id_)[0]["n"]
     onto = validate.load_ontology(espaco.ontologia)
     removidos = 0
     for indice in sorted({t["indice"] for t in onto["tipos"].values() if (t or {}).get("indice")}):
-        r = fatos.chamar("POST", f"{indice}/_delete_by_query?refresh=true&ignore_unavailable=true", {"query": {
+        r = fatos.call("POST", f"{indice}/_delete_by_query?refresh=true&ignore_unavailable=true", {"query": {
             "bool": {"filter": [{"term": {"contexto.proposta": id_}}, {"term": {"contexto.estado_carga": "em_teste"}}]}}})
         removidos += r.get("deleted", 0)
     estado, caminho = espaco.onde_esta(id_)
@@ -44,8 +44,8 @@ def preparar(id_, espaco=None, grafo=None, fatos=None, nome_relacao=None):
 
     nome_relacao: para relação nova, testa já com o nome final pretendido em vez do provisório.
     """
-    from context.stores import Fatos, Grafo
-    espaco, grafo, fatos = espaco or Espaco(), grafo or Grafo(), fatos or Fatos()
+    from context.stores import Facts, Graph
+    espaco, grafo, fatos = espaco or Espaco(), grafo or Graph(), fatos or Facts()
     estado, caminho = espaco.onde_esta(id_)
     if estado != "pendentes":
         raise ValueError(f"só uma proposta pendente pode ser testada; {id_} está em {estado}")
@@ -64,8 +64,8 @@ def preparar(id_, espaco=None, grafo=None, fatos=None, nome_relacao=None):
     ad_atual = adaptadores.get(p["fonte"])
 
     descartar(id_, espaco, grafo, fatos, atualizar_arquivo=False)
-    docs = ler_indice(fatos, indice_bruto(p["fonte"]))
-    indice = IndiceDeEntidades.do_grafo(grafo, onto["tipos"])
+    docs = read_index(fatos, raw_index(p["fonte"]))
+    indice = EntityIndex.from_graph(grafo, onto["tipos"])
     marca = {**MARCA, "proposta": id_}
 
     # Arestas: só as regras que esta proposta (ou uma dependência pendente) acrescenta.
@@ -73,22 +73,22 @@ def preparar(id_, espaco=None, grafo=None, fatos=None, nome_relacao=None):
     so_novas = copy.deepcopy(ad_novo)
     so_novas["relacoes"] = [r for r in ad_novo.get("relacoes") or [] if r.get("proposta") in deps]
     so_novas.pop("fato", None)
-    _, arestas, _ = adaptar.aplicar(so_novas, docs, indice, novo_onto["versao"], marca)
-    criar_arestas(grafo, arestas)
+    _, arestas, _ = adapt.apply(so_novas, docs, indice, novo_onto["versao"], marca)
+    create_edges(grafo, arestas)
 
-    # Fatos: cópias em teste dos que mudam de alvo com a proposta.
+    # Facts: cópias em teste dos que mudam de alvo com a proposta.
     copias = []
     if ad_novo.get("fato"):
-        antes = adaptar.aplicar(ad_atual, docs, indice, onto["versao"])[0] if ad_atual else [None] * len(docs)
-        depois = adaptar.aplicar(ad_novo, docs, indice, novo_onto["versao"], marca)[0]
+        antes = adapt.apply(ad_atual, docs, indice, onto["versao"])[0] if ad_atual else [None] * len(docs)
+        depois = adapt.apply(ad_novo, docs, indice, novo_onto["versao"], marca)[0]
         for a, d in zip(antes, depois):
             if (a or {}).get("contexto", {}).get("alvo") != d["contexto"].get("alvo"):
                 d["contexto"]["original"] = d["contexto"]["id"]
                 copias.append(d)
         if copias:
             alvos = {d["contexto"]["alvo"]["id"] for d in copias if d["contexto"].get("alvo")}
-            enriquecer(copias, bu_e_dono_do_grafo(grafo, alvos))
-            fatos.gravar_em_lote(indice_do_fato(onto, ad_novo["fato"]["tipo"]), copias, id_do_fato)
+            enrich(copias, bu_and_owner_from_graph(grafo, alvos))
+            fatos.bulk_write(fact_index(onto, ad_novo["fato"]["tipo"]), copias, fact_id)
 
     resumo = {"ativo": True, "arestas": len(arestas), "fatos": len(copias),
               "relacao": p.get("relacao"), "ontologia_versao": onto["versao"]}

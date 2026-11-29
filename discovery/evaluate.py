@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from context.load import carregar
+from context.load import load
 from discovery.discover import descobrir
 from discovery.workspace import Espaco
 from ontology import validate
@@ -98,26 +98,26 @@ def comparar(relatorio, geradas, gabarito, tipos):
 
 
 def avaliar(origem="data/synthetic", grafo=None, fatos=None, manter_copia=None):
-    from context.stores import Fatos, Grafo
-    grafo, fatos = grafo or Grafo(), fatos or Fatos()
+    from context.stores import Facts, Graph
+    grafo, fatos = grafo or Graph(), fatos or Facts()
     gabarito = json.loads(Path(origem, "descoberta_gabarito.json").read_text(encoding="utf-8"))
     tmp = tempfile.TemporaryDirectory()
     try:
         espaco = preparar_copia(Path(tmp.name) / "espaco", gabarito)
-        carga = carregar(origem, grafo, fatos, espaco.ontologia)
+        carga = load(origem, grafo, fatos, espaco.ontologia)
         relatorio, geradas = descobrir(espaco, grafo, fatos)
         onto = validate.load_ontology(espaco.ontologia)
         resultado = comparar(relatorio, geradas, gabarito, onto["tipos"])
         resultado["medidas"] = relatorio["medidas"]
-        resultado["carga_da_copia_confere"] = carga["confere"]
+        resultado["carga_da_copia_confere"] = carga["consistent"]
         resultado["removido"] = gabarito["redescoberta"]["remover"]
         if manter_copia:
             shutil.copytree(espaco.raiz, manter_copia, dirs_exist_ok=True)
         return resultado
     finally:
         try:
-            restaurado = carregar(origem, grafo, fatos)
-            if not restaurado["confere"]:
+            restaurado = load(origem, grafo, fatos)
+            if not restaurado["consistent"]:
                 raise RuntimeError("a carga de restauração não conferiu; rode python3 -m context.load")
         finally:
             tmp.cleanup()

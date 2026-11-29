@@ -6,7 +6,7 @@ tipos do par, a proposta é só a regra do adaptador; se não tem, é uma relaç
 """
 from collections import defaultdict
 
-from context.adapt import pegar
+from context.adapt import get_path
 from ontology import validate
 
 
@@ -87,10 +87,10 @@ def candidatos(fonte, adaptador, mapeamentos, docs, indice, onto, limites, uso=N
     for doc in docs:
         r = {}
         for local, campo, tipo, norm, _ in entidades:
-            bruto = pegar(doc, campo)
+            bruto = get_path(doc, campo)
             if bruto is None or isinstance(bruto, (dict, list)):
                 continue
-            ids = indice.candidatos(bruto, norm["valor"], norm["chave"], tipo)
+            ids = indice.candidates(bruto, norm["valor"], norm["chave"], tipo)
             if len(ids) == 1:
                 r[local] = ids[0]
         resolvidos.append(r)
@@ -111,8 +111,8 @@ def candidatos(fonte, adaptador, mapeamentos, docs, indice, onto, limites, uso=N
                 pares = [(b, a) for a, b in pares]
                 c = cardinalidade(pares)
             distintos = sorted(set(pares))
-            obs_de = sorted({indice.nos[a]["tipo"] for a, _ in distintos})
-            obs_para = sorted({indice.nos[b]["tipo"] for _, b in distintos})
+            obs_de = sorted({indice.nodes[a]["tipo"] for a, _ in distintos})
+            obs_para = sorted({indice.nodes[b]["tipo"] for _, b in distintos})
             existente = None
             for rel in onto["relacoes"]:
                 if rel.get("armazenamento") == "fatos":

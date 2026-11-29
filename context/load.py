@@ -1,14 +1,14 @@
-"""Carrega os dados no Neo4j e no Elasticsearch.
+"""Loads the data into Neo4j and Elasticsearch.
 
-A carga completa lê o grafo de inventário, a planilha, os incidentes, os riscos
-e as fontes brutas. Cada fonte bruta vai para o índice bruto-<fonte>; as que
-têm adaptador em ontology/adapters/ viram fatos e arestas pelo adaptador.
-A cascata de dono e BU é aplicada e gravada nos dois armazenamentos.
-A carga completa substitui o que havia antes.
+The full load reads the inventory graph, the spreadsheet, the incidents, the
+risks and the raw sources. Each raw source goes to the bruto-<source> index;
+the ones with an adapter in ontology/adapters/ become facts and edges through
+the adapter. The owner and BU cascade is applied and written to both stores.
+The full load replaces whatever was there before.
 
-recarregar_fonte reprocessa uma fonte só, sem apagar as outras (opção --fonte).
+reload_source reprocesses a single source, without deleting the others (option --source).
 
-Uso: python3 -m context.load [--origem data/synthetic] [--ontologia DIR] [--fonte FONTE]
+Usage: python3 -m context.load [--source-dir data/synthetic] [--ontology DIR] [--source SOURCE]
 """
 import argparse
 import csv
@@ -16,14 +16,14 @@ import json
 import sys
 from pathlib import Path
 
-from context import cascade as cascata
-from context.adapt import IndiceDeEntidades, aplicar
-from context.stores import Fatos, Grafo
+from context import cascade
+from context.adapt import EntityIndex, apply
+from context.stores import Facts, Graph
 from ontology import validate
 
-LOTE = 500
+BATCH = 500
 
-MAPEAMENTO_DE_FATOS = {
+FACTS_MAPPING = {
     "dynamic": True,
     "properties": {
         "@timestamp": {"type": "date"},
@@ -49,270 +49,270 @@ MAPEAMENTO_DE_FATOS = {
 }
 
 
-def ler(origem):
-    origem = Path(origem)
-    dados = {n: json.loads((origem / f"{n}.json").read_text(encoding="utf-8"))
-             for n in ("grafo", "incidentes", "riscos")}
-    with open(origem / "planilha_bus.csv", encoding="utf-8") as f:
-        dados["planilha"] = list(csv.DictReader(f))
-    dados["brutos"] = {c.stem: json.loads(c.read_text(encoding="utf-8"))
-                       for c in sorted((origem / "brutos").glob("*.json"))}
-    return dados
+def read_source_dir(source_dir):
+    source_dir = Path(source_dir)
+    data = {n: json.loads((source_dir / f"{n}.json").read_text(encoding="utf-8"))
+            for n in ("grafo", "incidentes", "riscos")}
+    with open(source_dir / "planilha_bus.csv", encoding="utf-8") as f:
+        data["planilha"] = list(csv.DictReader(f))
+    data["brutos"] = {c.stem: json.loads(c.read_text(encoding="utf-8"))
+                      for c in sorted((source_dir / "brutos").glob("*.json"))}
+    return data
 
 
-def em_lotes(itens):
-    for i in range(0, len(itens), LOTE):
-        yield itens[i:i + LOTE]
+def in_batches(items):
+    for i in range(0, len(items), BATCH):
+        yield items[i:i + BATCH]
 
 
-def indice_bruto(fonte):
-    return f"bruto-{fonte}"
+def raw_index(source):
+    return f"bruto-{source}"
 
 
-def aplicar_cascata(grafo_dados, planilha, tipos):
-    """Devolve os resultados da cascata e os nós e arestas de BU e dono que ela cria."""
-    escopos = {n["id"]: {"nome": n["props"]["nome"], "nivel": n["props"]["nivel"], "pai": None}
-               for n in grafo_dados["nos"] if n["tipo"] == "Escopo"}
-    escopo_do_recurso = {}
-    for a in grafo_dados["arestas"]:
+def apply_cascade(graph_data, spreadsheet, types):
+    """Returns the cascade results and the BU and owner nodes and edges it creates."""
+    scopes = {n["id"]: {"nome": n["props"]["nome"], "nivel": n["props"]["nivel"], "pai": None}
+              for n in graph_data["nos"] if n["tipo"] == "Escopo"}
+    scope_of_resource = {}
+    for a in graph_data["arestas"]:
         if a["rel"] == "FILHO_DE":
-            escopos[a["de"]]["pai"] = a["para"]
+            scopes[a["de"]]["pai"] = a["para"]
         elif a["rel"] == "ESTA_EM":
-            escopo_do_recurso[a["de"]] = a["para"]
-    recursos = [{"id": n["id"], "nome": n["props"]["nome"], "escopo": escopo_do_recurso[n["id"]]}
-                for n in grafo_dados["nos"] if "Recurso" in validate.ancestors(tipos, n["tipo"])]
-    resolvidos, pendencias = cascata.resolver(recursos, escopos, planilha)
-    executa = [(a["de"], a["para"]) for a in grafo_dados["arestas"] if a["rel"] == "EXECUTA"]
-    construida = [(a["de"], a["para"]) for a in grafo_dados["arestas"] if a["rel"] == "CONSTRUIDA_DE"]
-    derivados, pendencias_do_codigo = cascata.derivar_por_execucao(resolvidos, executa, construida)
-    pendencias.update(pendencias_do_codigo)
+            scope_of_resource[a["de"]] = a["para"]
+    resources = [{"id": n["id"], "nome": n["props"]["nome"], "escopo": scope_of_resource[n["id"]]}
+                 for n in graph_data["nos"] if "Recurso" in validate.ancestors(types, n["tipo"])]
+    resolved, pending = cascade.resolve(resources, scopes, spreadsheet)
+    runs = [(a["de"], a["para"]) for a in graph_data["arestas"] if a["rel"] == "EXECUTA"]
+    built_from = [(a["de"], a["para"]) for a in graph_data["arestas"] if a["rel"] == "CONSTRUIDA_DE"]
+    derived, code_pending = cascade.derive_from_execution(resolved, runs, built_from)
+    pending.update(code_pending)
 
-    from synthetic.generate import id_bu  # mesma regra de id usada nos riscos
-    nos, arestas = {}, []
-    for entidade_id, resultado in {**resolvidos, **derivados}.items():
-        for atributo, rel, tipo in (("bu", "PERTENCE_A", "BU"), ("dono", "TEM_DONO", "Responsavel")):
-            entrada = resultado.get(atributo)
-            if not entrada:
+    from synthetic.generate import id_bu  # same id rule used in the risks
+    nodes, edges = {}, []
+    for entity_id, result in {**resolved, **derived}.items():
+        for attribute, rel, type_ in (("bu", "PERTENCE_A", "BU"), ("dono", "TEM_DONO", "Responsavel")):
+            entry = result.get(attribute)
+            if not entry:
                 continue
-            derivado = entrada["nivel_de_origem"] == "execucao"
-            for valor in cascata.valores(entrada):
-                alvo = id_bu(valor) if atributo == "bu" else valor
-                nos[alvo] = {"id": alvo, "tipo": tipo, "props": {"nome": valor}}
-                arestas.append({"de": entidade_id, "rel": rel, "para": alvo, "props": {
-                    "fonte": "derivado_da_execucao" if derivado else "planilha",
-                    "desde": f"{entrada['atualizado_em']}T00:00:00Z",
+            is_derived = entry["nivel_de_origem"] == "execucao"
+            for value in cascade.values(entry):
+                target = id_bu(value) if attribute == "bu" else value
+                nodes[target] = {"id": target, "tipo": type_, "props": {"nome": value}}
+                edges.append({"de": entity_id, "rel": rel, "para": target, "props": {
+                    "fonte": "derivado_da_execucao" if is_derived else "planilha",
+                    "desde": f"{entry['atualizado_em']}T00:00:00Z",
                     "ate": None,
-                    "nivel_de_origem": entrada["nivel_de_origem"],
+                    "nivel_de_origem": entry["nivel_de_origem"],
                 }})
-    return resolvidos, derivados, pendencias, list(nos.values()), arestas
+    return resolved, derived, pending, list(nodes.values()), edges
 
 
-def criar_arestas(grafo, arestas):
-    por_rel = {}
-    for a in arestas:
-        por_rel.setdefault(a["rel"], []).append(a)
-    for rel, linhas in por_rel.items():
-        for lote in em_lotes(linhas):
-            grafo.cypher(
+def create_edges(graph, edges):
+    by_rel = {}
+    for a in edges:
+        by_rel.setdefault(a["rel"], []).append(a)
+    for rel, rows in by_rel.items():
+        for batch in in_batches(rows):
+            graph.cypher(
                 "UNWIND $linhas AS l MATCH (a:Entidade {id: l.de}), (b:Entidade {id: l.para}) "
-                f"CREATE (a)-[r:`{rel}`]->(b) SET r = l.props", linhas=lote)
+                f"CREATE (a)-[r:`{rel}`]->(b) SET r = l.props", linhas=batch)
 
 
-def carregar_grafo(grafo, nos, arestas, tipos):
-    grafo.cypher("MATCH (n:Entidade) DETACH DELETE n")
-    grafo.cypher("CREATE CONSTRAINT entidade_id IF NOT EXISTS FOR (n:Entidade) REQUIRE n.id IS UNIQUE")
-    grafo.cypher("CREATE INDEX endereco_valor IF NOT EXISTS FOR (n:EnderecoRede) ON (n.valor)")
-    por_tipo = {}
-    for no in nos:
-        por_tipo.setdefault(no["tipo"], []).append({"id": no["id"], "props": {**no["props"], "tipo": no["tipo"]}})
-    for tipo, linhas in por_tipo.items():
-        # Cada nó recebe o rótulo do seu tipo e os de todos os ancestrais, para que
-        # um padrão possa pedir "Recurso" e encontrar um Workload.
-        rotulos = ":".join(f"`{t}`" for t in validate.ancestors(tipos, tipo))
-        for lote in em_lotes(linhas):
-            grafo.cypher(f"UNWIND $linhas AS l MERGE (n:Entidade {{id: l.id}}) SET n += l.props SET n:{rotulos}",
-                         linhas=lote)
-    criar_arestas(grafo, arestas)
+def load_graph(graph, nodes, edges, types):
+    graph.cypher("MATCH (n:Entidade) DETACH DELETE n")
+    graph.cypher("CREATE CONSTRAINT entidade_id IF NOT EXISTS FOR (n:Entidade) REQUIRE n.id IS UNIQUE")
+    graph.cypher("CREATE INDEX endereco_valor IF NOT EXISTS FOR (n:EnderecoRede) ON (n.valor)")
+    by_type = {}
+    for node in nodes:
+        by_type.setdefault(node["tipo"], []).append({"id": node["id"], "props": {**node["props"], "tipo": node["tipo"]}})
+    for type_, rows in by_type.items():
+        # Each node gets the label of its type and those of all its ancestors, so
+        # that a pattern can ask for "Recurso" and find a Workload.
+        labels = ":".join(f"`{t}`" for t in validate.ancestors(types, type_))
+        for batch in in_batches(rows):
+            graph.cypher(f"UNWIND $linhas AS l MERGE (n:Entidade {{id: l.id}}) SET n += l.props SET n:{labels}",
+                         linhas=batch)
+    create_edges(graph, edges)
 
 
-def carregar_brutos(fatos, brutos):
-    contagem = {}
-    for fonte, docs in brutos.items():
-        indice = indice_bruto(fonte)
-        fatos.chamar("DELETE", f"{indice}?ignore_unavailable=true")
-        # carga.ordem é metadado da carga (não é campo da fonte): dá a ordem de leitura.
-        fatos.chamar("PUT", indice, {"mappings": {"dynamic": True, "properties": {
+def load_raw(facts, raw):
+    count = {}
+    for source, docs in raw.items():
+        index = raw_index(source)
+        facts.call("DELETE", f"{index}?ignore_unavailable=true")
+        # carga.ordem is load metadata (not a source field): it gives the reading order.
+        facts.call("PUT", index, {"mappings": {"dynamic": True, "properties": {
             "carga": {"properties": {"ordem": {"type": "long"}}}}}})
-        numerados = [{**d, "carga": {"ordem": i}} for i, d in enumerate(docs)]
-        contagem[indice] = fatos.gravar_em_lote(
-            indice, numerados, lambda d: f"{d['carga']['ordem']:06d}") if docs else 0
-    return contagem
+        numbered = [{**d, "carga": {"ordem": i}} for i, d in enumerate(docs)]
+        count[index] = facts.bulk_write(
+            index, numbered, lambda d: f"{d['carga']['ordem']:06d}") if docs else 0
+    return count
 
 
-def ler_indice(fatos, indice, consulta=None, lote=1000):
-    """Todos os documentos de um índice, em ordem de inserção."""
-    docs, depois = [], None
+def read_index(facts, index, query=None, batch=1000):
+    """Every document of an index, in insertion order."""
+    docs, after = [], None
     while True:
-        corpo = {"size": lote, "sort": [{"carga.ordem": "asc"}], "query": consulta or {"match_all": {}}}
-        if depois:
-            corpo["search_after"] = depois
-        hits = fatos.chamar("POST", f"{indice}/_search", corpo)["hits"]["hits"]
+        body = {"size": batch, "sort": [{"carga.ordem": "asc"}], "query": query or {"match_all": {}}}
+        if after:
+            body["search_after"] = after
+        hits = facts.call("POST", f"{index}/_search", body)["hits"]["hits"]
         docs += [{k: v for k, v in h["_source"].items() if k != "carga"} for h in hits]
-        if len(hits) < lote:
+        if len(hits) < batch:
             return docs
-        depois = hits[-1]["sort"]
+        after = hits[-1]["sort"]
 
 
-def indice_do_fato(onto, tipo):
-    return onto["tipos"][validate.ancestors(onto["tipos"], tipo)[-1]]["indice"]
+def fact_index(onto, type_):
+    return onto["tipos"][validate.ancestors(onto["tipos"], type_)[-1]]["indice"]
 
 
-def aplicar_adaptadores(onto, adaptadores, brutos, indice, marca=None):
-    """Fatos por índice, arestas e pendências de todas as fontes com adaptador."""
-    por_indice, arestas, pendencias = {}, [], {}
-    for fonte, ad in sorted(adaptadores.items()):
-        docs = brutos.get(fonte, [])
-        fatos_, arestas_, pend = aplicar(ad, docs, indice, onto["versao"], marca)
+def apply_adapters(onto, adapters, raw, index, mark=None):
+    """Facts by index, edges and pending items of every source with an adapter."""
+    by_index, edges, pending = {}, [], {}
+    for source, ad in sorted(adapters.items()):
+        docs = raw.get(source, [])
+        facts_, edges_, pend = apply(ad, docs, index, onto["versao"], mark)
         if ad.get("fato"):
-            por_indice.setdefault(indice_do_fato(onto, ad["fato"]["tipo"]), []).extend(fatos_)
-        arestas += arestas_
-        pendencias.update(pend)
-    return por_indice, arestas, pendencias
+            by_index.setdefault(fact_index(onto, ad["fato"]["tipo"]), []).extend(facts_)
+        edges += edges_
+        pending.update(pend)
+    return by_index, edges, pending
 
 
-def enriquecer(docs, resolvidos):
-    """Grava dono e BU (e o nível de onde vieram) em cada fato, pelo ID do alvo."""
+def enrich(docs, resolved):
+    """Writes owner and BU (and the level they came from) into each fact, by the target ID."""
     for doc in docs:
-        alvo = (doc["contexto"].get("alvo") or {}).get("id")
-        resultado = resolvidos.get(alvo, {}) if isinstance(alvo, str) else {}
-        for atributo in cascata.ATRIBUTOS:
-            if atributo in resultado:
-                lista = cascata.valores(resultado[atributo])
-                doc["contexto"][atributo] = lista[0] if len(lista) == 1 else lista
-                doc["contexto"][f"nivel_de_origem_{atributo}"] = resultado[atributo]["nivel_de_origem"]
+        target = (doc["contexto"].get("alvo") or {}).get("id")
+        result = resolved.get(target, {}) if isinstance(target, str) else {}
+        for attribute in cascade.ATTRIBUTES:
+            if attribute in result:
+                values = cascade.values(result[attribute])
+                doc["contexto"][attribute] = values[0] if len(values) == 1 else values
+                doc["contexto"][f"nivel_de_origem_{attribute}"] = result[attribute]["nivel_de_origem"]
     return docs
 
 
-def id_do_fato(doc):
+def fact_id(doc):
     c = doc["contexto"]
     return f"{c['id']}~{c['proposta']}" if c.get("estado_carga") == "em_teste" else c["id"]
 
 
-def carregar_fatos(fatos, por_indice, onto):
-    contagem = {}
-    for raiz in ("Achado", "Incidente", "Risco"):
-        indice = onto["tipos"][raiz]["indice"]
-        fatos.chamar("DELETE", f"{indice}?ignore_unavailable=true")
-        fatos.chamar("PUT", indice, {"mappings": MAPEAMENTO_DE_FATOS})
-        docs = por_indice.get(indice, [])
-        contagem[indice] = fatos.gravar_em_lote(indice, docs, id_do_fato) if docs else 0
-    return contagem
+def load_facts(facts, by_index, onto):
+    count = {}
+    for root in ("Achado", "Incidente", "Risco"):
+        index = onto["tipos"][root]["indice"]
+        facts.call("DELETE", f"{index}?ignore_unavailable=true")
+        facts.call("PUT", index, {"mappings": FACTS_MAPPING})
+        docs = by_index.get(index, [])
+        count[index] = facts.bulk_write(index, docs, fact_id) if docs else 0
+    return count
 
 
-def carregar(origem="data/synthetic", grafo=None, fatos=None, ontologia=None):
-    onto = validate.load_ontology(ontologia)
-    adaptadores = validate.load_adapters(ontologia)
-    tipos = onto["tipos"]
-    dados = ler(origem)
-    grafo, fatos = grafo or Grafo(), fatos or Fatos()
+def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
+    onto = validate.load_ontology(ontology)
+    adapters = validate.load_adapters(ontology)
+    types = onto["tipos"]
+    data = read_source_dir(source_dir)
+    graph, facts = graph or Graph(), facts or Facts()
 
-    resolvidos, derivados, pendencias, nos_extra, arestas_extra = aplicar_cascata(
-        dados["grafo"], dados["planilha"], tipos)
-    nos = dados["grafo"]["nos"] + nos_extra
-    indice = IndiceDeEntidades.de_arquivo(nos, tipos)
-    por_indice, arestas_ad, pendencias_ad = aplicar_adaptadores(onto, adaptadores, dados["brutos"], indice)
-    pendencias.update(pendencias_ad)
-    por_indice.setdefault(onto["tipos"]["Incidente"]["indice"], []).extend(dados["incidentes"])
-    por_indice.setdefault(onto["tipos"]["Risco"]["indice"], []).extend(dados["riscos"])
-    for docs in por_indice.values():
-        enriquecer(docs, {**resolvidos, **derivados})
+    resolved, derived, pending, extra_nodes, extra_edges = apply_cascade(
+        data["grafo"], data["planilha"], types)
+    nodes = data["grafo"]["nos"] + extra_nodes
+    index = EntityIndex.from_file(nodes, types)
+    by_index, adapter_edges, adapter_pending = apply_adapters(onto, adapters, data["brutos"], index)
+    pending.update(adapter_pending)
+    by_index.setdefault(onto["tipos"]["Incidente"]["indice"], []).extend(data["incidentes"])
+    by_index.setdefault(onto["tipos"]["Risco"]["indice"], []).extend(data["riscos"])
+    for docs in by_index.values():
+        enrich(docs, {**resolved, **derived})
 
-    carregar_grafo(grafo, nos, dados["grafo"]["arestas"] + arestas_extra + arestas_ad, tipos)
-    contagem_brutos = carregar_brutos(fatos, dados["brutos"])
-    contagem_fatos = carregar_fatos(fatos, por_indice, onto)
-    Path(origem, "pendencias.json").write_text(
-        json.dumps(pendencias, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    load_graph(graph, nodes, data["grafo"]["arestas"] + extra_edges + adapter_edges, types)
+    raw_count = load_raw(facts, data["brutos"])
+    facts_count = load_facts(facts, by_index, onto)
+    Path(source_dir, "pendencias.json").write_text(
+        json.dumps(pending, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
-    no_banco = grafo.cypher(
+    in_database = graph.cypher(
         "MATCH (n:Entidade) WITH count(n) AS nos MATCH ()-[r]->() RETURN nos, count(r) AS arestas")[0]
-    resumo = {
-        "ontologia_versao": onto["versao"],
-        "arquivos": {"nos": len(dados["grafo"]["nos"]), "arestas": len(dados["grafo"]["arestas"])},
-        "derivados_da_planilha": {"nos": len(nos_extra), "arestas": len(arestas_extra)},
-        "arestas_de_adaptadores": len(arestas_ad),
-        "neo4j": no_banco,
-        "elasticsearch": {i: fatos.chamar("GET", f"{i}/_count")["count"]
-                          for i in {**contagem_fatos, **contagem_brutos}},
-        "arquivos_de_fatos": contagem_fatos,
-        "brutos": contagem_brutos,
-        "cascata": {a: cascata.resumo_por_nivel(resolvidos, a) for a in cascata.ATRIBUTOS},
-        "derivado_da_execucao": {a: sum(1 for r in derivados.values() if a in r) for a in cascata.ATRIBUTOS},
-        "pendencias": {k: len(v) for k, v in pendencias.items()},
+    summary = {
+        "ontology_version": onto["versao"],
+        "files": {"nodes": len(data["grafo"]["nos"]), "edges": len(data["grafo"]["arestas"])},
+        "derived_from_spreadsheet": {"nodes": len(extra_nodes), "edges": len(extra_edges)},
+        "adapter_edges": len(adapter_edges),
+        "neo4j": {"nodes": in_database["nos"], "edges": in_database["arestas"]},
+        "elasticsearch": {i: facts.call("GET", f"{i}/_count")["count"]
+                          for i in {**facts_count, **raw_count}},
+        "fact_files": facts_count,
+        "raw": raw_count,
+        "cascade": {a: cascade.summary_by_level(resolved, a) for a in cascade.ATTRIBUTES},
+        "derived_from_execution": {a: sum(1 for r in derived.values() if a in r) for a in cascade.ATTRIBUTES},
+        "pending": {k: len(v) for k, v in pending.items()},
     }
-    esperado = {"nos": len(nos), "arestas": len(dados["grafo"]["arestas"]) + len(arestas_extra) + len(arestas_ad)}
-    resumo["confere"] = no_banco == esperado and resumo["elasticsearch"] == {**contagem_fatos, **contagem_brutos}
-    return resumo
+    expected = {"nodes": len(nodes), "edges": len(data["grafo"]["arestas"]) + len(extra_edges) + len(adapter_edges)}
+    summary["consistent"] = summary["neo4j"] == expected and summary["elasticsearch"] == {**facts_count, **raw_count}
+    return summary
 
 
-def bu_e_dono_do_grafo(grafo, ids):
-    """Resultado da cascata lido das arestas definitivas do grafo, no formato de cascata.resolver."""
-    linhas = grafo.cypher(
+def bu_and_owner_from_graph(graph, ids):
+    """Cascade result read from the definitive edges of the graph, in the format of cascade.resolve."""
+    rows = graph.cypher(
         "MATCH (n:Entidade)-[r:PERTENCE_A|TEM_DONO]->(b:Entidade) WHERE n.id IN $ids AND r.estado IS NULL "
         "RETURN n.id AS id, type(r) AS rel, b.nome AS valor, r.nivel_de_origem AS nivel ORDER BY valor",
         ids=sorted(ids))
-    resultado = {}
-    for l in linhas:
-        atributo = "bu" if l["rel"] == "PERTENCE_A" else "dono"
-        entrada = resultado.setdefault(l["id"], {}).setdefault(
-            atributo, {"valores": [], "nivel_de_origem": l["nivel"]})
-        entrada["valores"].append(l["valor"])
-    return resultado
+    result = {}
+    for l in rows:
+        attribute = "bu" if l["rel"] == "PERTENCE_A" else "dono"
+        entry = result.setdefault(l["id"], {}).setdefault(
+            attribute, {"valores": [], "nivel_de_origem": l["nivel"]})
+        entry["valores"].append(l["valor"])
+    return result
 
 
-def recarregar_fonte(fonte, grafo=None, fatos=None, ontologia=None, proposta=None):
-    """Reprocessa só uma fonte: apaga as arestas e os fatos dela e reaplica o adaptador vigente.
+def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
+    """Reprocesses a single source: deletes its edges and facts and reapplies the current adapter.
 
-    Os dados de outras fontes não são tocados. Dados em teste de outras propostas
-    da mesma fonte também ficam; os da proposta informada são substituídos.
+    Data from other sources is not touched. Data under trial from other proposals
+    of the same source also stays; the data of the given proposal is replaced.
     """
-    onto = validate.load_ontology(ontologia)
-    ad = validate.load_adapters(ontologia).get(fonte)
-    grafo, fatos = grafo or Grafo(), fatos or Fatos()
-    grafo.cypher("MATCH ()-[r]->() WHERE r.fonte = $fonte AND (r.estado IS NULL OR r.proposta = $p) DELETE r",
-                 fonte=fonte, p=proposta)
-    filtro = {"bool": {"filter": [{"term": {"contexto.fonte": fonte}}], "should": [
+    onto = validate.load_ontology(ontology)
+    ad = validate.load_adapters(ontology).get(source)
+    graph, facts = graph or Graph(), facts or Facts()
+    graph.cypher("MATCH ()-[r]->() WHERE r.fonte = $fonte AND (r.estado IS NULL OR r.proposta = $p) DELETE r",
+                 fonte=source, p=proposal)
+    condition = {"bool": {"filter": [{"term": {"contexto.fonte": source}}], "should": [
         {"bool": {"must_not": {"exists": {"field": "contexto.estado_carga"}}}},
-        {"term": {"contexto.proposta": proposta or "-"}}], "minimum_should_match": 1}}
+        {"term": {"contexto.proposta": proposal or "-"}}], "minimum_should_match": 1}}
     indices = sorted({t["indice"] for t in onto["tipos"].values() if (t or {}).get("indice")})
-    for indice in indices:
-        fatos.chamar("POST", f"{indice}/_delete_by_query?refresh=true&ignore_unavailable=true",
-                     {"query": filtro})
+    for index in indices:
+        facts.call("POST", f"{index}/_delete_by_query?refresh=true&ignore_unavailable=true",
+                   {"query": condition})
     if not ad:
-        return {"fonte": fonte, "arestas": 0, "fatos": 0}
-    docs = ler_indice(fatos, indice_bruto(fonte))
-    indice = IndiceDeEntidades.do_grafo(grafo, onto["tipos"])
-    novos, arestas, pendencias = aplicar(ad, docs, indice, onto["versao"])
-    criar_arestas(grafo, arestas)
-    if novos:
-        alvos = {f["contexto"]["alvo"]["id"] for f in novos if f["contexto"].get("alvo")}
-        enriquecer(novos, bu_e_dono_do_grafo(grafo, alvos))
-        fatos.gravar_em_lote(indice_do_fato(onto, ad["fato"]["tipo"]), novos, id_do_fato)
-    return {"fonte": fonte, "arestas": len(arestas), "fatos": len(novos),
-            "pendencias": {k: len(v) for k, v in pendencias.items()}}
+        return {"source": source, "edges": 0, "facts": 0}
+    docs = read_index(facts, raw_index(source))
+    index = EntityIndex.from_graph(graph, onto["tipos"])
+    new, edges, pending = apply(ad, docs, index, onto["versao"])
+    create_edges(graph, edges)
+    if new:
+        targets = {f["contexto"]["alvo"]["id"] for f in new if f["contexto"].get("alvo")}
+        enrich(new, bu_and_owner_from_graph(graph, targets))
+        facts.bulk_write(fact_index(onto, ad["fato"]["tipo"]), new, fact_id)
+    return {"source": source, "edges": len(edges), "facts": len(new),
+            "pending": {k: len(v) for k, v in pending.items()}}
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--origem", default="data/synthetic")
-    p.add_argument("--ontologia", default=None, help="diretório da ontologia (padrão: ontologia/)")
-    p.add_argument("--fonte", default=None, help="reprocessa só esta fonte")
+    p.add_argument("--source-dir", default="data/synthetic")
+    p.add_argument("--ontology", default=None, help="ontology directory (default: ontology/)")
+    p.add_argument("--source", default=None, help="reprocesses only this source")
     args = p.parse_args()
-    if args.fonte:
-        print(json.dumps(recarregar_fonte(args.fonte, ontologia=args.ontologia), ensure_ascii=False, indent=1))
+    if args.source:
+        print(json.dumps(reload_source(args.source, ontology=args.ontology), ensure_ascii=False, indent=1))
         return 0
-    resumo = carregar(args.origem, ontologia=args.ontologia)
-    print(json.dumps(resumo, ensure_ascii=False, indent=1))
-    return 0 if resumo["confere"] else 1
+    summary = load(args.source_dir, ontology=args.ontology)
+    print(json.dumps(summary, ensure_ascii=False, indent=1))
+    return 0 if summary["consistent"] else 1
 
 
 if __name__ == "__main__":

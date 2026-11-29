@@ -1,133 +1,134 @@
-"""Aplica um adaptador declarativo (ontology/adapters/*.yaml) a documentos brutos.
+"""Applies a declarative adapter (ontology/adapters/*.yaml) to raw documents.
 
-Não há código por fonte: o adaptador diz que campo traz cada entidade, com que
-normalização, como montar o fato canônico e que pares de entidades viram arestas.
+There is no per-source code: the adapter says which field carries each entity,
+with which normalization, how to build the canonical fact and which entity
+pairs become edges.
 """
 from ontology import normalizations, validate
 
 
-def pegar(doc, caminho):
-    """Valor de um campo por caminho com pontos ("asset.cloud.instance_id"), ou None."""
-    if caminho in doc:
-        return doc[caminho]
-    atual = doc
-    for parte in caminho.split("."):
-        if not isinstance(atual, dict) or parte not in atual:
+def get_path(doc, path):
+    """Value of a field by dotted path ("asset.cloud.instance_id"), or None."""
+    if path in doc:
+        return doc[path]
+    current = doc
+    for part in path.split("."):
+        if not isinstance(current, dict) or part not in current:
             return None
-        atual = atual[parte]
-    return atual
+        current = current[part]
+    return current
 
 
-def por_valor(doc, caminho, valor):
-    partes = caminho.split(".")
-    for parte in partes[:-1]:
-        doc = doc.setdefault(parte, {})
-    doc[partes[-1]] = valor
+def set_path(doc, path, value):
+    parts = path.split(".")
+    for part in parts[:-1]:
+        doc = doc.setdefault(part, {})
+    doc[parts[-1]] = value
 
 
-class IndiceDeEntidades:
-    """Entidades do grafo indexadas por cada função de chave da lista fechada."""
+class EntityIndex:
+    """Graph entities indexed by each key function of the closed list."""
 
-    def __init__(self, nos, tipos):
-        self.tipos = tipos
-        self.nos = {n["id"]: n for n in nos}
-        self.linhagem = {n["id"]: set(validate.ancestors(tipos, n["tipo"])) for n in nos if n["tipo"] in tipos}
-        self.por_chave = {c: {} for c in normalizations.KEY}
-        for n in nos:
-            for nome, funcao in normalizations.KEY.items():
-                chave = funcao(n)
-                if chave:
-                    self.por_chave[nome].setdefault(chave, set()).add(n["id"])
+    def __init__(self, nodes, types):
+        self.types = types
+        self.nodes = {n["id"]: n for n in nodes}
+        self.lineage = {n["id"]: set(validate.ancestors(types, n["tipo"])) for n in nodes if n["tipo"] in types}
+        self.by_key = {c: {} for c in normalizations.KEY}
+        for n in nodes:
+            for name, function in normalizations.KEY.items():
+                key = function(n)
+                if key:
+                    self.by_key[name].setdefault(key, set()).add(n["id"])
 
     @classmethod
-    def de_arquivo(cls, nos, tipos):
-        """A partir de nós no formato de grafo.json ({id, tipo, props})."""
+    def from_file(cls, nodes, types):
+        """From nodes in the grafo.json format ({id, tipo, props})."""
         return cls([{"id": n["id"], "tipo": n["tipo"], "nome": (n.get("props") or {}).get("nome")}
-                    for n in nos], tipos)
+                    for n in nodes], types)
 
     @classmethod
-    def do_grafo(cls, grafo, tipos):
-        linhas = grafo.cypher("MATCH (n:Entidade) RETURN n.id AS id, n.tipo AS tipo, n.nome AS nome")
-        return cls(linhas, tipos)
+    def from_graph(cls, graph, types):
+        rows = graph.cypher("MATCH (n:Entidade) RETURN n.id AS id, n.tipo AS tipo, n.nome AS nome")
+        return cls(rows, types)
 
-    def candidatos(self, bruto, valor, chave, tipo=None):
-        """IDs das entidades cujo chave(entidade) é igual a valor(bruto), do tipo ou de subtipos."""
-        v = normalizations.apply_value(valor, bruto)
+    def candidates(self, raw, value, key, type_=None):
+        """IDs of the entities whose key(entity) equals value(raw), of the type or its subtypes."""
+        v = normalizations.apply_value(value, raw)
         if v is None:
             return []
-        ids = self.por_chave[chave].get(v, ())
-        if tipo:
-            ids = [i for i in ids if tipo in self.linhagem.get(i, ())]
+        ids = self.by_key[key].get(v, ())
+        if type_:
+            ids = [i for i in ids if type_ in self.lineage.get(i, ())]
         return sorted(ids)
 
 
-def resolver_entidades(ad, doc, indice):
-    """{nome local: id} das entidades que casam com exatamente uma entidade, e as falhas."""
-    resolvidas, falhas = {}, []
+def resolve_entities(ad, doc, index):
+    """{local name: id} of the entities that match exactly one entity, and the failures."""
+    resolved, failures = {}, []
     for local, ent in (ad.get("entidades") or {}).items():
-        bruto = pegar(doc, ent["campo"])
-        if bruto is None or isinstance(bruto, (dict, list)):
+        raw = get_path(doc, ent["campo"])
+        if raw is None or isinstance(raw, (dict, list)):
             continue
         norm = ent["normalizacao"]
-        ids = indice.candidatos(bruto, norm["valor"], norm["chave"], ent["tipo"])
+        ids = index.candidates(raw, norm["valor"], norm["chave"], ent["tipo"])
         if len(ids) == 1:
-            resolvidas[local] = ids[0]
+            resolved[local] = ids[0]
         else:
-            falhas.append((ent["campo"], "ambiguo" if ids else "sem_correspondencia", str(bruto)))
-    return resolvidas, falhas
+            failures.append((ent["campo"], "ambiguo" if ids else "sem_correspondencia", str(raw)))
+    return resolved, failures
 
 
-def montar_fato(ad, doc, resolvidas, indice):
-    fato = ad["fato"]
-    saida = {}
-    for destino, origem in (fato.get("campos") or {}).items():
-        if isinstance(origem, dict):
-            bruto = pegar(doc, origem["campo"])
-            valor = (origem.get("valores") or {}).get(bruto, bruto) if bruto is not None else None
+def build_fact(ad, doc, resolved, index):
+    fact = ad["fato"]
+    out = {}
+    for destination, origin in (fact.get("campos") or {}).items():
+        if isinstance(origin, dict):
+            raw = get_path(doc, origin["campo"])
+            value = (origin.get("valores") or {}).get(raw, raw) if raw is not None else None
         else:
-            valor = pegar(doc, origem)
-        if valor is not None:
-            por_valor(saida, destino, valor)
-    for destino, valor in (fato.get("fixos") or {}).items():
-        por_valor(saida, destino, valor)
-    por_valor(saida, "contexto.id", pegar(doc, fato["id"]))
-    por_valor(saida, "contexto.tipo", fato["tipo"])
-    por_valor(saida, "contexto.fonte", ad["fonte"])
-    for local in validate.as_list(fato.get("alvo")):
-        if local in resolvidas:
-            no = indice.nos[resolvidas[local]]
-            por_valor(saida, "contexto.alvo", {"id": no["id"], "tipo": no["tipo"], "nome": no.get("nome")})
+            value = get_path(doc, origin)
+        if value is not None:
+            set_path(out, destination, value)
+    for destination, value in (fact.get("fixos") or {}).items():
+        set_path(out, destination, value)
+    set_path(out, "contexto.id", get_path(doc, fact["id"]))
+    set_path(out, "contexto.tipo", fact["tipo"])
+    set_path(out, "contexto.fonte", ad["fonte"])
+    for local in validate.as_list(fact.get("alvo")):
+        if local in resolved:
+            node = index.nodes[resolved[local]]
+            set_path(out, "contexto.alvo", {"id": node["id"], "tipo": node["tipo"], "nome": node.get("nome")})
             break
-    return saida
+    return out
 
 
-def aplicar(ad, docs, indice, versao, marca=None):
-    """Aplica o adaptador aos documentos brutos.
+def apply(ad, docs, index, version, mark=None):
+    """Applies the adapter to the raw documents.
 
-    marca: propriedades extras para as arestas e os fatos (usada para dados em teste).
-    Devolve (fatos, arestas, pendencias). As pendências agrupam por campo e motivo
-    os valores que não casaram com uma entidade só.
+    mark: extra properties for the edges and the facts (used for data under trial).
+    Returns (facts, edges, pending). The pending items group by field and reason
+    the values that did not match exactly one entity.
     """
-    marca = marca or {}
-    fatos, arestas, pendencias = [], {}, {}
+    mark = mark or {}
+    facts, edges, pending = [], {}, {}
     for doc in docs:
-        resolvidas, falhas = resolver_entidades(ad, doc, indice)
-        for campo, motivo, valor in falhas:
-            pendencias.setdefault(f"{ad['fonte']}:{campo}:{motivo}", set()).add(valor)
+        resolved, failures = resolve_entities(ad, doc, index)
+        for field, reason, value in failures:
+            pending.setdefault(f"{ad['fonte']}:{field}:{reason}", set()).add(value)
         if ad.get("fato"):
-            fato = montar_fato(ad, doc, resolvidas, indice)
-            if marca:
-                fato["contexto"].update({k: v for k, v in marca.items() if k in ("estado_carga", "proposta")})
-            fatos.append(fato)
-        for regra in ad.get("relacoes") or []:
-            if regra["de"] not in resolvidas or regra["para"] not in resolvidas:
+            fact = build_fact(ad, doc, resolved, index)
+            if mark:
+                fact["contexto"].update({k: v for k, v in mark.items() if k in ("estado_carga", "proposta")})
+            facts.append(fact)
+        for rule in ad.get("relacoes") or []:
+            if rule["de"] not in resolved or rule["para"] not in resolved:
                 continue
-            chave = (resolvidas[regra["de"]], regra["rel"], resolvidas[regra["para"]])
-            desde = pegar(doc, regra.get("desde") or "@timestamp") or pegar(doc, "@timestamp")
-            props = {"fonte": ad["fonte"], "desde": desde, "ate": None, "regra": regra["id"],
-                     "proposta": regra.get("proposta"), "ontologia_versao": versao,
-                     **{k: v for k, v in marca.items() if k in ("estado", "proposta")}}
-            atual = arestas.get(chave)
-            if atual is None or (desde and (atual["props"]["desde"] or "") > desde):
-                arestas[chave] = {"de": chave[0], "rel": chave[1], "para": chave[2], "props": props}
-    return fatos, list(arestas.values()), {k: sorted(v) for k, v in sorted(pendencias.items())}
+            key = (resolved[rule["de"]], rule["rel"], resolved[rule["para"]])
+            since = get_path(doc, rule.get("desde") or "@timestamp") or get_path(doc, "@timestamp")
+            props = {"fonte": ad["fonte"], "desde": since, "ate": None, "regra": rule["id"],
+                     "proposta": rule.get("proposta"), "ontologia_versao": version,
+                     **{k: v for k, v in mark.items() if k in ("estado", "proposta")}}
+            current = edges.get(key)
+            if current is None or (since and (current["props"]["desde"] or "") > since):
+                edges[key] = {"de": key[0], "rel": key[1], "para": key[2], "props": props}
+    return facts, list(edges.values()), {k: sorted(v) for k, v in sorted(pending.items())}

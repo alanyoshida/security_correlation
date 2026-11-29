@@ -168,7 +168,7 @@ class Aprovacao(EspacoTemporario):
     def test_falha_no_commit_restaura_os_arquivos(self):
         id_ = self.pendente(proposta_de_mapeamento())
         subprocess.run(["git", "-C", str(self.espaco.raiz), "update-ref", "-d", "HEAD"], check=True)
-        with self.assertRaisesRegex(decisao.Recusa, "commit inicial"):
+        with self.assertRaisesRegex(decisao.Recusa, "initial commit"):
             decisao.aprovar(id_, REVISOR, self.espaco, reprocessar=False)
         self.assertEqual(self.espaco.onde_esta(id_)[0], "pendentes")
         self.assertFalse((self.espaco.adaptadores / "fonte_x.yaml").exists())
@@ -214,7 +214,7 @@ class Aprovacao(EspacoTemporario):
 
 class Git(EspacoTemporario):
     def test_autor_invalido(self):
-        with self.assertRaises(git.ErroDeGit):
+        with self.assertRaises(git.GitError):
             git.commit(self.espaco.raiz, [self.espaco.raiz / "outro.txt"], "x", "sem email")
 
 

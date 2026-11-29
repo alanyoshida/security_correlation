@@ -21,7 +21,7 @@ def medir(valores, indice, tipos_candidatos):
     for valor, chave in normalizations.COMBINATIONS:
         casados = {}
         for v in valores:
-            ids = indice.candidatos(v, valor, chave)
+            ids = indice.candidates(v, valor, chave)
             if ids:
                 casados[v] = ids
         por_combinacao[(valor, chave)] = casados
@@ -30,7 +30,7 @@ def medir(valores, indice, tipos_candidatos):
     for tipo in tipos_candidatos:
         melhor = None
         for ordem, (valor, chave) in enumerate(normalizations.COMBINATIONS):
-            do_tipo = {v: [i for i in ids if tipo in indice.linhagem.get(i, ())]
+            do_tipo = {v: [i for i in ids if tipo in indice.lineage.get(i, ())]
                        for v, ids in por_combinacao[(valor, chave)].items()}
             do_tipo = {v: ids for v, ids in do_tipo.items() if ids}
             unicos = {v: ids[0] for v, ids in do_tipo.items() if len(ids) == 1}

@@ -1,6 +1,6 @@
-"""Clientes mínimos de Neo4j e Elasticsearch, só com a biblioteca padrão.
+"""Minimal Neo4j and Elasticsearch clients, using only the standard library.
 
-As senhas vêm do arquivo .env na raiz do projeto ou do ambiente.
+The passwords come from the .env file at the project root or from the environment.
 """
 import base64
 import json
@@ -9,98 +9,98 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
-def configuracao():
-    """Variáveis do .env, sobrepostas pelas do ambiente."""
-    valores = {}
-    arquivo = RAIZ / ".env"
-    if arquivo.exists():
-        for linha in arquivo.read_text(encoding="utf-8").splitlines():
-            linha = linha.strip()
-            if linha and not linha.startswith("#") and "=" in linha:
-                chave, valor = linha.split("=", 1)
-                valores[chave.strip()] = valor.strip()
-    valores.update({k: v for k, v in os.environ.items() if k in valores or k.startswith(("NEO4J_", "ELASTIC_"))})
-    return valores
+def config():
+    """Variables from .env, overridden by the environment."""
+    values = {}
+    env_file = ROOT / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip()
+    values.update({k: v for k, v in os.environ.items() if k in values or k.startswith(("NEO4J_", "ELASTIC_"))})
+    return values
 
 
-class ErroDeArmazenamento(RuntimeError):
+class StoreError(RuntimeError):
     pass
 
 
-def _requisicao(url, usuario, senha, metodo="GET", corpo=None, tipo="application/json"):
-    dados = None
-    if corpo is not None:
-        dados = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode("utf-8")
-    req = urllib.request.Request(url, data=dados, method=metodo)
-    credencial = base64.b64encode(f"{usuario}:{senha}".encode()).decode()
-    req.add_header("Authorization", f"Basic {credencial}")
-    req.add_header("Content-Type", tipo)
+def _request(url, user, password, method="GET", body=None, content_type="application/json"):
+    data = None
+    if body is not None:
+        data = body if isinstance(body, bytes) else json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method=method)
+    credential = base64.b64encode(f"{user}:{password}".encode()).decode()
+    req.add_header("Authorization", f"Basic {credential}")
+    req.add_header("Content-Type", content_type)
     try:
-        with urllib.request.urlopen(req, timeout=30) as resposta:
-            return json.loads(resposta.read().decode("utf-8") or "{}")
+        with urllib.request.urlopen(req, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as e:
-        raise ErroDeArmazenamento(f"{metodo} {url}: HTTP {e.code} {e.read().decode('utf-8')[:400]}") from e
+        raise StoreError(f"{method} {url}: HTTP {e.code} {e.read().decode('utf-8')[:400]}") from e
     except urllib.error.URLError as e:
-        raise ErroDeArmazenamento(f"{metodo} {url}: {e.reason}") from e
+        raise StoreError(f"{method} {url}: {e.reason}") from e
 
 
-class Grafo:
-    """Neo4j pela API HTTP de transações."""
+class Graph:
+    """Neo4j through the HTTP transaction API."""
 
-    def __init__(self, url=None, usuario="neo4j", senha=None):
-        cfg = configuracao()
+    def __init__(self, url=None, user="neo4j", password=None):
+        cfg = config()
         self.url = (url or cfg.get("NEO4J_URL") or "http://127.0.0.1:7474").rstrip("/")
-        self.usuario = usuario
-        self.senha = senha or cfg.get("NEO4J_PASSWORD", "")
-        self.consultas = 0
+        self.user = user
+        self.password = password or cfg.get("NEO4J_PASSWORD", "")
+        self.queries = 0
 
-    def cypher(self, consulta, **parametros):
-        """Executa uma consulta e devolve as linhas como dicionários."""
-        self.consultas += 1
-        corpo = {"statements": [{"statement": consulta, "parameters": parametros}]}
-        resposta = _requisicao(f"{self.url}/db/neo4j/tx/commit", self.usuario, self.senha, "POST", corpo)
-        if resposta.get("errors"):
-            raise ErroDeArmazenamento(f"Cypher: {resposta['errors'][0]['message']}")
-        resultado = resposta["results"][0]
-        return [dict(zip(resultado["columns"], linha["row"])) for linha in resultado["data"]]
+    def cypher(self, query, **parameters):
+        """Runs a query and returns the rows as dictionaries."""
+        self.queries += 1
+        body = {"statements": [{"statement": query, "parameters": parameters}]}
+        response = _request(f"{self.url}/db/neo4j/tx/commit", self.user, self.password, "POST", body)
+        if response.get("errors"):
+            raise StoreError(f"Cypher: {response['errors'][0]['message']}")
+        result = response["results"][0]
+        return [dict(zip(result["columns"], row["row"])) for row in result["data"]]
 
 
-class Fatos:
-    """Elasticsearch pela API REST."""
+class Facts:
+    """Elasticsearch through the REST API."""
 
-    def __init__(self, url=None, usuario="elastic", senha=None):
-        cfg = configuracao()
+    def __init__(self, url=None, user="elastic", password=None):
+        cfg = config()
         self.url = (url or cfg.get("ELASTIC_URL") or "http://127.0.0.1:9200").rstrip("/")
-        self.usuario = usuario
-        self.senha = senha or cfg.get("ELASTIC_PASSWORD", "")
-        self.consultas = 0
+        self.user = user
+        self.password = password or cfg.get("ELASTIC_PASSWORD", "")
+        self.queries = 0
 
-    def chamar(self, metodo, caminho, corpo=None, tipo="application/json"):
-        return _requisicao(f"{self.url}/{caminho.lstrip('/')}", self.usuario, self.senha, metodo, corpo, tipo)
+    def call(self, method, path, body=None, content_type="application/json"):
+        return _request(f"{self.url}/{path.lstrip('/')}", self.user, self.password, method, body, content_type)
 
-    def buscar(self, indice, corpo):
-        self.consultas += 1
-        return self.chamar("POST", f"{indice}/_search", corpo)
+    def search(self, index, body):
+        self.queries += 1
+        return self.call("POST", f"{index}/_search", body)
 
-    def gravar_em_lote(self, indice, documentos, campo_id, sem_campos=()):
-        """campo_id: caminho com pontos até o ID, ou função que recebe o documento."""
-        linhas = []
-        for doc in documentos:
-            if callable(campo_id):
-                id_ = campo_id(doc)
+    def bulk_write(self, index, documents, id_field, skip_fields=()):
+        """id_field: dotted path to the ID, or a function that receives the document."""
+        lines = []
+        for doc in documents:
+            if callable(id_field):
+                id_ = id_field(doc)
             else:
                 id_ = doc
-                for parte in campo_id.split("."):
-                    id_ = id_[parte]
-            corpo = {k: v for k, v in doc.items() if k not in sem_campos}
-            linhas.append(json.dumps({"index": {"_index": indice, "_id": id_}}))
-            linhas.append(json.dumps(corpo, ensure_ascii=False))
-        corpo = ("\n".join(linhas) + "\n").encode("utf-8")
-        resposta = self.chamar("POST", "_bulk?refresh=true", corpo, tipo="application/x-ndjson")
-        if resposta.get("errors"):
-            primeiro = next(i for i in resposta["items"] if i["index"].get("error"))
-            raise ErroDeArmazenamento(f"bulk em {indice}: {primeiro['index']['error']}")
-        return len(documentos)
+                for part in id_field.split("."):
+                    id_ = id_[part]
+            body = {k: v for k, v in doc.items() if k not in skip_fields}
+            lines.append(json.dumps({"index": {"_index": index, "_id": id_}}))
+            lines.append(json.dumps(body, ensure_ascii=False))
+        body = ("\n".join(lines) + "\n").encode("utf-8")
+        response = self.call("POST", "_bulk?refresh=true", body, content_type="application/x-ndjson")
+        if response.get("errors"):
+            first = next(i for i in response["items"] if i["index"].get("error"))
+            raise StoreError(f"bulk into {index}: {first['index']['error']}")
+        return len(documents)
