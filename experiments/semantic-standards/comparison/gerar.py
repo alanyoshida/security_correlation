@@ -16,7 +16,7 @@ sys.path.insert(0, str(AQUI.parent.parent.parent))
 import extensao  # noqa: E402
 import gerar_linkml_ext  # noqa: E402
 from gerar_linkml import classe_rel  # noqa: E402
-from ontologia import validar  # noqa: E402
+from ontology import validate as validar  # noqa: E402
 
 BANCO = {"graph": "grafo", "facts": "fatos", "events": "eventos"}
 ARESTA = {"source": "fonte", "since": "desde", "until": "ate", "confidence": "confianca"}

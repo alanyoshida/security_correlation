@@ -13,7 +13,7 @@ import gerar_ontologia
 from gerar_linkml import classe_rel
 from nomes import AQUI, ARMAZENAMENTOS, tipo_en
 
-SAIDA = AQUI / "ontologia" / "security-ext.linkml.yaml"
+SAIDA = AQUI / "ontology" / "security-ext.linkml.yaml"
 MARCADOR = "  # --- Approved by proposal ---"
 CABECALHO = """# Security Context Graph ontology, in LinkML with our extension.
 # Generated from ontologia/ontologia.yaml. The extension vocabulary (the annotations

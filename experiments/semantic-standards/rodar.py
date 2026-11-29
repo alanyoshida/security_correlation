@@ -22,7 +22,7 @@ import validadores as V
 from nomes import AQUI, NS, PROJETO, SEMENTE
 
 SEC = rdflib.Namespace(NS)
-RES = AQUI / "resultados"
+RES = AQUI / "results"
 VALIDADORES = [("V0", V.v0), ("V1", V.v1), ("V2", V.v2), ("V3", V.v3), ("V4a", V.v4a), ("V4b", V.v4b)]
 
 
@@ -51,7 +51,7 @@ def h1(onto):
 
 def h2(onto):
     """Lê security.ttl e reconstrói tipos e relações com os nomes originais (rótulo @pt)."""
-    g = rdflib.Graph().parse(AQUI / "ontologia" / "security.ttl")
+    g = rdflib.Graph().parse(AQUI / "ontology" / "security.ttl")
     pt = {s: str(o) for s, o in g.subject_objects(RDFS.label) if o.language == "pt"}
     arm = {SEC.Graph: "grafo", SEC.Facts: "fatos", SEC.Events: "eventos"}
 
@@ -160,7 +160,7 @@ PREFIXOS = f"PREFIX sec: <{NS}> PREFIX rdf: <{RDF}> PREFIX xsd: <http://www.w3.o
 def h5(grafo, lote):
     import pyoxigraph as ox
     import pyshacl
-    cen = json.loads((PROJETO / "dados/sintetico/cenario.json").read_text(encoding="utf-8"))
+    cen = json.loads((PROJETO / "data/synthetic/cenario.json").read_text(encoding="utf-8"))
     rede, ip = cen["esperado"]["rede"], cen["ip"]
     perguntas = [("alerta", cen["quando"], [cen["esperado"]["recurso"]]),
                  ("antes", cen["armadilhas"]["antes"]["quando"], [cen["armadilhas"]["antes"]["recurso"]]),
@@ -185,7 +185,7 @@ def h5(grafo, lote):
         saida[forma] = {"triplas": len(g), "lida_por_rdflib": True, "consulta_temporal": respostas,
                         "ligacoes_recuperadas_de_237": contagem}
     saida["reificacao"]["shacl_core_pega_ligacao_sem_fonte"] = bool(V.v2(sem_fonte, None))
-    regras_n = rdflib.Graph().parse(AQUI / "ontologia" / "shapes-nary.ttl")
+    regras_n = rdflib.Graph().parse(AQUI / "ontology" / "shapes-nary.ttl")
     saida["naria"]["shacl_core_pega_ligacao_sem_fonte"] = not pyshacl.validate(
         V.para_rdf(sem_fonte, "naria"), shacl_graph=regras_n)[0]
     saida["naria"]["shacl_core_aprova_controle"] = pyshacl.validate(V.para_rdf(grafo, "naria"), shacl_graph=regras_n)[0]
@@ -234,8 +234,8 @@ def h6():
         textos = [p.read_text(encoding="utf-8") for p in caminhos]
         return {"linhas": sum(t.count("\n") for t in textos), "caracteres": sum(len(t) for t in textos)}
 
-    o = AQUI / "ontologia"
-    yaml_ = medida(PROJETO / "ontologia/ontologia.yaml")
+    o = AQUI / "ontology"
+    yaml_ = medida(AQUI / "ontology/project-ontology-0.1.0.yaml")
     partes = {"yaml": yaml_, "turtle_vocabulario": medida(o / "security.ttl"),
               "shacl_core": medida(o / "shapes-core.ttl"), "shacl_sparql": medida(o / "shapes-sparql.ttl"),
               "turtle_mais_shacl": medida(o / "security.ttl", o / "shapes-core.ttl", o / "shapes-sparql.ttl")}
@@ -263,8 +263,8 @@ def h7(grafo, onto):
 
 def h8():
     comentarios = lambda t: sum(1 for l in t.splitlines() if l.strip().startswith("#"))
-    ttl = (AQUI / "ontologia/security.ttl").read_text(encoding="utf-8")
-    yml = (PROJETO / "ontologia/ontologia.yaml").read_text(encoding="utf-8")
+    ttl = (AQUI / "ontology/security.ttl").read_text(encoding="utf-8")
+    yml = (AQUI / "ontology/project-ontology-0.1.0.yaml").read_text(encoding="utf-8")
     g = rdflib.Graph().parse(data=ttl, format="turtle")
     g.add((SEC.linksComputeDatabase, RDF.type, OWL.ObjectProperty))
     ttl_lib = g.serialize(format="turtle")
@@ -291,7 +291,7 @@ def main():
     RES.mkdir(exist_ok=True)
     gerar_ontologia.main()
     onto = gerar_ontologia.carregar()
-    grafo = json.loads((AQUI / "dados/grafo_completo.json").read_text(encoding="utf-8"))
+    grafo = json.loads((AQUI / "data/grafo_completo.json").read_text(encoding="utf-8"))
     lote = mutantes.gerar(grafo, onto)
     r = {
         "ambiente": {"python": platform.python_version(), "semente": SEMENTE,

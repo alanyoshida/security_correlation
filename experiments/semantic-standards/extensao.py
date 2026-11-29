@@ -13,7 +13,7 @@ import yaml
 from gerar_linkml import classe_rel
 from nomes import AQUI, tipo_en
 
-EXTENSAO = AQUI / "ontologia" / "extension.linkml.yaml"
+EXTENSAO = AQUI / "ontology" / "extension.linkml.yaml"
 MARCADOR = "  # --- Approved by proposal ---"
 INFRA = {"Entity", "Relationship", "GraphRelationship", "FactRelationship", "Container"}
 _validador = []

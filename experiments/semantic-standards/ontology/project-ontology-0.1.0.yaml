@@ -1,0 +1,211 @@
+# Ontologia do Grafo de Contexto de Segurança
+#
+# Contrato único entre adaptadores, armazenamentos e agente. Fala de conceitos,
+# não de fornecedores. Decisões e motivos: openspec/changes/spike-grafo-de-contexto/design.md
+#
+# Validar com:  python3 ontologia/validar.py
+
+versao: 0.1.0
+
+# Onde cada coisa mora.
+armazenamentos:
+  grafo: Neo4j. Topologia, ou seja, entidades e as relações entre elas.
+  fatos: Elastic. Documentos volumosos, ligados ao grafo pelo ID canônico.
+  eventos: Google SecOps. Consultado ao vivo, nunca copiado.
+
+# Toda relação do grafo carrega estas propriedades. Nada é apagado: o que deixa
+# de valer ganha data de fim.
+propriedades_de_aresta:
+  fonte: Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).
+  desde: Início da validade.
+  ate: Fim da validade. Vazio enquanto valer.
+  confianca: De 0 a 1. Obrigatória quando a fonte é "inferido".
+
+# Como o valor de um observável vira uma entidade. Sobe-se um degrau por vez.
+# Ligação inferida nunca entra como fato.
+escada_de_correlacao:
+  - id_exato
+  - nome_normalizado
+  - semelhanca_de_texto_no_mesmo_escopo
+  - embedding_apenas_candidatos
+  - confirmacao_humana
+
+tipos:
+  # --- Recursos ---------------------------------------------------------
+  Recurso:
+    abstrato: true
+    armazenamento: grafo
+    chave: id_provedor
+    descricao: >
+      Qualquer coisa provisionada em cloud. A chave é o ID nativo do provedor
+      (ARN na AWS, nome completo de recurso no GCP, resource ID no Azure),
+      sempre junto de cloud.provider.
+  Computacao: {pai: Recurso, abstrato: true}
+  MaquinaVirtual: {pai: Computacao}
+  Workload:
+    pai: Computacao
+    descricao: Carga em Kubernetes (deployment, statefulset) e seus pods.
+  Funcao: {pai: Computacao, descricao: Serverless.}
+  Cluster: {pai: Computacao}
+  Dados: {pai: Recurso, abstrato: true}
+  Banco: {pai: Dados}
+  Bucket: {pai: Dados}
+  Rede: {pai: Recurso}
+
+  # --- Identidades ------------------------------------------------------
+  Identidade:
+    abstrato: true
+    armazenamento: grafo
+    chave: id_provedor
+  IdentidadeHumana: {pai: Identidade}
+  IdentidadeDeWorkload:
+    pai: Identidade
+    descricao: Role, service account, service principal, managed identity.
+  Credencial:
+    armazenamento: grafo
+    chave: id_da_credencial
+    descricao: Chave de acesso, chave de service account, segredo de cliente.
+
+  # --- Organização ------------------------------------------------------
+  Escopo:
+    armazenamento: grafo
+    chave: id_provedor
+    descricao: >
+      Contêiner da hierarquia do provedor. O atributo "nivel" diz qual:
+      organizacao, agrupador (pasta, OU, grupo de gestão) ou
+      escopo (conta, projeto, assinatura).
+  BU:
+    armazenamento: grafo
+    chave: codigo_bu
+    descricao: Unidade de negócio.
+  Responsavel:
+    armazenamento: grafo
+    chave: email_ou_id_do_time
+    descricao: Pessoa ou time dono de algo.
+
+  # --- Código -----------------------------------------------------------
+  Repo: {armazenamento: grafo, chave: url_canonica}
+  Imagem:
+    armazenamento: grafo
+    chave: digest
+    descricao: Imagem de container. A chave é o digest, nunca a tag.
+  Servico:
+    armazenamento: grafo
+    chave: nome_do_servico
+    descricao: Agrupamento lógico de recursos e repositórios.
+
+  # --- Rede observável --------------------------------------------------
+  EnderecoRede:
+    armazenamento: grafo
+    chave: rede_e_valor
+    descricao: >
+      IP ou hostname dentro de uma rede (VPC, VNet). A chave é "rede/valor",
+      porque IPs privados se repetem entre redes. O vínculo com o recurso é
+      sempre temporal.
+
+  # --- Fatos (Elastic) --------------------------------------------------
+  # "indice" é o índice do Elastic. O documento guarda os IDs dos alvos em
+  # contexto.alvo.id, que é por onde a busca filtra.
+  Achado:
+    abstrato: true
+    armazenamento: fatos
+    indice: achados
+    chave: id_na_fonte
+  AchadoDeCodigo: {pai: Achado, descricao: SAST e SCA.}
+  AchadoDePostura: {pai: Achado, descricao: CSPM.}
+  VulnDeInfra: {pai: Achado, descricao: Vulnerabilidade em host ou imagem.}
+  Incidente: {armazenamento: fatos, indice: incidentes, chave: id_do_incidente}
+  Risco: {armazenamento: fatos, indice: riscos, chave: id_do_risco}
+
+relacoes:
+  # --- Grafo ------------------------------------------------------------
+  - nome: AUTENTICA_COMO
+    de: [Credencial]
+    para: [Identidade]
+    descricao: A credencial pertence a esta identidade.
+  - nome: PODE_ASSUMIR
+    de: [Identidade]
+    para: [Identidade]
+    descricao: Assunção de role, impersonation, delegação.
+  - nome: ACESSA
+    de: [Identidade]
+    para: [Recurso]
+    atributos: [nivel]   # leitura, escrita, administracao
+    descricao: Permissão efetiva. É o raio de impacto de uma identidade.
+  - nome: ESTA_EM
+    de: [Recurso, Identidade]
+    para: [Escopo]
+  - nome: FILHO_DE
+    de: [Escopo]
+    para: [Escopo]
+    transitiva: true
+  - nome: PERTENCE_A
+    de: [Recurso, Escopo, Imagem, Repo]
+    para: [BU]
+    atributos: [nivel_de_origem]
+  - nome: TEM_DONO
+    de: [Recurso, Escopo, Imagem, Repo, Servico]
+    para: [Responsavel]
+    atributos: [nivel_de_origem]
+  - nome: EXECUTA
+    de: [Computacao]
+    para: [Imagem]
+  - nome: RODA_EM
+    de: [Workload]
+    para: [Cluster]
+  - nome: USA_IDENTIDADE
+    de: [Computacao]
+    para: [Identidade]
+    descricao: >
+      Identidade com que a computação age (instance profile, service account
+      do workload). É por ela que uma máquina comprometida alcança outros recursos.
+  - nome: CONSTRUIDA_DE
+    de: [Imagem]
+    para: [Repo]
+    descricao: Vem das labels OCI de origem gravadas pelo pipeline.
+  - nome: PARTE_DE
+    de: [Recurso, Repo]
+    para: [Servico]
+  - nome: TEM_ENDERECO
+    de: [Recurso]
+    para: [EnderecoRede]
+    descricao: Sempre com desde e ate. IP de pod dura minutos.
+
+  # --- Fatos ligados por ID (o documento no Elastic guarda o ID do alvo) -
+  - nome: AFETA
+    de: [Achado]
+    para: [Recurso, Repo, Imagem]
+    armazenamento: fatos
+  - nome: ENVOLVE
+    de: [Incidente]
+    para: [Identidade, Credencial, Recurso, EnderecoRede]
+    armazenamento: fatos
+  - nome: REFERE_SE_A
+    de: [Risco]
+    para: [BU, Servico, Recurso]
+    armazenamento: fatos
+
+  # --- Aprovadas por proposta ---
+  # Relações acrescentadas pela aprovação de propostas da descoberta (descoberta/decisao.py).
+  # A ferramenta acrescenta cada uma logo abaixo desta linha; o histórico fica em historico.yaml.
+
+# Atributos resolvidos em cascata: recurso, escopo, agrupador, organização.
+# O resultado guarda de qual nível veio.
+atributos_herdaveis:
+  niveis_de_origem: [direto, escopo, agrupador, organizacao, execucao]
+  atributos: [dono, bu, ambiente, criticidade, classificacao_de_dados]
+  regras:
+    - O mais específico vence.
+    - Cada atributo sobe a hierarquia por conta própria.
+    - >
+      Imagem e Repo herdam dos recursos que executam o código (nível execucao).
+      Valores divergentes são todos mantidos.
+    - Nome de recurso é casado dentro do escopo (escopo + nome).
+    - O nível "organizacao" vale só como contato de último recurso.
+    - O que não resolve vai para a lista de pendências.
+
+# Camada semântica: cada termo é definido uma vez. Ainda por definir com o time.
+definicoes:
+  achado_critico: a_definir
+  recurso_exposto: a_definir
+  incidente_ativo: a_definir

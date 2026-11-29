@@ -49,21 +49,21 @@ def carregar(db, grafo, tipos):
 
 
 def main():
-    db = Grafo(URL, "neo4j", (AQUI / "dados/senha-n10s.txt").read_text().strip())
+    db = Grafo(URL, "neo4j", (AQUI / "data/senha-n10s.txt").read_text().strip())
     onto = gerar_ontologia.carregar()
-    grafo = json.loads((AQUI / "dados/grafo_completo.json").read_text(encoding="utf-8"))
+    grafo = json.loads((AQUI / "data/grafo_completo.json").read_text(encoding="utf-8"))
     info = {"neo4j": db.cypher("CALL dbms.components() YIELD versions, edition RETURN versions[0] AS v, edition")[0],
             "procedimentos_n10s": db.cypher(
                 "SHOW PROCEDURES YIELD name WHERE name STARTS WITH 'n10s' RETURN count(*) AS n")[0]["n"]}
     db.cypher("CREATE INDEX entity_id IF NOT EXISTS FOR (n:Entity) ON (n.id)")
     # Num grafo que não veio de RDF, o plugin recusa o namespace da ontologia e exige este.
     local = lambda t: t.replace(NS, "neo4j://graph.schema#")
-    regras = local((AQUI / "ontologia/shapes-n10s.ttl").read_text(encoding="utf-8"))
+    regras = local((AQUI / "ontology/shapes-n10s.ttl").read_text(encoding="utf-8"))
     importadas = db.cypher("CALL n10s.validation.shacl.import.inline($ttl, 'Turtle') YIELD target, propertyOrRelationshipPath, param "
                            "RETURN count(*) AS n", ttl=regras)[0]["n"]
     info["restricoes_importadas"] = importadas
     # As regras completas (com sh:or, sh:lessThan, sh:sparql e rdf:Statement) para ver o que o plugin aceita.
-    completas = local((AQUI / "ontologia/shapes-core.ttl").read_text(encoding="utf-8"))
+    completas = local((AQUI / "ontology/shapes-core.ttl").read_text(encoding="utf-8"))
     matriz, exemplos, t0 = {}, {}, time.perf_counter()
     for classe, k, g in mutantes.gerar(grafo, onto):
         carregar(db, g, onto["tipos"])
@@ -96,7 +96,7 @@ def main():
               "alarmes_falsos": sum(matriz[c]["reprovados"] for c in matriz if c.startswith("N")),
               "controles": sum(matriz[c]["total"] for c in matriz if c.startswith("N"))}
     saida = {"ambiente": info, "matriz": matriz, "resumo": resumo, "exemplos": exemplos}
-    (AQUI / "resultados/n10s.json").write_text(json.dumps(saida, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (AQUI / "results/n10s.json").write_text(json.dumps(saida, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({"ambiente": info, "resumo": resumo}, ensure_ascii=False, indent=1))
 
 

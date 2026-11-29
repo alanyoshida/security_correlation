@@ -8,7 +8,7 @@ from rdflib import RDF, XSD, Literal, Namespace, URIRef
 from nomes import AQUI, NS, prop_en, rel_en, tipo_en
 
 SEC = Namespace(NS)
-ONT = AQUI / "ontologia"
+ONT = AQUI / "ontology"
 ERRO_OWL = URIRef("http://www.daml.org/2002/03/agents/agent-ont#ErrorMessage")
 
 

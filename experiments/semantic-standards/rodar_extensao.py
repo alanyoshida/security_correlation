@@ -30,12 +30,12 @@ from gerar_linkml import classe_rel
 from nomes import AQUI, PROJETO, SEMENTE, tipo_en
 
 sys.path.insert(0, str(PROJETO))
-from ontologia import validar  # noqa: E402  (validador do projeto, só leitura)
+from ontology import validate as validar  # noqa: E402  (validador do projeto, só leitura)
 
 ESQUEMA = gerar_linkml_ext.SAIDA
-ARQUIVOS = AQUI / "ontologia" / "files.linkml.yaml"
+ARQUIVOS = AQUI / "ontology" / "files.linkml.yaml"
 BIN = AQUI / ".venv" / "bin"
-YAML_DO_PROJETO = PROJETO / "ontologia" / "ontologia.yaml"
+YAML_DO_PROJETO = AQUI / "ontology" / "project-ontology-0.1.0.yaml"
 
 
 def linhas_de_codigo(fonte):
@@ -263,7 +263,7 @@ def x1s(onto):
 # --- X2: edição automática ------------------------------------------------------------
 def funcoes_do_projeto():
     """editar_ontologia e o que ela usa, tirados do arquivo do projeto sem importar o módulo."""
-    fonte = (PROJETO / "descoberta" / "decisao.py").read_text(encoding="utf-8")
+    fonte = (PROJETO / "discovery" / "decision.py").read_text(encoding="utf-8")
     arvore = ast.parse(fonte)
     quero = {"MARCADOR", "Recusa", "subir_versao", "editar_ontologia"}
     nos = [n for n in arvore.body if getattr(n, "name", None) in quero
@@ -303,7 +303,7 @@ def sem_relacao_no_yaml(texto, nome):
 def x2(onto):
     editar_yaml, linhas_atual = funcoes_do_projeto()
     original = YAML_DO_PROJETO.read_text(encoding="utf-8")
-    proposta = yaml.safe_load((PROJETO / "propostas/pendentes/rel-331ea75f07.yaml").read_text(encoding="utf-8"))
+    proposta = yaml.safe_load((PROJETO / "proposals/pending/rel-331ea75f07.yaml").read_text(encoding="utf-8"))
     casos = []
     for r in onto["relacoes"]:
         sem = {**onto, "relacoes": [x for x in onto["relacoes"] if x["nome"] != r["nome"]]}
@@ -356,9 +356,9 @@ def x3(onto):
 
     def erros_com(o):
         saida = {"ontologia": validar.validar_ontologia(o)}
-        for caminho in sorted((PROJETO / "ontologia/padroes").glob("*.yaml")):
+        for caminho in sorted((PROJETO / "ontology/patterns").glob("*.yaml")):
             saida[caminho.name] = validar.validar_padrao(o, yaml.safe_load(caminho.read_text(encoding="utf-8")), caminho.name)
-        for caminho in sorted((PROJETO / "ontologia/adaptadores").glob("*.yaml")):
+        for caminho in sorted((PROJETO / "ontology/adapters").glob("*.yaml")):
             saida[caminho.name] = validar.validar_adaptador(o, yaml.safe_load(caminho.read_text(encoding="utf-8")), caminho.name)
         return saida
     com_original, com_lido = erros_com(onto), erros_com(lido)
@@ -381,13 +381,13 @@ def x4():
     from linkml.validator import Validator
     from linkml.validator.plugins import JsonschemaValidationPlugin
     v = Validator(str(ARQUIVOS), validation_plugins=[JsonschemaValidationPlugin(closed=True)])
-    grupos = (("adaptador", "ontologia/adaptadores/*.yaml", "Adapter", {"entidades"}),
-              ("padrao", "ontologia/padroes/*.yaml", "Pattern", set()),
-              ("proposta", "propostas/*/*.yaml", "Proposal", set()))
+    grupos = (("adaptador", "ontology/adapters/*.yaml", "Adapter", {"entidades"}),
+              ("padrao", "ontology/patterns/*.yaml", "Pattern", set()),
+              ("proposta", "proposals/*/*.yaml", "Proposal", set()))
     saida = {"lint": [f"{p.level}: {p.message}"[:160] for p in Linter().lint(str(ARQUIVOS))],
              "linhas_do_esquema": linhas_de_codigo(ARQUIVOS.read_text(encoding="utf-8"))}
     for nome, padrao, classe, mapas_por_nome in grupos:
-        arquivos = [f for f in sorted(glob.glob(str(PROJETO / padrao))) if Path(f).name != "relatorio.yaml"]
+        arquivos = [f for f in sorted(glob.glob(str(PROJETO / padrao))) if Path(f).name != "report.yaml"]
         aceitos, mutantes, rejeitados, escaparam = 0, 0, 0, []
         for f in arquivos:
             d = yaml.safe_load(Path(f).read_text(encoding="utf-8"))
@@ -478,7 +478,7 @@ def x5(onto):
     tam = {"tipo": {"yaml": list(blocos(yml, "tipos", r"^  (\w+):").values()), "linkml": [v for k, v in cls.items() if k in en_tipos]},
            "relacao": {"yaml": list(blocos(yml, "relacoes", r"^  - nome: (\w+)").values()),
                        "linkml": [v for k, v in cls.items() if k in en_rels]}}
-    gerados = AQUI / "resultados" / "linkml-ext"
+    gerados = AQUI / "results" / "linkml-ext"
     gerados.mkdir(parents=True, exist_ok=True)
     geradores = {}
     for g in ("owl", "shacl", "json-schema"):
@@ -507,11 +507,11 @@ def x5l3(onto):
     import mutantes
     import rodar_linkml
     rodar_linkml.ESQUEMA = ESQUEMA
-    rodar_linkml.GERADOS = AQUI / "resultados" / "linkml-ext"
-    grafo = json.loads((AQUI / "dados/grafo_completo.json").read_text(encoding="utf-8"))
+    rodar_linkml.GERADOS = AQUI / "results" / "linkml-ext"
+    grafo = json.loads((AQUI / "data/grafo_completo.json").read_text(encoding="utf-8"))
     l5 = rodar_linkml.l5(onto)
     l3 = rodar_linkml.l3(mutantes.gerar(grafo, onto))
-    anterior = json.loads((AQUI / "resultados/linkml.json").read_text(encoding="utf-8"))["L3"]
+    anterior = json.loads((AQUI / "results/linkml.json").read_text(encoding="utf-8"))["L3"]
     return {"L5": l5, "resumo": l3["resumo"], "classes_detectadas_por_V6_ou_V7": l3["classes_detectadas_por_V6_ou_V7"],
             "matriz_igual_a_do_segundo_teste": l3["matriz"] == anterior["matriz"]}
 
@@ -519,7 +519,7 @@ def x5l3(onto):
 def main():
     gerar_linkml_ext.main()
     onto = gerar_ontologia.carregar()
-    caminho = AQUI / "resultados/extensao.json"
+    caminho = AQUI / "results/extensao.json"
     pedidas = set(sys.argv[1:])
     r = json.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else {}
     r["ambiente"] = {"bibliotecas": {p: versoes.version(p) for p in ("linkml", "linkml-runtime", "PyYAML", "jsonschema")},

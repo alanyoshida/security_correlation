@@ -15,7 +15,7 @@ import yaml
 
 from nomes import AQUI, ARMAZENAMENTOS, NS, PROJETO, prop_en, rel_en, tipo_en
 
-SAIDA = AQUI / "ontologia"
+SAIDA = AQUI / "ontology"
 PREFIXOS = f"""@prefix sec:  <{NS}> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -33,7 +33,7 @@ def texto(valor):
 
 
 def carregar():
-    return yaml.safe_load((PROJETO / "ontologia" / "ontologia.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((AQUI / "ontology" / "project-ontology-0.1.0.yaml").read_text(encoding="utf-8"))
 
 
 def uniao(tipos):

@@ -12,7 +12,7 @@ import yaml
 import gerar_ontologia
 from nomes import AQUI, ARMAZENAMENTOS, NS, prop_en, rel_en, tipo_en
 
-SAIDA = AQUI / "ontologia" / "security.linkml.yaml"
+SAIDA = AQUI / "ontology" / "security.linkml.yaml"
 
 
 def snake(nome):

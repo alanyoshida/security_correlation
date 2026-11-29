@@ -23,8 +23,8 @@ from gerar_linkml import classe_rel, prop
 from nomes import AQUI, NS, PROJETO, tipo_en
 
 SEC = Namespace(NS)
-ESQUEMA = AQUI / "ontologia" / "security.linkml.yaml"
-GERADOS = AQUI / "resultados" / "linkml"
+ESQUEMA = AQUI / "ontology" / "security.linkml.yaml"
+GERADOS = AQUI / "results" / "linkml"
 BIN = AQUI / ".venv" / "bin"
 
 
@@ -200,7 +200,7 @@ def l3(lote):
 def l4():
     def medida(texto):
         return {"linhas": texto.count("\n"), "caracteres": len(texto)}
-    yml = (PROJETO / "ontologia/ontologia.yaml").read_text(encoding="utf-8")
+    yml = (AQUI / "ontology/project-ontology-0.1.0.yaml").read_text(encoding="utf-8")
     lk = ESQUEMA.read_text(encoding="utf-8")
     compacto = yaml.safe_dump(yaml.safe_load(lk), allow_unicode=True, sort_keys=False, width=110,
                               default_flow_style=None)
@@ -247,9 +247,9 @@ def l6(grafo):
 def main():
     gerar_linkml.main()
     onto = gerar_ontologia.carregar()
-    grafo = json.loads((AQUI / "dados/grafo_completo.json").read_text(encoding="utf-8"))
+    grafo = json.loads((AQUI / "data/grafo_completo.json").read_text(encoding="utf-8"))
     lote = mutantes.gerar(grafo, onto)
-    caminho = AQUI / "resultados/linkml.json"
+    caminho = AQUI / "results/linkml.json"
     so = set(sys.argv[1:])
     r = json.loads(caminho.read_text(encoding="utf-8")) if so else {}
     r["ambiente"] = {"bibliotecas": {p: versoes.version(p) for p in ("linkml", "linkml-runtime", "pyshacl", "rdflib", "jsonschema")},

@@ -48,7 +48,7 @@ def validar(dados, regras):
 
 def main():
     onto = gerar_ontologia.carregar()
-    grafo = json.loads((AQUI / "dados/grafo_completo.json").read_text(encoding="utf-8"))
+    grafo = json.loads((AQUI / "data/grafo_completo.json").read_text(encoding="utf-8"))
     lote = mutantes.gerar(grafo, onto)
     # ligação de endereço sem fonte
     defeituoso = json.loads(json.dumps(grafo))
@@ -62,7 +62,7 @@ def main():
     saida["D06_dez_mutantes_forma_B"] = sum(
         1 for c, _, g in lote if c == "D06"
         and validar(V.para_turtle12(g), REGRAS["B_shacl2017_alvo_no_reificador"]).get("conforme") is False)
-    (AQUI / "resultados/rudof.json").write_text(json.dumps(saida, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (AQUI / "results/rudof.json").write_text(json.dumps(saida, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(saida, ensure_ascii=False, indent=1))
 
 
