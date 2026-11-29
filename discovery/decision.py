@@ -16,7 +16,8 @@ from context import git
 from context.load import reload_source
 from discovery import proposals, trial
 from discovery.workspace import Workspace, write_yaml
-from ontology import language, validate
+from cogl import language
+from ontology import validate
 
 MARKER = "  # --- Approved by proposal ---"
 RELATIONSHIP_NAME = re.compile(r"^[A-Z][A-Z0-9_]{2,}$")

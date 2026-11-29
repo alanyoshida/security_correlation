@@ -1,0 +1,75 @@
+{
+  "name": "cogl",
+  "displayName": "COGL — Context Ontology Graph Language",
+  "description": "Live validation, completion, hover documentation and go to definition for COGL ontology, adapter and pattern files.",
+  "version": "0.1.0",
+  "publisher": "security-context-graph",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/ontology.yaml",
+    "onLanguage:yaml"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "cogl.validateFolder",
+        "title": "COGL: validar pasta da ontologia"
+      },
+      {
+        "command": "cogl.openDocs",
+        "title": "COGL: abrir documentação"
+      }
+    ],
+    "configuration": {
+      "title": "COGL",
+      "properties": {
+        "cogl.pythonPath": {
+          "type": "string",
+          "default": "${workspaceFolder}/.venv/bin/python",
+          "description": "Python interpreter that has the cogl package with the language server (pip install -e './cogl[lsp]')."
+        },
+        "cogl.filePatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/ontology.yaml",
+            "**/adapters/*.yaml",
+            "**/patterns/*.yaml"
+          ],
+          "description": "Glob patterns of the files handled as COGL (ontology, adapters, patterns)."
+        },
+        "cogl.docsUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8000",
+          "description": "Base URL of the COGL documentation site (mkdocs serve in cogl/)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "package": "npm run compile && vsce package --allow-missing-repository --out cogl-0.1.0.vsix",
+    "test": "npm run compile && node ./out/test/runTest.js"
+  },
+  "dependencies": {
+    "vscode-languageclient": "10.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.1.0",
+    "typescript": "5.9.3",
+    "@vscode/test-electron": "3.1.0"
+  }
+}

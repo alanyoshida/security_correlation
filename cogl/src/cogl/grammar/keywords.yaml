@@ -1,0 +1,491 @@
+# Metadata of each COGL keyword, by kind of file, next to the grammars.
+#
+#   origin       linkml (same word and meaning as LinkML) or cogl (COGL's own)
+#   example      a short YAML example, or null
+#   linkml_note  how COGL differs from LinkML for this keyword, when it does
+#
+# The descriptions live in the grammars. The reference pages of the docs and the
+# hover text of the language server are built from both. A test fails when a
+# keyword of a grammar has no entry here.
+ontology:
+  abstract:
+    origin: linkml
+    example: |
+      types:
+        Compute: {is_a: Resource, abstract: true}
+  attributes:
+    origin: linkml
+    example: |
+      types:
+        Owner:
+          attributes:
+            name: {required: true}
+            email: {description: Contact address.}
+  correlation_ladder:
+    origin: cogl
+    example: |
+      correlation_ladder: [exact_id, normalized_name, human_confirmation]
+  definitions:
+    origin: cogl
+    example: |
+      definitions:
+        critical_finding: An open finding with severity critical on a production resource.
+  description:
+    origin: linkml
+    example: |
+      types:
+        Function: {is_a: Compute, description: Serverless.}
+  edge_properties:
+    origin: cogl
+    example: |
+      edge_properties:
+        attributes:
+          source: {required: true}
+          since: {range: datetime, required: true}
+  enums:
+    origin: linkml
+    example: |
+      enums:
+        AccessLevel:
+          permissible_values: {read: {}, write: {}, admin: {}}
+  equals_number:
+    origin: linkml
+    example: |
+      preconditions: {slot_conditions: {port: {equals_number: 22}}}
+  equals_string:
+    origin: linkml
+    example: |
+      preconditions: {slot_conditions: {source: {equals_string: inferred}}}
+  events:
+    origin: cogl
+    example: |
+      stores:
+        events: Google SecOps. Queried live, never copied.
+  facts:
+    origin: cogl
+    example: |
+      stores:
+        facts: Elastic. High-volume documents, linked to the graph by the canonical ID.
+  from:
+    origin: cogl
+    example: |
+      relationships:
+        - name: RUNS_IMAGE
+          from: [Compute]
+          to: [Image]
+  graph:
+    origin: cogl
+    example: |
+      stores:
+        graph: Neo4j. Entities and the relationships between them.
+  index:
+    origin: cogl
+    example: |
+      types:
+        Incident: {storage: facts, index: incidents, key: incident_id}
+  inheritable_attributes:
+    origin: cogl
+    example: |
+      inheritable_attributes:
+        origin_levels: [direct, scope, group, organization]
+        attributes: [owner, business_unit]
+        notes: [The most specific wins.]
+  is_a:
+    origin: linkml
+    example: |
+      types:
+        VirtualMachine: {is_a: Compute}
+  key:
+    origin: cogl
+    example: |
+      types:
+        Image: {storage: graph, key: digest}
+  language:
+    origin: cogl
+    example: |
+      language: "1.0"
+  maximum_value:
+    origin: linkml
+    example: |
+      confidence: {range: float, minimum_value: 0, maximum_value: 1}
+  minimum_value:
+    origin: linkml
+    example: |
+      confidence: {range: float, minimum_value: 0, maximum_value: 1}
+  mixin:
+    origin: linkml
+    example: |
+      types:
+        Ownable:
+          mixin: true
+          attributes:
+            owner_email: {}
+  mixins:
+    origin: linkml
+    example: |
+      types:
+        Bucket: {is_a: DataStore, mixins: [Ownable]}
+    linkml_note: As in LinkML, and a mixin can also be a side of a relationship.
+  multivalued:
+    origin: linkml
+    example: |
+      attributes:
+        tags: {multivalued: true}
+  name:
+    origin: cogl
+    example: |
+      relationships:
+        - name: HAS_ADDRESS
+          from: [Resource]
+          to: [NetworkAddress]
+  notes:
+    origin: cogl
+    example: |
+      inheritable_attributes:
+        notes:
+          - The most specific wins.
+          - Each attribute climbs the hierarchy on its own.
+  origin_levels:
+    origin: cogl
+    example: |
+      inheritable_attributes:
+        origin_levels: [direct, scope, group, organization, execution]
+  permissible_values:
+    origin: linkml
+    example: |
+      enums:
+        ScopeLevel:
+          permissible_values:
+            organization: {}
+            scope: {description: Account, project or subscription.}
+  postconditions:
+    origin: linkml
+    example: |
+      rules:
+        - description: An inferred relationship must say how confident it is.
+          preconditions: {slot_conditions: {source: {equals_string: inferred}}}
+          postconditions: {slot_conditions: {confidence: {required: true}}}
+  preconditions:
+    origin: linkml
+    example: |
+      rules:
+        - description: An inferred relationship must say how confident it is.
+          preconditions: {slot_conditions: {source: {equals_string: inferred}}}
+          postconditions: {slot_conditions: {confidence: {required: true}}}
+  proposal:
+    origin: cogl
+    example: |
+      relationships:
+        - name: DEPLOYS_TO
+          from: [Repository]
+          to: [Cluster]
+          proposal: rel-ci_deploy-repository-cluster
+  range:
+    origin: linkml
+    example: |
+      attributes:
+        since: {range: datetime}
+        level: {range: AccessLevel}
+  relationships:
+    origin: cogl
+    example: |
+      relationships:
+        - name: CAN_ASSUME
+          from: [Identity]
+          to: [Identity]
+          description: Role assumption, impersonation, delegation.
+  required:
+    origin: linkml
+    example: |
+      attributes:
+        name: {required: true}
+  required_from:
+    origin: cogl
+    example: |
+      relationships:
+        - name: LOCATED_IN
+          from: [Resource, Identity]
+          to: [Scope]
+          required_from: [Resource]
+  rules:
+    origin: linkml
+    example: |
+      rules:
+        - description: A production resource must say how critical it is.
+          preconditions: {slot_conditions: {environment: {equals_string: production}}}
+          postconditions: {slot_conditions: {criticality: {required: true}}}
+    linkml_note: 'Only six conditions: equals_string, equals_number, required, minimum_value, maximum_value and
+      range.'
+  single_source:
+    origin: cogl
+    example: |
+      relationships:
+        - name: HAS_ADDRESS
+          from: [Resource]
+          to: [NetworkAddress]
+          single_source: true
+  slot_conditions:
+    origin: linkml
+    example: |
+      postconditions:
+        slot_conditions:
+          confidence: {required: true, minimum_value: 0.5}
+  storage:
+    origin: cogl
+    example: |
+      types:
+        Resource: {abstract: true, storage: graph, key: provider_id}
+      relationships:
+        - {name: AFFECTS, from: [Finding], to: [Resource], storage: facts}
+  stores:
+    origin: cogl
+    example: |
+      stores:
+        graph: Neo4j.
+        facts: Elastic.
+        events: Google SecOps.
+  to:
+    origin: cogl
+    example: |
+      relationships:
+        - name: RUNS_ON
+          from: [Workload]
+          to: [Cluster]
+  transitive:
+    origin: cogl
+    example: |
+      relationships:
+        - name: CHILD_OF
+          from: [Scope]
+          to: [Scope]
+          transitive: true
+  types:
+    origin: cogl
+    example: |
+      types:
+        Owner:
+          storage: graph
+          key: email_or_team_id
+          attributes:
+            name: {required: true}
+  unique_keys:
+    origin: linkml
+    example: |
+      types:
+        NetworkAddress:
+          unique_keys: {network_value: [network, value]}
+    linkml_note: In LinkML each key is an object with unique_key_slots; here it is a map from a name to a list of
+      properties.
+  version:
+    origin: linkml
+    example: |
+      version: 0.2.0
+adapter:
+  description:
+    origin: cogl
+    example: |
+      description: Host and image vulnerabilities from Tenable Vulnerability Management.
+  entities:
+    origin: cogl
+    example: |
+      entities:
+        machine:
+          field: asset.cloud.instance_id
+          type: VirtualMachine
+          normalization: {value: identity, key: last_segment}
+  fact:
+    origin: cogl
+    example: |
+      fact:
+        type: InfraVulnerability
+        id: finding_id
+        target: [machine]
+  field:
+    origin: cogl
+    example: |
+      entities:
+        image:
+          field: asset.image.digest
+          type: Image
+          normalization: {value: strip_digest_prefix, key: id}
+  fields:
+    origin: cogl
+    example: |
+      fields:
+        title: plugin.name
+        context.state: {field: state, values: {open: open, fixed: fixed}}
+  fixed:
+    origin: cogl
+    example: |
+      fixed:
+        context.synthetic: true
+  from:
+    origin: cogl
+    example: |
+      relationships:
+        - {id: workload_image, from: workload, relationship: RUNS_IMAGE, to: image, since: null}
+  id:
+    origin: cogl
+    example: |
+      fact: {type: InfraVulnerability, id: finding_id, target: machine}
+  index:
+    origin: cogl
+    example: |
+      index: raw-tenable_vm
+  key:
+    origin: cogl
+    example: |
+      normalization: {value: lowercase, key: lowercase_id}
+  normalization:
+    origin: cogl
+    example: |
+      normalization: {value: repo_url, key: id}
+  proposal:
+    origin: cogl
+    example: |
+      entities:
+        repository:
+          field: project.repo
+          type: Repository
+          normalization: {value: repo_url, key: id}
+          proposal: map-snyk-project.repo-repository
+  relationship:
+    origin: cogl
+    example: |
+      relationships:
+        - {id: workload_image, from: workload, relationship: RUNS_IMAGE, to: image, since: null}
+  relationships:
+    origin: cogl
+    example: |
+      relationships:
+        - id: workload_image
+          from: workload
+          relationship: RUNS_IMAGE
+          to: image
+          since: scan_time
+  since:
+    origin: cogl
+    example: |
+      relationships:
+        - {id: workload_image, from: workload, relationship: RUNS_IMAGE, to: image, since: scan_time}
+  source:
+    origin: cogl
+    example: |
+      source: tenable_vm
+  target:
+    origin: cogl
+    example: |
+      fact: {type: InfraVulnerability, id: finding_id, target: [machine, image]}
+  to:
+    origin: cogl
+    example: |
+      relationships:
+        - {id: workload_image, from: workload, relationship: RUNS_IMAGE, to: image, since: null}
+  type:
+    origin: cogl
+    example: |
+      entities:
+        machine: {field: instance_id, type: VirtualMachine, normalization: {value: identity, key: last_segment}}
+  value:
+    origin: cogl
+    example: |
+      normalization: {value: strip_digest_prefix, key: id}
+  values:
+    origin: cogl
+    example: |
+      fields:
+        context.state: {field: state, values: {open: open, fixed: fixed}}
+pattern:
+  accepted_observables:
+    origin: cogl
+    example: |
+      accepted_observables: [ip_with_time, network_or_alert_scope]
+  activity:
+    origin: cogl
+    example: |
+      activity:
+        - First connection to the suspicious destination and the volume since then.
+  direction:
+    origin: cogl
+    example: |
+      hops:
+        - {id: resource, starts_from: start, from: Resource, relationship: HAS_ADDRESS, to: NetworkAddress,
+           direction: reverse}
+  expected_output:
+    origin: cogl
+    example: |
+      expected_output:
+        - Which resource it is, who owns it and where it is.
+  facts:
+    origin: cogl
+    example: |
+      facts:
+        - {id: resource_findings, target: resource, from: Finding, relationship: AFFECTS, to: Resource}
+  from:
+    origin: cogl
+    example: |
+      hops:
+        - {id: scope, starts_from: resource, from: Resource, relationship: LOCATED_IN, to: Scope}
+  hops:
+    origin: cogl
+    example: |
+      hops:
+        - id: scope
+          starts_from: resource
+          from: Resource
+          relationship: LOCATED_IN
+          to: Scope
+          question: Which account or project?
+  id:
+    origin: cogl
+    example: |
+      hops:
+        - {id: owner, starts_from: resource, from: Resource, relationship: OWNED_BY, to: Owner}
+  max_depth:
+    origin: cogl
+    example: |
+      hops:
+        - {id: hierarchy, starts_from: scope, from: Scope, relationship: CHILD_OF, to: Scope, max_depth: 5}
+  name:
+    origin: cogl
+    example: |
+      name: Application layer protocol
+  question:
+    origin: cogl
+    example: |
+      hops:
+        - {id: owner, starts_from: resource, from: Resource, relationship: OWNED_BY, to: Owner,
+           question: "Who must be told?"}
+  relationship:
+    origin: cogl
+    example: |
+      hops:
+        - {id: image, starts_from: resource, from: Compute, relationship: RUNS_IMAGE, to: Image}
+  scenario:
+    origin: cogl
+    example: |
+      scenario: An internal address talks to a suspicious destination.
+  start_type:
+    origin: cogl
+    example: |
+      start_type: NetworkAddress
+  starts_from:
+    origin: cogl
+    example: |
+      hops:
+        - {id: reach, starts_from: [identity, assumable_identities], from: Identity, relationship: ACCESSES,
+           to: Resource}
+  target:
+    origin: cogl
+    example: |
+      facts:
+        - {id: image_findings, target: image, from: Finding, relationship: AFFECTS, to: Image}
+  technique:
+    origin: cogl
+    example: |
+      technique: T1071
+  to:
+    origin: cogl
+    example: |
+      hops:
+        - {id: cluster, starts_from: resource, from: Workload, relationship: RUNS_ON, to: Cluster}

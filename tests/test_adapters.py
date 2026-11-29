@@ -4,7 +4,7 @@ import unittest
 
 from context import adapt
 from context.adapt import EntityIndex
-from ontology import normalizations as n
+from cogl import normalizations as n
 from ontology import validate
 
 

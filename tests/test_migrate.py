@@ -9,11 +9,13 @@ from pathlib import Path
 
 import yaml
 
-from ontology import language, migrate
+from cogl import language
+
+from ontology import migrate
 
 ROOT = Path(__file__).resolve().parent.parent
 OLD = Path(__file__).resolve().parent / "data" / "old_format"
-NAME_MAP = yaml.safe_load((ROOT / "ontology" / "grammar" / "name_map.yaml").read_text(encoding="utf-8"))
+NAME_MAP = yaml.safe_load((ROOT / "ontology" / "name_map.yaml").read_text(encoding="utf-8"))
 
 
 def old_layout(root):

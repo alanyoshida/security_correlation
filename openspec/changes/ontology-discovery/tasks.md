@@ -5,7 +5,7 @@ A ordem segue o plano de migração do `design.md`. Primeiro os adaptadores entr
 ## 1. Ontologia e normalizações como parâmetro
 
 - [x] 1.1 Fazer `model.load`, `carregar_padrao` e `context.load.load` aceitarem o diretório da ontologia, com `ontology/` como padrão; verificar que os 47 testes do spike continuam passando
-- [x] 1.2 Criar `ontology/normalizations.py` com as funções de valor (`identity`, `lowercase`, `repo_url`, `strip_digest_prefix`) e de chave (`id`, `lowercase_id`, `last_segment`, `nome`) num registro fechado; verificar com testes unitários de cada função, incluindo os três formatos de `repo_url`
+- [x] 1.2 Criar `cogl/src/cogl/normalizations.py` com as funções de valor (`identity`, `lowercase`, `repo_url`, `strip_digest_prefix`) e de chave (`id`, `lowercase_id`, `last_segment`, `nome`) num registro fechado; verificar com testes unitários de cada função, incluindo os três formatos de `repo_url`
 
 ## 2. Adaptadores declarativos
 

@@ -1,0 +1,7 @@
+src/**
+tsconfig.json
+**/*.map
+*.vsix
+README.md
+out/test/**
+.vscode-test/**

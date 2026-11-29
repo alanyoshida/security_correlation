@@ -1,7 +1,7 @@
 # Name map between the Portuguese data format (before COGL 1.0) and the English one.
 #
 # Used by ontology/migrate.py to convert the data files, and published in
-# docs/ontology-language.md for anyone looking for an old name.
+# docs/ontology-language.md (old names) for anyone looking for an old name.
 # Free text (descriptions, questions, summaries) is not translated.
 
 language: "1.0"

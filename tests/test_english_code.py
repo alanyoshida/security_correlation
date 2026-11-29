@@ -27,7 +27,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGES = ("ontology", "context", "discovery", "synthetic", "tests")
+PACKAGES = ("ontology", "context", "discovery", "synthetic", "tests", "cogl")
 
 # Common Portuguese words. Words that are also English words or Python names
 # ("do", "as", "os", "a", "e") are left out to avoid false alarms.

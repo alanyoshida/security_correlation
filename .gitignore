@@ -18,3 +18,12 @@ __pycache__/
 
 # Trava das decisões da descoberta
 proposals/.lock
+
+# Worktrees of agents working on this repository
+.claude/worktrees/
+
+# Python packaging output
+*.egg-info/
+
+# Site da documentação gerado por mkdocs build
+cogl/site/

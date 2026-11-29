@@ -1,0 +1,102 @@
+# Escrever um adaptador
+
+Um adaptador de fonte diz, sem código, como os documentos brutos de uma fonte entram no grafo de contexto:
+
+- quais campos trazem o ID de quais entidades, e como comparar o valor bruto com as entidades que já estão no grafo;
+- qual fato cada documento vira (um achado, por exemplo), e de qual entidade ele trata;
+- quais pares de entidades do mesmo documento viram arestas.
+
+O arquivo mora em `ontology/adapters/<fonte>.yaml`, e o nome do arquivo é o nome da fonte. A carga do projeto grava os documentos brutos da fonte no índice `raw-<fonte>` e aplica o adaptador a eles. Todas as palavras estão na [referência do adaptador](../reference/adapter.md).
+
+## Um adaptador completo
+
+Uma fonte fictícia, o operador do Trivy, relata vulnerabilidades de imagens rodando nos clusters. Cada documento traz o workload, o digest da imagem e a vulnerabilidade. O adaptador `ontology/adapters/trivy_operator.yaml`:
+
+<!-- check: adapter -->
+```yaml
+source: trivy_operator
+index: raw-trivy_operator
+description: Image vulnerabilities reported by the Trivy operator in the clusters.
+entities:
+  workload:
+    field: resource.workload_id
+    type: Workload
+    normalization: {value: identity, key: id}
+    proposal: null
+  image:
+    field: artifact.digest
+    type: Image
+    normalization: {value: strip_digest_prefix, key: id}
+    proposal: null
+fact:
+  type: InfraVulnerability
+  id: report.uid
+  target: [image, workload]
+  fields:
+    '@timestamp': '@timestamp'
+    title: vulnerability.title
+    vulnerability.severity: vulnerability.severity
+    vulnerability.id: vulnerability.id
+    context.state: {field: status, values: {open: open, resolved: fixed}}
+  fixed:
+    context.scanner: trivy
+relationships:
+  - id: workload_runs_image
+    from: workload
+    relationship: RUNS_IMAGE
+    to: image
+    since: report.created_at
+    proposal: null
+```
+
+Parte por parte:
+
+**[`source`](../reference/adapter.md#source), [`index`](../reference/adapter.md#index) e [`description`](../reference/adapter.md#description).** O nome da fonte, o índice com os documentos brutos e o que a fonte é.
+
+**[`entities`](../reference/adapter.md#entities).** Cada entidade tem um nome local (`workload`, `image`), usado no resto do arquivo. [`field`](../reference/adapter.md#field) é o campo bruto, com pontos para aninhamento; [`type`](../reference/adapter.md#type) é o tipo da ontologia, que tem de morar no grafo. Um subtipo é aceito: o valor só casa com entidades daquele tipo ou de seus descendentes.
+
+**[`normalization`](../reference/adapter.md#normalization).** O valor bruto e as entidades viram chaves comparáveis, e há casamento quando `value(campo) == key(entidade)`. As duas listas são fechadas:
+
+| [`value`](../reference/adapter.md#value) | Transforma o valor bruto |
+|---|---|
+| `identity` | nada muda |
+| `lowercase` | em minúsculas |
+| `repo_url` | `org/repo`, `git@host:org/repo.git` ou `https://host/org/repo.git` viram `https://host/org/repo` |
+| `strip_digest_prefix` | `registry/image@sha256:abc...` vira `sha256:abc...` |
+
+| [`key`](../reference/adapter.md#key) | Chave tirada de cada entidade do grafo |
+|---|---|
+| `id` | o ID canônico |
+| `lowercase_id` | o ID em minúsculas |
+| `last_segment` | o último segmento do ID (o ID da instância, no fim de um ARN) |
+| `name` | a propriedade `name` |
+
+Um valor que casa com nenhuma entidade, ou com mais de uma, não resolve e vai para a lista de pendências da carga (`data/synthetic/pending.json` no projeto), agrupado por campo e motivo.
+
+**[`fact`](../reference/adapter.md#fact).** Opcional: o fato que cada documento vira. [`type`](../reference/adapter.md#type) é um tipo de fatos da ontologia; [`id`](../reference/adapter.md#id), o campo bruto com o ID do fato na fonte; [`target`](../reference/adapter.md#target), a entidade (ou lista de entidades, em ordem de preferência) de que o fato trata: o primeiro nome que resolver vai para `context.target`. [`fields`](../reference/adapter.md#fields) copia campos brutos para o documento do fato, cada um direto (`title: vulnerability.title`) ou com um mapa de valores ([`field`](../reference/adapter.md#field) e [`values`](../reference/adapter.md#values)); um valor bruto fora do mapa passa como está. [`fixed`](../reference/adapter.md#fixed) grava o mesmo valor em todos os fatos da fonte. A carga acrescenta `context.id`, `context.type` e `context.source`.
+
+**[`relationships`](../reference/adapter.md#relationships).** Cada regra liga duas entidades do mesmo documento por uma relação do grafo: [`id`](../reference/adapter.md#id) é o nome da regra, único no arquivo; [`from`](../reference/adapter.md#from) e [`to`](../reference/adapter.md#to) são nomes locais; [`relationship`](../reference/adapter.md#relationship) é uma relação da ontologia que aceita aqueles tipos e que não é de fatos. [`since`](../reference/adapter.md#since) é o campo bruto com o início da validade; com `null`, vale o `@timestamp` do documento. A aresta guarda `source`, `since`, a regra e a versão da ontologia. A lista pode ser vazia (`relationships: []`), mas é obrigatória.
+
+**[`proposal`](../reference/adapter.md#proposal).** A proposta da descoberta que acrescentou a entidade ou a regra, ou `null` para o que foi escrito à mão.
+
+## Conferir
+
+```console
+$ .venv/bin/cogl validate ontology
+```
+
+A validação confere o adaptador contra a ontologia: tipo que não existe ou que não mora onde devia, normalização fora das listas, `target` ou lado de regra que cita entidade inexistente, regra repetida e relação que não aceita o tipo naquele lado. Por exemplo, com `type: Ghost` na entidade `workload`:
+
+```text
+error: adapters/trivy_operator.yaml: entities.workload (field resource.workload_id): unknown type Ghost
+```
+
+e com `relationship: RUNS_ON` na regra, que só aceita `Workload` para `Cluster`:
+
+```text
+error: adapters/trivy_operator.yaml: relationships.workload_runs_image: Image is not allowed in 'to' of RUNS_ON (allowed: Cluster)
+```
+
+## Carregar
+
+Para o projeto, a fonte entra na carga quando seus documentos brutos estão em `data/synthetic/raw/<fonte>.json`. A carga completa (`.venv/bin/python -m context.load`) grava tudo de novo; `.venv/bin/python -m context.load --source trivy_operator` reprocessa só esta fonte, sem tocar nas outras. A descoberta (`.venv/bin/python -m discovery`) propõe entidades e regras novas para um adaptador a partir dos dados, e cada proposta aprovada entra no arquivo com o seu `proposal`.

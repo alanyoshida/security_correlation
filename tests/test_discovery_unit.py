@@ -14,7 +14,8 @@ from context import git
 from discovery import decision, proposals
 from discovery.discover import write_proposals
 from discovery.workspace import Workspace, write_yaml
-from ontology import language, validate
+from cogl import language
+from ontology import validate
 
 ROOT = Path(__file__).resolve().parent.parent
 ONTOLOGY_DIR = ROOT / "ontology"

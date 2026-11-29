@@ -1,0 +1,69 @@
+# Documentation site of COGL (Context Ontology Graph Language).
+#
+#   cd cogl && ../.venv/bin/mkdocs serve           # http://127.0.0.1:8000
+#   cd cogl && ../.venv/bin/mkdocs build --strict  # writes cogl/site/ (kept out of git)
+#
+# The reference pages are generated: ../.venv/bin/python -m cogl.refdocs
+site_name: COGL
+site_description: Context Ontology Graph Language — ontologia, adaptadores e padrões do grafo de contexto de segurança
+docs_dir: docs
+site_dir: site
+strict: true
+
+theme:
+  name: material
+  language: pt-BR
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/weather-night, name: Tema escuro}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/weather-sunny, name: Tema claro}
+
+plugins:
+  - search:
+      lang: [pt, en]
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.details
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Início: index.md
+  - Quick start: quickstart.md
+  - Conceitos: concepts.md
+  - Guias:
+      - Estender a ontologia: guides/extend-ontology.md
+      - Escrever um adaptador: guides/adapter.md
+      - Escrever um padrão: guides/pattern.md
+      - Conferir e comparar um grafo: guides/verify-graph.md
+  - Referência:
+      - reference/index.md
+      - Ontologia: reference/ontology.md
+      - Adaptador de fonte: reference/adapter.md
+      - Padrão de investigação: reference/pattern.md
+  - Editor: editor.md
+  - Diferenças do LinkML e do STIX: differences.md
+  - Versões: versions.md

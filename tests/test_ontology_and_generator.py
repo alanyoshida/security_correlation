@@ -186,7 +186,7 @@ class Generator(unittest.TestCase):
 
 
 class GeneratedNames(unittest.TestCase):
-    """The generated files use none of the old data names of ontology/grammar/name_map.yaml."""
+    """The generated files use none of the old data names of ontology/name_map.yaml."""
 
     @classmethod
     def setUpClass(cls):
@@ -217,7 +217,7 @@ class GeneratedNames(unittest.TestCase):
 def old_data_names():
     """Old names of types, relationships, properties, fact fields, indices, sources and values
     (only the ones that changed)."""
-    m = yaml.safe_load((ONTOLOGY / "grammar" / "name_map.yaml").read_text(encoding="utf-8"))
+    m = yaml.safe_load((ONTOLOGY / "name_map.yaml").read_text(encoding="utf-8"))
     pairs = []
     for section in ("types", "relationships", "node_properties", "edge_properties", "fact_fields",
                     "indices", "sources", "spreadsheet_columns", "synthetic_files"):

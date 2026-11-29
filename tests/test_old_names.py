@@ -1,4 +1,4 @@
-"""No old data name of ontology/grammar/name_map.yaml is left in the code or in the data files.
+"""No old data name of ontology/name_map.yaml is left in the code or in the data files.
 
 Looks for every old name of the map (the left column), as a whole word, in:
 
@@ -11,7 +11,7 @@ Looks for every old name of the map (the left column), as a whole word, in:
     free text written for people (FREE_TEXT_KEYS), which may be in any language.
 
 Left out: experiments/, openspec/, docs/, the generated data in data/ (checked by
-the generator test), tests/data/old_format/ and the files that must know the old
+the generator test), tests/data/old_format/, the built docs site in cogl/site/ and the files that must know the old
 names. Old names that are also normal English or too short to mean anything are
 skipped (SKIPPED_WORDS, and every name of three letters or less). A hyphen is part of a
 word, so names of synthetic resources ("ou-producao") are content, not data names;
@@ -29,22 +29,25 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME_MAP = ROOT / "ontology" / "grammar" / "name_map.yaml"
+NAME_MAP = ROOT / "ontology" / "name_map.yaml"
 
-SKIPPED_DIRS = {".git", "__pycache__", ".venv"}
+SKIPPED_DIRS = {".git", "__pycache__", ".venv", "node_modules", "out", "site", "cogl.egg-info"}
 SKIPPED_TOP = {"experiments", "openspec", "docs", "data", ".claude"}
-SKIPPED_PATHS = {"tests/data/old_format"}
+SKIPPED_PATHS = {"tests/data/old_format", "cogl/site"}  # cogl/site: the built docs site, out of git
 # Files that must know the old names, and which ones (None: all of them).
 KNOWS_OLD_NAMES = {
-    "ontology/grammar/name_map.yaml": None,
+    "ontology/name_map.yaml": None,
     "ontology/migrate.py": None,
-    "ontology/language.py": {"tipos", "versao"},          # detection of a file in the old format
+    "cogl/src/cogl/language.py": {"tipos", "versao"},     # detection of a file in the old format
+    "cogl/src/cogl/grammar/legacy_keywords.yaml": None,   # keywords of the format before COGL 1.0
     "tests/test_migrate.py": None,                         # reads tests/data/old_format
-    "tests/test_ontology_language.py": None,               # old keywords must be refused
+    "tests/test_ontology_language.py": None,               # reads the name map of the old format
+    "cogl/tests/test_language.py": None,                   # old keywords must be refused
     "tests/test_file_grammars.py": None,                   # old keywords must be refused
     "tests/test_ontology_and_generator.py": {"EnderecoRede", "contexto.alvo.id", "contexto"},
     "tests/test_old_names.py": None,
     "tests/test_english_code.py": None,                    # its list of Portuguese words
+    "cogl/src/cogl/refdocs.py": {"texto", "fonte"},        # Portuguese text of the reference pages
 }
 FREE_TEXT_KEYS = {"summary", "description", "question", "activity", "expected_output", "scenario", "notes",
                   "justification", "reason", "name"}

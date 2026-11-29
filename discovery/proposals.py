@@ -1,7 +1,7 @@
 """Proposal format, stable ID, in-memory application of the diff and validation.
 
 A proposal is a YAML file in proposals/<state>/<id>.yaml, in the form of
-ontology/grammar/proposal.schema.yaml. The ID comes from the content (source,
+discovery/grammar/proposal.schema.yaml. The ID comes from the content (source,
 fields, types, normalization), computed as ontology/migrate.py computes it: the
 same discovery over the same data produces the same ID and the same file.
 """
@@ -9,7 +9,9 @@ import copy
 import hashlib
 import json
 
-from ontology import language, model as ontology_model, validate
+from cogl import language, model as ontology_model
+
+from ontology import validate
 
 KINDS = ("mapping", "rule", "new_relationship")
 PROVISIONAL_PREFIX = "LINKS"
@@ -122,7 +124,7 @@ def sort_key(p):
 
 
 def shape_errors(p):
-    """Grammar errors of a proposal (ontology/grammar/proposal.schema.yaml)."""
+    """Grammar errors of a proposal (discovery/grammar/proposal.schema.yaml)."""
     return language.check_shape(p, "proposal")
 
 
