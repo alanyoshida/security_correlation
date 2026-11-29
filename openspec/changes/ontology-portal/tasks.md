@@ -1,10 +1,10 @@
 # Tasks
 
-Esta change só começa depois que `descoberta-de-ontologia` estiver implementada (ver `design.md`, Migration Plan).
+Esta change só começa depois que `ontology-discovery` estiver implementada (ver `design.md`, Migration Plan).
 
 ## 1. Ambiente e verificações iniciais
 
-- [ ] 1.1 Verificar com um script em `portal/verificacoes/` que, no Neo4j 5.26 community, o driver oficial `neo4j` em sessão `READ` recusa `CREATE`, `MERGE`, `SET` e `DELETE`, e que o `timeout` por consulta interrompe uma consulta longa; registrar o resultado em `docs/portal.md` e, se a escrita não for recusada, parar e rever a spec `visualizacao-do-grafo`
+- [ ] 1.1 Verificar com um script em `portal/verificacoes/` que, no Neo4j 5.26 community, o driver oficial `neo4j` em sessão `READ` recusa `CREATE`, `MERGE`, `SET` e `DELETE`, e que o `timeout` por consulta interrompe uma consulta longa; registrar o resultado em `docs/portal.md` e, se a escrita não for recusada, parar e rever a spec `graph-visualization`
 - [ ] 1.2 Acrescentar o Keycloak 26 ao `docker-compose.yml` em `127.0.0.1:8080`, com o realm `portal/keycloak/realm.json` importado na subida (cliente `portal-web` com PKCE, papéis `leitor`, `testador` e `aprovador`, mapper de nome e e-mail); verificar que o realm aparece e que o endpoint de JWKS responde
 - [ ] 1.3 Escrever `portal/keycloak/criar_usuarios.py`, que cria um usuário de teste por papel com senha gerada gravada no `.env`, e acrescentar os nomes das variáveis ao `.env.example`; verificar que um token obtido para cada usuário traz o papel certo em `realm_access.roles` e que nenhuma senha aparece em `git status` nem na saída do script
 - [ ] 1.4 Criar `portal/requirements.txt` (FastAPI, Uvicorn, PyJWT com criptografia, driver `neo4j`, SDK da Anthropic) e o projeto `portal/web/` (Vite, React, TypeScript, Cytoscape.js, `oidc-client-ts`) com lockfile, e as configurações `portal-api` e `portal-web` em `.claude/launch.json`; verificar que os dois sobem e que `/api/saude` responde pelo proxy do Vite
@@ -27,7 +27,7 @@ Esta change só começa depois que `descoberta-de-ontologia` estiver implementad
 
 - [ ] 4.1 Implementar os endpoints de lista (ordem de impacto, filtros) e detalhe (diff, evidência, impacto, dependências, julgamentos, últimos testes); verificar com teste que a ordem bate com a da biblioteca e que uma proposta inválida traz o erro do validador
 - [ ] 4.2 Implementar os trabalhos em segundo plano (P8) e os endpoints de pôr em teste e descartar teste, chamando `descoberta.teste`; verificar com teste de integração que o estado do trabalho vai de `rodando` a `ok` e que a proposta aparece como em teste
-- [ ] 4.3 Implementar o endpoint de aprovação, que exige o papel aprovador, o nome final para relação nova, os casos rodados na versão vigente (P5) e justificativa quando algum caso falhou, e chama `descoberta.decisao.aprovar`; verificar com testes que cada uma das recusas da spec `revisao-de-propostas` acontece sem alterar nada, e que a aprovação aceita devolve o commit e o resultado do reprocessamento
+- [ ] 4.3 Implementar o endpoint de aprovação, que exige o papel aprovador, o nome final para relação nova, os casos rodados na versão vigente (P5) e justificativa quando algum caso falhou, e chama `descoberta.decisao.aprovar`; verificar com testes que cada uma das recusas da spec `proposal-review` acontece sem alterar nada, e que a aprovação aceita devolve o commit e o resultado do reprocessamento
 - [ ] 4.4 Implementar o endpoint de rejeição com motivo obrigatório; verificar com teste de integração que os dados em teste somem e o commit é devolvido
 
 ## 5. API: testes de ontologia
@@ -44,7 +44,7 @@ Esta change só começa depois que `descoberta-de-ontologia` estiver implementad
 - [ ] 6.2 Implementar o componente de grafo em Cytoscape.js (arestas definitivas sólidas e em teste tracejadas, painel com fonte, vigência, regra e proposta da aresta) e a tela Grafo, com busca, expansão e escolha de proposta; verificar no navegador expandindo `api-checkout` com e sem uma proposta em teste
 - [ ] 6.3 Implementar a tela Travessia, com o formulário, a escolha entre candidatos ambíguos, o avançar e voltar de salto e o botão "salvar como caso"; verificar no navegador o cenário do IP salto a salto e a criação de um caso
 - [ ] 6.4 Implementar as telas Cypher e Ontologia; verificar no navegador uma consulta de leitura, a recusa de uma escrita com mensagem clara e o histórico de versões
-- [ ] 6.5 Implementar as telas Propostas e detalhe, com diff, evidência, testes, julgamentos e as ações de pôr em teste, aprovar (pedindo o nome da relação e a justificativa quando preciso) e rejeitar, acompanhando os trabalhos em segundo plano; verificar no navegador cada recusa da spec `revisao-de-propostas`
+- [ ] 6.5 Implementar as telas Propostas e detalhe, com diff, evidência, testes, julgamentos e as ações de pôr em teste, aprovar (pedindo o nome da relação e a justificativa quando preciso) e rejeitar, acompanhando os trabalhos em segundo plano; verificar no navegador cada recusa da spec `proposal-review`
 - [ ] 6.6 Implementar as telas Casos (execução e comparação lado a lado, com julgamento) e Agente (respostas lado a lado e chamadas de ferramenta); verificar no navegador a comparação do cenário do IP com e sem a proposta, e o agente desligado quando falta a chave
 
 ## 7. Ponta a ponta e documentação

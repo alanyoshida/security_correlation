@@ -82,7 +82,7 @@ O validador confere o encadeamento de tipos, e isso pegou erros de digitação n
 - A cascata, que só precisa da planilha real no mesmo formato.
 - Os testes, que servem de regressão quando os dados reais entrarem.
 
-## Descoberta de ontologia (change `descoberta-de-ontologia`)
+## Descoberta de ontologia (change `ontology-discovery`)
 
 Avaliada em 29/11/2026 com `python3 -m descoberta avaliar`, sobre os dados sintéticos. Como na etapa 1, o resultado vale para o mecanismo, não para dados reais.
 

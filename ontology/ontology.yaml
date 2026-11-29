@@ -1,7 +1,7 @@
 # Ontologia do Grafo de Contexto de Segurança
 #
 # Contrato único entre adaptadores, armazenamentos e agente. Fala de conceitos,
-# não de fornecedores. Decisões e motivos: openspec/changes/spike-grafo-de-contexto/design.md
+# não de fornecedores. Decisões e motivos: openspec/changes/context-graph-spike/design.md
 #
 # Validar com:  python3 ontologia/validar.py
 

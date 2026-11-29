@@ -4,7 +4,7 @@
 
 A motivação está em `proposal.md` e os requisitos nas quatro specs em `specs/`.
 
-Esta change depende de `descoberta-de-ontologia`, que entrega:
+Esta change depende de `ontology-discovery`, que entrega:
 
 - as funções `descoberta.decisao.aprovar` e `rejeitar`, com commit automático e reprocessamento da fonte;
 - `descoberta.teste.preparar` e `descartar`, para pôr propostas em teste;
@@ -109,7 +109,7 @@ A primeira tarefa da change confirma, contra o Neo4j 5.26 community, que uma esc
   - `esperado`, com os IDs por salto e por fato;
   - quem criou.
 
-  Cada caso é gravado com o mesmo auxiliar de commit da descoberta (D14 de `descoberta-de-ontologia`), que é tirado de lá para `contexto/git.py`.
+  Cada caso é gravado com o mesmo auxiliar de commit da descoberta (D14 de `ontology-discovery`), que é tirado de lá para `contexto/git.py`.
 - **Julgamentos.** Entram na lista `julgamentos` do arquivo da proposta, também com commit.
 - **Execuções.** As de casos e as do agente vão para o índice `testes-portal`, porque são volumosas e não precisam de revisão em diff.
 - **Versão vigente.** É o hash do diretório `ontologia/` no último commit (`git rev-parse HEAD:ontologia`). Qualquer aprovação muda esse hash, e com isso o resultado de um caso fica desatualizado sozinho.
@@ -185,7 +185,7 @@ O mesmo componente de grafo serve à vizinhança, à travessia e ao Cypher. As a
 
 ## Migration Plan
 
-1. Implementar primeiro a change `descoberta-de-ontologia`.
+1. Implementar primeiro a change `ontology-discovery`.
 2. Subir o Keycloak e criar os usuários de teste.
 3. A API e o front entram sem mudar nada no que já existe. A única alteração em código existente é o parâmetro `proposta` em `investigar` e a extração do auxiliar de commit para `contexto/git.py`.
 4. Para voltar atrás, basta remover o serviço do compose e o diretório `portal/`. Casos e julgamentos continuam no git.

@@ -12,7 +12,7 @@
 - [x] 2.2 Renomear `propostas/` para `proposals/` com os estados `pending`, `approved`, `rejected` e `invalid`, e `dados/sintetico` para `data/synthetic`, ajustando `.gitignore` e os caminhos padrão dos comandos; verificar que os 94 testes passam e que `git status` não mostra arquivo de `data/`
 - [x] 2.3 Renomear os arquivos de teste para inglês (`test_cenario.py` para `test_scenario.py` e os demais); verificar que a suíte encontra e roda os 94 testes
 - [x] 2.4 Renomear `experimentos/padroes-semanticos/` para `experiments/semantic-standards/` e as subpastas dele, ajustando as constantes de caminho dos scripts, e acrescentar uma nota com a correspondência dos caminhos antigos; verificar rodando `rodar.py H2`, que não usa banco, e conferindo que o resultado é igual ao gravado
-- [ ] 2.5 Renomear as changes do OpenSpec (`descoberta-de-ontologia` para `ontology-discovery`, `portal-de-ontologia` para `ontology-portal`, `spike-grafo-de-contexto` para `context-graph-spike`) e as pastas de capacidade delas para inglês, e corrigir as referências cruzadas entre os artefatos; verificar com `openspec list` e `openspec validate` nas três
+- [x] 2.5 Renomear as changes do OpenSpec (`descoberta-de-ontologia` para `ontology-discovery`, `portal-de-ontologia` para `ontology-portal`, `spike-grafo-de-contexto` para `context-graph-spike`) e as pastas de capacidade delas para inglês, e corrigir as referências cruzadas entre os artefatos; verificar com `openspec list` e `openspec validate` nas três
 
 ## 3. Código Python em inglês (sem mudar comportamento)
 

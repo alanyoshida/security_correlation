@@ -2,7 +2,7 @@
 
 ## Why
 
-A change `descoberta-de-ontologia` gera propostas de ontologia e permite testá-las e aprová-las, mas só pelo terminal e lendo YAML. Para decidir se uma ontologia é boa, quem revisa precisa ver o grafo, ver o caminho que a investigação percorreu e comparar o resultado com e sem a proposta. Isso não cabe num terminal, e quem revisa não é necessariamente quem programa.
+A change `ontology-discovery` gera propostas de ontologia e permite testá-las e aprová-las, mas só pelo terminal e lendo YAML. Para decidir se uma ontologia é boa, quem revisa precisa ver o grafo, ver o caminho que a investigação percorreu e comparar o resultado com e sem a proposta. Isso não cabe num terminal, e quem revisa não é necessariamente quem programa.
 
 ## What Changes
 
@@ -30,14 +30,14 @@ Fora do escopo:
 
 ### New Capabilities
 
-- `portal-acesso`: login por OIDC, papéis e o que cada um pode fazer, sessão e registro de auditoria das ações.
-- `visualizacao-do-grafo`: vizinhança de entidades, travessia de padrão salto a salto, Cypher somente leitura com limites, e visualização da ontologia vigente e do histórico.
-- `testes-de-ontologia`: casos de teste criados a partir de uma investigação, execução com e sem proposta, comparação, julgamento humano e execução do agente com LLM.
-- `revisao-de-propostas`: lista, evidência, diff, teste, aprovação e rejeição de propostas pelo portal, com bloqueio por caso falhando.
+- `portal-access`: login por OIDC, papéis e o que cada um pode fazer, sessão e registro de auditoria das ações.
+- `graph-visualization`: vizinhança de entidades, travessia de padrão salto a salto, Cypher somente leitura com limites, e visualização da ontologia vigente e do histórico.
+- `ontology-tests`: casos de teste criados a partir de uma investigação, execução com e sem proposta, comparação, julgamento humano e execução do agente com LLM.
+- `proposal-review`: lista, evidência, diff, teste, aprovação e rejeição de propostas pelo portal, com bloqueio por caso falhando.
 
 ### Modified Capabilities
 
-Nenhuma. As capacidades da change `descoberta-de-ontologia` são usadas como estão.
+Nenhuma. As capacidades da change `ontology-discovery` são usadas como estão.
 
 ## Impact
 
@@ -51,4 +51,4 @@ Nenhuma. As capacidades da change `descoberta-de-ontologia` são usadas como est
   - em Python: FastAPI, Uvicorn, uma biblioteca de validação de JWT e o SDK da Anthropic;
   - no front: Node para o build, React, Cytoscape.js e uma biblioteca cliente OIDC.
 - **Dados enviados para fora:** o teste com agente envia à API da Anthropic o resultado das ferramentas. No spike os dados são sintéticos. Com dados reais, isso exige aval de segurança antes de ser ligado.
-- **Depende de** `descoberta-de-ontologia` implementada: as funções de decisão, o teste isolado e o parâmetro `proposta` nas ferramentas.
+- **Depende de** `ontology-discovery` implementada: as funções de decisão, o teste isolado e o parâmetro `proposta` nas ferramentas.

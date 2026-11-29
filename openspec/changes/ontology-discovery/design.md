@@ -4,7 +4,7 @@
 
 A motivação está em `proposal.md`. Os requisitos estão nas quatro specs em `specs/`.
 
-Como está hoje, depois da etapa 1 de `spike-grafo-de-contexto`:
+Como está hoje, depois da etapa 1 de `context-graph-spike`:
 
 - **Não existe camada de adaptador.** O gerador já grava os fatos no formato canônico, com `contexto.alvo.id` preenchido, e `contexto/carga.py` (que diz no cabeçalho que "faz o papel dos adaptadores") só copia esses documentos. Sem adaptador declarativo, uma proposta aprovada não teria onde ter efeito.
 - **`ontologia.yaml` é escrita à mão e cheia de comentários.** O PyYAML, já usado no projeto, perde os comentários ao regravar o arquivo.
@@ -23,7 +23,7 @@ Como está hoje, depois da etapa 1 de `spike-grafo-de-contexto`:
 **Non-Goals:**
 
 - Desempenho no volume real. O desenho mantém os IDs do grafo em memória; isso é medido, não otimizado.
-- Interface gráfica de revisão e teste. Ela fica na change `portal-de-ontologia`, que usa as funções de biblioteca desta change. Aqui a revisão é pelo comando e pelo relatório no terminal.
+- Interface gráfica de revisão e teste. Ela fica na change `ontology-portal`, que usa as funções de biblioteca desta change. Aqui a revisão é pelo comando e pelo relatório no terminal.
 - Mudar como incidentes e riscos são carregados. Eles vêm de sistemas internos e continuam canônicos.
 - Descoberta sobre o grafo vindo do Cartography. O grafo continua sendo o `grafo.json` sintético.
 
@@ -124,7 +124,7 @@ Se a gravação ou o commit falham, os arquivos voltam ao conteúdo anterior. Se
   - A linha `versao:` é trocada.
   - O histórico vai para `ontologia/historico.yaml`, que é gerenciado pela ferramenta.
   - Depois da edição, o arquivo é relido e validado. Se falhar, nada é gravado.
-- **Versão.** Uma relação nova sobe a versão menor. Mudança só no adaptador não mexe na versão da ontologia (spec `propostas-de-ontologia`).
+- **Versão.** Uma relação nova sobe a versão menor. Mudança só no adaptador não mexe na versão da ontologia (spec `ontology-proposals`).
 Alternativas consideradas:
 
 - **Gerar a ontologia inteira a partir de um formato sem comentários.** Foi descartada porque perderia os comentários que explicam as decisões.
@@ -180,7 +180,7 @@ O comando `python3 -m descoberta avaliar` faz o seguinte:
 
 ### D11. Nome de relação nova: ponto de extensão, sem LLM nesta change
 
-A função `sugerir_nome(proposta)` devolve o nome provisório determinístico. Um LLM pode ser ligado ali depois, para sugerir nome e descrição. Em qualquer caso, o nome final é obrigatório na aprovação (spec `propostas-de-ontologia`).
+A função `sugerir_nome(proposta)` devolve o nome provisório determinístico. Um LLM pode ser ligado ali depois, para sugerir nome e descrição. Em qualquer caso, o nome final é obrigatório na aprovação (spec `ontology-proposals`).
 
 ### D12. Teste isolado por marcação, filtrado nas ferramentas
 

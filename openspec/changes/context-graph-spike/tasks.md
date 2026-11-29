@@ -89,7 +89,7 @@ As descobertas são registradas em `docs/spike/descobertas.md`, com as perguntas
 ## 13. Conclusão do experimento
 
 - [ ] 13.1 Fechar `docs/spike/descobertas.md` com a resposta às perguntas da etapa 2, a recomendação de seguir, ajustar ou abandonar o desenho, e a lista de changes seguintes; verificar que cada pergunta tem resposta ou está marcada como não respondida, com o motivo
-- [ ] 13.2 Atualizar `design.md` com as decisões confirmadas ou revistas e remover das perguntas em aberto as que foram respondidas; verificar com `openspec validate spike-grafo-de-contexto`
+- [ ] 13.2 Atualizar `design.md` com as decisões confirmadas ou revistas e remover das perguntas em aberto as que foram respondidas; verificar com `openspec validate context-graph-spike`
 
 ## Workflow follow-up
 
