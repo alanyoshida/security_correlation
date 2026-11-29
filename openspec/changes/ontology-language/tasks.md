@@ -75,5 +75,5 @@
 - [x] 10.1 Recarregar o Neo4j e o Elasticsearch locais com os dados sintéticos gerados na linguagem nova; verificar que a carga termina e que o resumo traz zero defeito do verificador
 - [x] 10.2 Rodar a suíte completa; verificar que os 94 testes da linha de base passam com os nomes traduzidos e listar qualquer teste cuja asserção de comportamento mudou, com o motivo
 - [x] 10.3 Rodar a validação do repositório e os testes de integração da descoberta contra os bancos recarregados; verificar que passam e que as 7 propostas pendentes não mudaram de estado
-- [ ] 10.4 Executar um padrão de investigação de ponta a ponta (T1071) e comparar o resultado com o de antes da virada pela tabela de correspondência; verificar que entidades, saltos e fatos são os mesmos
-- [ ] 10.5 Conferir que nenhuma pasta com nome em português sobrou no projeto, fora das pastas de configuração de agentes; verificar com `find . -type d` filtrado
+- [x] 10.4 Executar um padrão de investigação de ponta a ponta (T1071) e comparar o resultado com o de antes da virada pela tabela de correspondência; verificar que entidades, saltos e fatos são os mesmos
+- [x] 10.5 Conferir que nenhuma pasta com nome em português sobrou no projeto, fora das pastas de configuração de agentes; verificar com `find . -type d` filtrado
