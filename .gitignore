@@ -24,4 +24,6 @@ proposals/.lock
 
 # Python packaging output
 *.egg-info/
+
+# Site da documentação gerado por mkdocs build
 cogl/site/
