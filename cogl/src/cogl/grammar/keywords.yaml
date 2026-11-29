@@ -1,0 +1,266 @@
+# Metadata of each COGL keyword, by kind of file, next to the grammars.
+#
+#   origin       linkml (same word and meaning as LinkML) or cogl (COGL's own)
+#   example      a short YAML example, or null
+#   linkml_note  how COGL differs from LinkML for this keyword, when it does
+#
+# The descriptions live in the grammars. The reference pages of the docs and the
+# hover text of the language server are built from both. A test fails when a
+# keyword of a grammar has no entry here.
+ontology:
+  abstract:
+    origin: linkml
+    example: null
+  attributes:
+    origin: linkml
+    example: null
+  correlation_ladder:
+    origin: cogl
+    example: null
+  definitions:
+    origin: cogl
+    example: null
+  description:
+    origin: linkml
+    example: null
+  edge_properties:
+    origin: cogl
+    example: null
+  enums:
+    origin: linkml
+    example: null
+  equals_number:
+    origin: linkml
+    example: null
+  equals_string:
+    origin: linkml
+    example: null
+  events:
+    origin: cogl
+    example: null
+  facts:
+    origin: cogl
+    example: null
+  from:
+    origin: cogl
+    example: null
+  graph:
+    origin: cogl
+    example: null
+  index:
+    origin: cogl
+    example: null
+  inheritable_attributes:
+    origin: cogl
+    example: null
+  is_a:
+    origin: linkml
+    example: null
+  key:
+    origin: cogl
+    example: null
+  language:
+    origin: cogl
+    example: null
+  maximum_value:
+    origin: linkml
+    example: null
+  minimum_value:
+    origin: linkml
+    example: null
+  mixin:
+    origin: linkml
+    example: null
+  mixins:
+    origin: linkml
+    example: null
+    linkml_note: As in LinkML, and a mixin can also be a side of a relationship.
+  multivalued:
+    origin: linkml
+    example: null
+  name:
+    origin: cogl
+    example: null
+  notes:
+    origin: cogl
+    example: null
+  origin_levels:
+    origin: cogl
+    example: null
+  permissible_values:
+    origin: linkml
+    example: null
+  postconditions:
+    origin: linkml
+    example: null
+  preconditions:
+    origin: linkml
+    example: null
+  proposal:
+    origin: cogl
+    example: null
+  range:
+    origin: linkml
+    example: null
+  relationships:
+    origin: cogl
+    example: null
+  required:
+    origin: linkml
+    example: null
+  required_from:
+    origin: cogl
+    example: null
+  rules:
+    origin: linkml
+    example: null
+    linkml_note: 'Only six conditions: equals_string, equals_number, required, minimum_value, maximum_value and
+      range.'
+  single_source:
+    origin: cogl
+    example: null
+  slot_conditions:
+    origin: linkml
+    example: null
+  storage:
+    origin: cogl
+    example: null
+  stores:
+    origin: cogl
+    example: null
+  to:
+    origin: cogl
+    example: null
+  transitive:
+    origin: cogl
+    example: null
+  types:
+    origin: cogl
+    example: null
+  unique_keys:
+    origin: linkml
+    example: null
+    linkml_note: In LinkML each key is an object with unique_key_slots; here it is a map from a name to a list of
+      properties.
+  version:
+    origin: linkml
+    example: null
+adapter:
+  description:
+    origin: cogl
+    example: null
+  entities:
+    origin: cogl
+    example: null
+  fact:
+    origin: cogl
+    example: null
+  field:
+    origin: cogl
+    example: null
+  fields:
+    origin: cogl
+    example: null
+  fixed:
+    origin: cogl
+    example: null
+  from:
+    origin: cogl
+    example: null
+  id:
+    origin: cogl
+    example: null
+  index:
+    origin: cogl
+    example: null
+  key:
+    origin: cogl
+    example: null
+  normalization:
+    origin: cogl
+    example: null
+  proposal:
+    origin: cogl
+    example: null
+  relationship:
+    origin: cogl
+    example: null
+  relationships:
+    origin: cogl
+    example: null
+  since:
+    origin: cogl
+    example: null
+  source:
+    origin: cogl
+    example: null
+  target:
+    origin: cogl
+    example: null
+  to:
+    origin: cogl
+    example: null
+  type:
+    origin: cogl
+    example: null
+  value:
+    origin: cogl
+    example: null
+  values:
+    origin: cogl
+    example: null
+pattern:
+  accepted_observables:
+    origin: cogl
+    example: null
+  activity:
+    origin: cogl
+    example: null
+  direction:
+    origin: cogl
+    example: null
+  expected_output:
+    origin: cogl
+    example: null
+  facts:
+    origin: cogl
+    example: null
+  from:
+    origin: cogl
+    example: null
+  hops:
+    origin: cogl
+    example: null
+  id:
+    origin: cogl
+    example: null
+  max_depth:
+    origin: cogl
+    example: null
+  name:
+    origin: cogl
+    example: null
+  question:
+    origin: cogl
+    example: null
+  relationship:
+    origin: cogl
+    example: null
+  scenario:
+    origin: cogl
+    example: null
+  start_type:
+    origin: cogl
+    example: null
+  starts_from:
+    origin: cogl
+    example: null
+  target:
+    origin: cogl
+    example: null
+  technique:
+    origin: cogl
+    example: null
+  to:
+    origin: cogl
+    example: null
