@@ -108,9 +108,9 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
       <tr><td>Endereço de rede</td><td>Identificado pelo IP</td><td>Identificado pela rede e pelo IP (<code>vpc-pagamentos-prod/10.20.3.17</code>). IPs privados se repetem entre redes.</td></tr>
       <tr><td>BU de código</td><td>Só recursos tinham BU</td><td>Repositórios e imagens herdam a BU de quem executa o código (nível <code>execucao</code>). Achados abertos sem BU caíram de 68 para 7.</td></tr>
       <tr><td>Herança</td><td>Dono e BU resolvidos juntos</td><td>Cada atributo sobe a hierarquia por conta própria.</td></tr>
-      <tr><td>Ontologia</td><td>Escrita à mão</td><td>Também proposta automaticamente a partir dos dados no Elastic, com aprovação humana. Change <code>descoberta-de-ontologia</code>.</td></tr>
+      <tr><td>Ontologia</td><td>Escrita à mão</td><td>Também proposta automaticamente a partir dos dados no Elastic, com aprovação humana. Change <code>ontology-discovery</code>.</td></tr>
       <tr><td>Fontes</td><td>Adaptador como código</td><td>Adaptador declarativo em YAML por fonte, que uma proposta aprovada altera sem código novo.</td></tr>
-      <tr><td>Revisão</td><td>Pelo git</td><td>Portal com login para ver o grafo, testar propostas e aprová-las. A aprovação grava direto, com commit automático. Change <code>portal-de-ontologia</code>.</td></tr>
+      <tr><td>Revisão</td><td>Pelo git</td><td>Portal com login para ver o grafo, testar propostas e aprová-las. A aprovação grava direto, com commit automático. Change <code>ontology-portal</code>.</td></tr>
     </tbody>
   </table>
   </div>
@@ -146,11 +146,11 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
         <line class="arr" x1="480" y1="76" x2="480" y2="128" marker-end="url(#ah)"/><text class="lbl" x="490" y="107">chama</text>
         <rect class="box" x="60" y="130" width="840" height="66" rx="6"/>
         <text class="sub" x="76" y="151">Ferramentas do agente (servidor MCP)</text>
-        <text class="lbl" x="76" y="180" style="fill:currentColor">resolver_observavel</text>
-        <text class="lbl" x="262" y="180" style="fill:currentColor">percorrer</text>
-        <text class="lbl" x="382" y="180" style="fill:currentColor">buscar_fatos</text>
-        <text class="lbl" x="522" y="180" style="fill:currentColor">incidentes_parecidos</text>
-        <text class="lbl" x="722" y="180" style="fill:currentColor">atividade</text>
+        <text class="lbl" x="76" y="180" style="fill:currentColor">resolve_observable</text>
+        <text class="lbl" x="262" y="180" style="fill:currentColor">traverse</text>
+        <text class="lbl" x="382" y="180" style="fill:currentColor">search_facts</text>
+        <text class="lbl" x="522" y="180" style="fill:currentColor">similar_incidents</text>
+        <text class="lbl" x="722" y="180" style="fill:currentColor">activity</text>
 
         <line class="arr" x1="190" y1="196" x2="190" y2="258" marker-end="url(#ah)"/><text class="lbl" x="200" y="232">percorre (Cypher)</text>
         <line class="arr" x1="480" y1="196" x2="480" y2="258" marker-end="url(#ah)"/><text class="lbl" x="490" y="232">filtra por ID</text>
@@ -200,21 +200,21 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
     <div class="diagram">
       <svg viewBox="0 0 960 350" role="img" aria-label="Do incidente chega-se à identidade, dela ao recurso, do recurso ao escopo e à BU. Do recurso chega-se também à imagem e ao repositório. Achados, incidentes e riscos são fatos guardados no Elastic e ligados por ID.">
         <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
-        <rect class="box b-facts" x="30" y="40" width="120" height="44" rx="6"/><text class="ttl" x="90" y="67" text-anchor="middle">Incidente</text>
-        <rect class="box b-graph" x="225" y="40" width="120" height="44" rx="6"/><text class="ttl" x="285" y="67" text-anchor="middle">Identidade</text>
-        <rect class="box b-graph" x="420" y="40" width="120" height="44" rx="6"/><text class="ttl" x="480" y="67" text-anchor="middle">Recurso</text>
-        <rect class="box b-graph" x="615" y="40" width="120" height="44" rx="6"/><text class="ttl" x="675" y="67" text-anchor="middle">Escopo</text>
-        <rect class="box b-graph" x="810" y="40" width="120" height="44" rx="6"/><text class="ttl" x="870" y="67" text-anchor="middle">BU</text>
+        <rect class="box b-facts" x="30" y="40" width="120" height="44" rx="6"/><text class="ttl" x="90" y="67" text-anchor="middle">Incident</text>
+        <rect class="box b-graph" x="225" y="40" width="120" height="44" rx="6"/><text class="ttl" x="285" y="67" text-anchor="middle">Identity</text>
+        <rect class="box b-graph" x="420" y="40" width="120" height="44" rx="6"/><text class="ttl" x="480" y="67" text-anchor="middle">Resource</text>
+        <rect class="box b-graph" x="615" y="40" width="120" height="44" rx="6"/><text class="ttl" x="675" y="67" text-anchor="middle">Scope</text>
+        <rect class="box b-graph" x="810" y="40" width="120" height="44" rx="6"/><text class="ttl" x="870" y="67" text-anchor="middle">BusinessUnit</text>
         <line class="arr" x1="150" y1="62" x2="223" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="187" y="54" text-anchor="middle">envolve</text>
         <line class="arr" x1="345" y1="62" x2="418" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="382" y="54" text-anchor="middle">acessa</text>
         <line class="arr" x1="540" y1="62" x2="613" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="577" y="54" text-anchor="middle">está em</text>
         <line class="arr" x1="735" y1="62" x2="808" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="772" y="54" text-anchor="middle">é de</text>
 
-        <rect class="box b-graph" x="225" y="170" width="120" height="44" rx="6"/><text class="ttl" x="285" y="197" text-anchor="middle">Repo</text>
-        <rect class="box b-graph" x="420" y="170" width="120" height="44" rx="6"/><text class="ttl" x="480" y="197" text-anchor="middle">Imagem</text>
-        <rect class="box b-facts" x="600" y="170" width="150" height="44" rx="6"/><text class="ttl" x="675" y="197" text-anchor="middle">Postura e vulns</text>
-        <rect class="box b-facts" x="810" y="170" width="120" height="44" rx="6"/><text class="ttl" x="870" y="197" text-anchor="middle">Risco</text>
-        <rect class="box b-facts" x="210" y="280" width="150" height="44" rx="6"/><text class="ttl" x="285" y="307" text-anchor="middle">Achado de código</text>
+        <rect class="box b-graph" x="225" y="170" width="120" height="44" rx="6"/><text class="ttl" x="285" y="197" text-anchor="middle">Repository</text>
+        <rect class="box b-graph" x="420" y="170" width="120" height="44" rx="6"/><text class="ttl" x="480" y="197" text-anchor="middle">Image</text>
+        <rect class="box b-facts" x="600" y="170" width="150" height="44" rx="6"/><text class="ttl" x="675" y="197" text-anchor="middle">Finding</text>
+        <rect class="box b-facts" x="810" y="170" width="120" height="44" rx="6"/><text class="ttl" x="870" y="197" text-anchor="middle">Risk</text>
+        <rect class="box b-facts" x="210" y="280" width="150" height="44" rx="6"/><text class="ttl" x="285" y="307" text-anchor="middle">CodeFinding</text>
 
         <line class="arr" x1="460" y1="84" x2="460" y2="168" marker-end="url(#ah2)"/><text class="lbl" x="452" y="132" text-anchor="end">executa</text>
         <line class="arr" x1="418" y1="192" x2="347" y2="192" marker-end="url(#ah2)"/><text class="lbl" x="382" y="184" text-anchor="middle">vem de</text>
@@ -232,11 +232,11 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
     <div>
       <h3>Tipos abstratos</h3>
       <ul>
-        <li><strong>Recurso</strong>: computação (VM, workload, função), dados (banco, bucket), rede.</li>
-        <li><strong>Identidade</strong>: humana, de workload (role, service account, service principal), credencial.</li>
-        <li><strong>Escopo</strong>: organização, pasta ou OU, conta, projeto ou assinatura, com pai e filho.</li>
-        <li><strong>Achado</strong>: de código, de postura, vulnerabilidade de infraestrutura.</li>
-        <li>Repo, Imagem, Serviço, BU, Incidente, Risco.</li>
+        <li><strong>Resource</strong>: computação (VM, workload, função), dados (banco, bucket), rede.</li>
+        <li><strong>Identity</strong>: humana, de workload (role, service account, service principal), credencial.</li>
+        <li><strong>Scope</strong>: organização, pasta ou OU, conta, projeto ou assinatura, com pai e filho.</li>
+        <li><strong>Finding</strong>: de código, de postura, vulnerabilidade de infraestrutura.</li>
+        <li>Repository, Image, Service, BusinessUnit, Incident, Risk.</li>
       </ul>
     </div>
     <div>
@@ -305,11 +305,11 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   <ol class="steps">
     <li><div><strong>Lê o alerta</strong>Extrai a técnica ATT&amp;CK e os observáveis: chave, service account, usuário, IP, domínio.</div></li>
     <li><div><strong>Escolhe o padrão de investigação</strong>A técnica aponta para um padrão declarado na ontologia: de qual tipo de entidade partir e quais saltos percorrer.</div></li>
-    <li><div><strong>Resolve o observável</strong><code>resolver_observavel</code> transforma o valor do alerta em uma entidade com ID canônico.</div></li>
-    <li><div><strong>Percorre o grafo</strong><code>percorrer</code> devolve os IDs de tudo o que está ligado: recursos alcançados, escopo, BU, dono, repositórios.</div></li>
-    <li><div><strong>Busca os fatos</strong><code>buscar_fatos</code> filtra no Elastic por esses IDs: achados, riscos, incidentes anteriores.</div></li>
-    <li><div><strong>Confere a atividade</strong><code>atividade</code> consulta o SecOps para saber o que de fato foi feito.</div></li>
-    <li><div><strong>Procura precedentes</strong><code>incidentes_parecidos</code> traz casos semelhantes e o que os resolveu.</div></li>
+    <li><div><strong>Resolve o observável</strong><code>resolve_observable</code> transforma o valor do alerta em uma entidade com ID canônico.</div></li>
+    <li><div><strong>Percorre o grafo</strong><code>traverse</code> devolve os IDs de tudo o que está ligado: recursos alcançados, escopo, BU, dono, repositórios.</div></li>
+    <li><div><strong>Busca os fatos</strong><code>search_facts</code> filtra no Elastic por esses IDs: achados, riscos, incidentes anteriores.</div></li>
+    <li><div><strong>Confere a atividade</strong><code>activity</code> consulta o SecOps para saber o que de fato foi feito.</div></li>
+    <li><div><strong>Procura precedentes</strong><code>similar_incidents</code> traz casos semelhantes e o que os resolveu.</div></li>
     <li><div><strong>Monta o plano</strong>Cada afirmação leva a fonte e o grau de confiança. O que foi inferido aparece como hipótese.</div></li>
   </ol>
 </section>
@@ -319,16 +319,16 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   <p class="note">O caso T1071 foi executado na etapa 1 com dados sintéticos. Os outros são ilustrativos: mostram o formato esperado da resposta, não dados do ambiente.</p>
 
   <div class="case">
-    <span class="tag">T1078.004 · Contas válidas em cloud · parte de Identidade</span>
+    <span class="tag">T1078.004 · Contas válidas em cloud · parte de Identity</span>
     <p class="ask">“O SecOps detectou uso anômalo de uma chave de acesso AWS. O que ela alcança e o que devemos fazer?”</p>
     <div class="scroll"><table>
       <thead><tr><th>Passo</th><th>Onde</th><th>O que volta</th></tr></thead>
       <tbody>
-        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>A chave pertence à role <code>svc-pagamentos</code>. Casamento por ID exato.</td></tr>
-        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>A role acessa um bucket, um banco e um workload na conta de produção. BU Pagamentos, dono herdado do nível de conta.</td></tr>
-        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td>O bucket tem achado de postura aberto (sem criptografia). O repositório do workload tem 2 vulnerabilidades críticas. Há um risco cadastrado de exposição de dados de clientes.</td></tr>
-        <tr><td><code>atividade</code></td><td>SecOps</td><td>Nas últimas 24h a chave listou e leu objetos do bucket a partir de um IP nunca visto.</td></tr>
-        <tr><td><code>incidentes_parecidos</code></td><td>Elastic</td><td>Dois incidentes anteriores de chave exposta e as ações que os encerraram.</td></tr>
+        <tr><td><code>resolve_observable</code></td><td>Neo4j</td><td>A chave pertence à role <code>svc-pagamentos</code>. Casamento por ID exato.</td></tr>
+        <tr><td><code>traverse</code></td><td>Neo4j</td><td>A role acessa um bucket, um banco e um workload na conta de produção. BU Pagamentos, dono herdado do nível de conta.</td></tr>
+        <tr><td><code>search_facts</code></td><td>Elastic</td><td>O bucket tem achado de postura aberto (sem criptografia). O repositório do workload tem 2 vulnerabilidades críticas. Há um risco cadastrado de exposição de dados de clientes.</td></tr>
+        <tr><td><code>activity</code></td><td>SecOps</td><td>Nas últimas 24h a chave listou e leu objetos do bucket a partir de um IP nunca visto.</td></tr>
+        <tr><td><code>similar_incidents</code></td><td>Elastic</td><td>Dois incidentes anteriores de chave exposta e as ações que os encerraram.</td></tr>
       </tbody>
     </table></div>
     <div class="answer">
@@ -344,15 +344,15 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   </div>
 
   <div class="case">
-    <span class="tag">T1071 · Protocolo de camada de aplicação · parte de EnderecoRede · executado na etapa 1 com dados sintéticos</span>
+    <span class="tag">T1071 · Protocolo de camada de aplicação · parte de NetworkAddress · executado na etapa 1 com dados sintéticos</span>
     <p class="ask">“O IP <code>10.20.3.17</code> da rede <code>vpc-pagamentos-prod</code> falou com um endereço suspeito às 03:12 de 20/11. Que máquina é essa e qual código roda nela?”</p>
     <div class="scroll"><table>
       <thead><tr><th>Passo</th><th>Onde</th><th>O que voltou</th></tr></thead>
       <tbody>
-        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>Naquele horário o IP era de um pod do workload <code>api-checkout</code>. Antes e depois, o mesmo IP foi de <code>worker-conciliacao</code> e de <code>api-antifraude</code>. Sem a rede, o comando aponta também <code>etl-vendas</code>, num projeto GCP, e pede a escolha.</td></tr>
-        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>Conta <code>pagamentos-prod</code> (AWS, produção), cluster <code>eks-pagamentos</code>, imagem com tag <code>1.8.2</code>, repositório <code>org-sintetica/api-checkout</code>, identidade <code>api-checkout-role</code>, que alcança <code>db-pagamentos</code> e <code>logs-centralizados</code>. BU Pagamentos, herdada do nível de conta.</td></tr>
-        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td><code>CVE-0000-10001</code> crítica, com exploit público e corrigida na <code>1.9.0</code>; o risco <code>RSK-SYNT-0001</code>; o incidente anterior <code>INC-SYNT-0001</code>.</td></tr>
-        <tr><td><code>atividade</code></td><td>SecOps</td><td>Fora da etapa 1, que não tem SecOps.</td></tr>
+        <tr><td><code>resolve_observable</code></td><td>Neo4j</td><td>Naquele horário o IP era de um pod do workload <code>api-checkout</code>. Antes e depois, o mesmo IP foi de <code>worker-conciliacao</code> e de <code>api-antifraude</code>. Sem a rede, o comando aponta também <code>etl-vendas</code>, num projeto GCP, e pede a escolha.</td></tr>
+        <tr><td><code>traverse</code></td><td>Neo4j</td><td>Conta <code>pagamentos-prod</code> (AWS, produção), cluster <code>eks-pagamentos</code>, imagem com tag <code>1.8.2</code>, repositório <code>org-sintetica/api-checkout</code>, identidade <code>api-checkout-role</code>, que alcança <code>db-pagamentos</code> e <code>logs-centralizados</code>. BU Pagamentos, herdada do nível de conta.</td></tr>
+        <tr><td><code>search_facts</code></td><td>Elastic</td><td><code>CVE-0000-10001</code> crítica, com exploit público e corrigida na <code>1.9.0</code>; o risco <code>RSK-SYNT-0001</code>; o incidente anterior <code>INC-SYNT-0001</code>.</td></tr>
+        <tr><td><code>activity</code></td><td>SecOps</td><td>Fora da etapa 1, que não tem SecOps.</td></tr>
       </tbody>
     </table></div>
     <p class="muted">Foram 12 consultas ao grafo e 6 ao Elasticsearch, em menos de um segundo, e o resultado bateu com o gabarito do gerador.</p>
@@ -368,15 +368,15 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   </div>
 
   <div class="case">
-    <span class="tag">T1098 · Manipulação de conta · parte de Identidade</span>
+    <span class="tag">T1098 · Manipulação de conta · parte de Identity</span>
     <p class="ask">“Um usuário foi adicionado como administrador fora do processo. Quem fez isso e qual o impacto?”</p>
     <div class="scroll"><table>
       <thead><tr><th>Passo</th><th>Onde</th><th>O que volta</th></tr></thead>
       <tbody>
-        <tr><td><code>atividade</code></td><td>SecOps</td><td>Quem concedeu o privilégio, quando e de onde.</td></tr>
-        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>As duas identidades envolvidas e a quem pertencem.</td></tr>
-        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>O que o novo administrador passou a alcançar, por escopo e BU.</td></tr>
-        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td>Riscos cadastrados nas BUs afetadas e incidentes abertos com as mesmas identidades.</td></tr>
+        <tr><td><code>activity</code></td><td>SecOps</td><td>Quem concedeu o privilégio, quando e de onde.</td></tr>
+        <tr><td><code>resolve_observable</code></td><td>Neo4j</td><td>As duas identidades envolvidas e a quem pertencem.</td></tr>
+        <tr><td><code>traverse</code></td><td>Neo4j</td><td>O que o novo administrador passou a alcançar, por escopo e BU.</td></tr>
+        <tr><td><code>search_facts</code></td><td>Elastic</td><td>Riscos cadastrados nas BUs afetadas e incidentes abertos com as mesmas identidades.</td></tr>
       </tbody>
     </table></div>
     <div class="answer">
@@ -436,9 +436,9 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   <table>
     <thead><tr><th>Pergunta</th><th>Resposta</th><th>O que mudou no desenho</th></tr></thead>
     <tbody>
-      <tr><td>A ontologia expressa o cenário sem tipos de fornecedor?</td><td><span class="pill p-ok">sim</span></td><td>Duas relações novas, <code>RODA_EM</code> e <code>USA_IDENTIDADE</code>. Workload ganhou ID composto.</td></tr>
+      <tr><td>A ontologia expressa o cenário sem tipos de fornecedor?</td><td><span class="pill p-ok">sim</span></td><td>Duas relações novas, <code>RUNS_ON</code> e <code>USES_IDENTITY</code>. Workload ganhou ID composto.</td></tr>
       <tr><td>IP com horário acha o recurso certo?</td><td><span class="pill p-ok">sim</span></td><td>Só com a rede ou a conta junto. O endereço passou a ser rede mais IP.</td></tr>
-      <tr><td>Um padrão em YAML guia a travessia sem código?</td><td><span class="pill p-ok">sim</span></td><td>T1071 e T1078.004 rodam na mesma função. O padrão ganhou <code>a_partir_de</code>, <code>sentido</code> e <code>ate</code>.</td></tr>
+      <tr><td>Um padrão em YAML guia a travessia sem código?</td><td><span class="pill p-ok">sim</span></td><td>T1071 e T1078.004 rodam na mesma função. O padrão ganhou <code>starts_from</code>, <code>direction</code> e <code>max_depth</code>.</td></tr>
       <tr><td>Grafo para correlação e Elastic para fatos funciona?</td><td><span class="pill p-ok">sim</span></td><td>68 de 127 achados abertos estavam sem BU por apontarem para código. Com a herança pela execução, ficaram 7, todos de um recurso que de fato não tem dono.</td></tr>
       <tr><td>A cascata resolve a maioria e mostra o resto?</td><td><span class="pill p-ok">sim</span></td><td>BU de 26 dos 27 recursos resolvida, 19 no nível de conta ou projeto. As linhas da planilha que não casam vão para pendências.</td></tr>
     </tbody>
@@ -454,7 +454,7 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
     <div class="diagram">
       <svg viewBox="0 0 960 300" role="img" aria-label="Ciclo da descoberta: fontes brutas no Elastic, perfil dos campos, casamento com o grafo, proposta com evidência e teste isolado; depois aprovação humana, commit automático, reprocessamento da fonte e uso nas próximas investigações.">
         <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
-        <rect class="box b-facts" x="20" y="40" width="160" height="70" rx="6"/><text class="ttl" x="100" y="70" text-anchor="middle">Fontes brutas</text><text class="sub" x="100" y="90" text-anchor="middle">índices bruto-* no Elastic</text>
+        <rect class="box b-facts" x="20" y="40" width="160" height="70" rx="6"/><text class="ttl" x="100" y="70" text-anchor="middle">Fontes brutas</text><text class="sub" x="100" y="90" text-anchor="middle">índices raw-* no Elastic</text>
         <rect class="box" x="210" y="40" width="160" height="70" rx="6"/><text class="ttl" x="290" y="70" text-anchor="middle">Perfil</text><text class="sub" x="290" y="90" text-anchor="middle">forma e cardinalidade</text>
         <rect class="box b-graph" x="400" y="40" width="160" height="70" rx="6"/><text class="ttl" x="480" y="70" text-anchor="middle">Casamento</text><text class="sub" x="480" y="90" text-anchor="middle">valores contra IDs do grafo</text>
         <rect class="box" x="590" y="40" width="160" height="70" rx="6"/><text class="ttl" x="670" y="70" text-anchor="middle">Proposta</text><text class="sub" x="670" y="90" text-anchor="middle">diff, taxa, amostras</text>
@@ -488,7 +488,7 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
     <div>
       <h3>Como se sabe que funciona</h3>
       <ul>
-        <li><strong>Tirar e redescobrir.</strong> <code>USA_IDENTIDADE</code> e o mapeamento do projeto do Snyk são removidos de uma cópia da ontologia, e a descoberta precisa repropô-los.</li>
+        <li><strong>Tirar e redescobrir.</strong> <code>USES_IDENTITY</code> e o mapeamento do projeto do Snyk são removidos de uma cópia da ontologia, e a descoberta precisa repropô-los.</li>
         <li><strong>Fonte disfarçada.</strong> Uma fonte sintética com campos de nome opaco esconde um ID de workload e uma ligação de computação para banco que a ontologia não tem.</li>
         <li><strong>Armadilhas.</strong> Um nome curto que casa com dois tipos tem de sair como ambíguo; um campo com dois valores e um número sem par não podem virar proposta.</li>
       </ul>
@@ -540,7 +540,7 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   <p>O teste roda a mesma investigação duas vezes, com e sem a proposta, e mostra a diferença salto a salto.</p>
   <div class="scroll">
   <table>
-    <thead><tr><th>Salto do T1071</th><th>Sem a proposta</th><th>Com a proposta que recria <code>USA_IDENTIDADE</code></th></tr></thead>
+    <thead><tr><th>Salto do T1071</th><th>Sem a proposta</th><th>Com a proposta que recria <code>USES_IDENTITY</code></th></tr></thead>
     <tbody>
       <tr><td>recurso</td><td><code>api-checkout</code></td><td><code>api-checkout</code></td></tr>
       <tr><td>identidade</td><td class="muted">nada</td><td><code>api-checkout-role</code> <span class="pill p-ok">novo</span></td></tr>
@@ -579,8 +579,8 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
     <thead><tr><th>Etapa</th><th>Situação</th><th>O que entrega</th></tr></thead>
     <tbody>
       <tr><td>Etapa 1 do spike</td><td><span class="pill p-ok">concluída</span></td><td>Ontologia, dois padrões, validador, gerador sintético, cascata, carga, as três ferramentas e o comando de investigação. 47 testes.</td></tr>
-      <tr><td><code>descoberta-de-ontologia</code></td><td><span class="pill p-test">em implementação</span></td><td>Adaptadores declarativos, fontes brutas, descoberta de mapeamentos e de relações, propostas, teste isolado, aprovação com commit e avaliação contra gabarito. 31 tarefas.</td></tr>
-      <tr><td><code>portal-de-ontologia</code></td><td><span class="pill p-no">planejada</span></td><td>Login, visualização do grafo e da ontologia, testes em três níveis e revisão de propostas. 29 tarefas, depois da descoberta.</td></tr>
+      <tr><td><code>ontology-discovery</code></td><td><span class="pill p-test">em implementação</span></td><td>Adaptadores declarativos, fontes brutas, descoberta de mapeamentos e de relações, propostas, teste isolado, aprovação com commit e avaliação contra gabarito. 31 tarefas.</td></tr>
+      <tr><td><code>ontology-portal</code></td><td><span class="pill p-no">planejada</span></td><td>Login, visualização do grafo e da ontologia, testes em três níveis e revisão de propostas. 29 tarefas, depois da descoberta.</td></tr>
       <tr><td>Etapa 2 do spike</td><td><span class="pill p-no">depende de conta de cloud</span></td><td>Cartography numa conta AWS real, planilha real, Tenable e Snyk no Elastic, casamento de IDs e o cenário de chave comprometida com um incidente passado.</td></tr>
     </tbody>
   </table>
@@ -620,6 +620,6 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   </div>
 </section>
 
-<footer>Decisões detalhadas em <code>openspec/changes/</code>: <code>spike-grafo-de-contexto</code> (etapas 1 e 2), <code>descoberta-de-ontologia</code> e <code>portal-de-ontologia</code>, cada uma com proposta, design e tarefas. Resultados da etapa 1 em <code>docs/spike/descobertas.md</code>.</footer>
+<footer>Decisões detalhadas em <code>openspec/changes/</code>: <code>context-graph-spike</code> (etapas 1 e 2), <code>ontology-discovery</code> e <code>ontology-portal</code>, cada uma com proposta, design e tarefas. Resultados da etapa 1 em <code>docs/spike/descobertas.md</code>.</footer>
 
 </div>
