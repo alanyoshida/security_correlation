@@ -1,0 +1,101 @@
+# Grammar of an investigation pattern (ontology/patterns/<technique>.yaml), language 1.0.
+# Where an investigation starts and which hops it walks. Each hop must exist as a
+# relationship of the ontology; that is checked against the ontology after this.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://example.org/security/grammar/pattern.schema.yaml
+title: Investigation pattern
+type: object
+additionalProperties: false
+required: [technique, name, start_type, hops]
+properties:
+  technique:
+    description: MITRE ATT&CK technique ID, the same as the file name.
+    type: string
+  name:
+    description: Name of the technique.
+    type: string
+  scenario:
+    description: The situation the pattern answers.
+    type: string
+  start_type:
+    description: Ontology type the investigation starts from.
+    type: string
+  accepted_observables:
+    description: Kinds of observable an alert can bring to start the pattern.
+    type: array
+    items: {type: string, pattern: '^[a-z][a-z0-9_]*$'}
+  hops:
+    description: Graph hops, in order. A hop can only start from an earlier one.
+    type: array
+    minItems: 1
+    items: {$ref: '#/$defs/hop'}
+  facts:
+    description: Facts looked up for the entities a hop reached.
+    type: array
+    items: {$ref: '#/$defs/fact'}
+  activity:
+    description: What to look for in the events, in words.
+    type: array
+    items: {type: string}
+  expected_output:
+    description: What the investigation must answer, in words.
+    type: array
+    items: {type: string}
+$defs:
+  hop_id:
+    type: string
+    pattern: '^[a-z][a-z0-9_]*$'
+  hop:
+    type: object
+    additionalProperties: false
+    required: [id, starts_from, from, relationship, to]
+    properties:
+      id:
+        description: Name of the hop, unique in the pattern.
+        $ref: '#/$defs/hop_id'
+      starts_from:
+        description: '"start", the id of an earlier hop, or a list of ids of earlier hops.'
+        oneOf:
+          - $ref: '#/$defs/hop_id'
+          - type: array
+            minItems: 1
+            items: {$ref: '#/$defs/hop_id'}
+      from:
+        description: Type at the origin of the relationship, as in the ontology.
+        type: string
+      relationship:
+        description: Ontology relationship walked.
+        type: string
+      to:
+        description: Type at the target of the relationship, as in the ontology.
+        type: string
+      direction:
+        description: forward (default) goes from 'from' to 'to'; reverse goes the other way.
+        enum: [forward, reverse]
+      max_depth:
+        description: Maximum depth when the relationship repeats.
+        type: integer
+        minimum: 1
+      question:
+        description: The question the hop answers, in words.
+        type: string
+  fact:
+    type: object
+    additionalProperties: false
+    required: [id, target, from, relationship, to]
+    properties:
+      id:
+        description: Name of the lookup, unique in the pattern.
+        $ref: '#/$defs/hop_id'
+      target:
+        description: Hop whose entities the facts are about.
+        $ref: '#/$defs/hop_id'
+      from:
+        description: Fact type, as in the ontology.
+        type: string
+      relationship:
+        description: Facts relationship of the ontology.
+        type: string
+      to:
+        description: Type of the entities, as in the ontology.
+        type: string

@@ -1,0 +1,126 @@
+# Small ontology that uses every keyword of language 1.0. Used by the tests.
+language: "1.0"
+version: 1.4.0
+description: Example used by the tests of the ontology language.
+
+stores:
+  graph: Neo4j.
+  facts: Elasticsearch.
+  events: Google SecOps.
+
+enums:
+  Tier:
+    description: How critical something is.
+    permissible_values:
+      gold: {description: Business critical.}
+      silver: {}
+      bronze:
+
+edge_properties:
+  attributes:
+    source: {required: true}
+    since: {range: datetime, required: true}
+    until: {range: datetime}
+    confidence: {range: float, minimum_value: 0, maximum_value: 1}
+  rules:
+    - description: An inferred edge must say how confident it is.
+      preconditions: {slot_conditions: {source: {equals_string: inferred}}}
+      postconditions: {slot_conditions: {confidence: {required: true}}}
+
+correlation_ladder: [exact_id, human_confirmation]
+
+types:
+  Ownable:
+    mixin: true
+    description: Anything that can have an owner.
+    attributes:
+      owner_email: {}
+  Asset:
+    abstract: true
+    storage: graph
+    key: provider_id
+    attributes:
+      name: {required: true}
+      tier: {range: Tier}
+      tags: {multivalued: true}
+      replicas: {range: integer, minimum_value: 0}
+      public: {range: boolean}
+      created_at: {range: datetime}
+    rules:
+      - description: A public asset must be gold.
+        preconditions: {slot_conditions: {public: {required: true}}}
+        postconditions: {slot_conditions: {tier: {equals_string: gold}}}
+      - description: A replicated asset declares its tier.
+        preconditions: {slot_conditions: {replicas: {minimum_value: 2, maximum_value: 100}}}
+        postconditions: {slot_conditions: {tier: {range: Tier}}}
+      - description: An asset with no replicas has no creation date.
+        preconditions: {slot_conditions: {replicas: {equals_number: 0}}}
+        postconditions: {slot_conditions: {created_at: {required: false}}}
+  Server: {is_a: Asset, mixins: [Ownable]}
+  Bucket:
+    is_a: Asset
+    mixins: [Ownable]
+    attributes:
+      region: {required: true}
+    unique_keys: {bucket_name: [name, region]}
+  Zone:
+    storage: graph
+    key: zone_id
+    attributes:
+      name: {required: true}
+      weight: {range: float}
+  Team:
+    storage: graph
+    key: team_id
+    attributes:
+      name: {required: true}
+  Alert:
+    storage: facts
+    index: alerts
+    key: alert_id
+  Login:
+    storage: events
+    key: event_id
+
+relationships:
+  - name: LIVES_IN
+    from: [Asset]
+    to: [Zone]
+    required_from: [Asset]
+  - name: OWNED_BY
+    from: [Ownable]
+    to: [Team]
+    single_source: true
+    attributes:
+      since_review: {range: datetime}
+  - name: ADJACENT_TO
+    from: [Zone]
+    to: [Zone]
+    transitive: true
+    description: Zones linked by a network path.
+  - name: ABOUT
+    from: [Alert]
+    to: [Asset]
+    storage: facts
+  - name: SERVES
+    from: [Server]
+    to: [Bucket]
+    proposal: rel-0123456789
+    attributes:
+      level: {range: Tier, required: true}
+      reviewed_at: {range: datetime}
+    rules:
+      - description: A gold link needs a review date.
+        preconditions: {slot_conditions: {level: {equals_string: gold}}}
+        postconditions: {slot_conditions: {reviewed_at: {required: true}}}
+
+  # --- Approved by proposal ---
+
+inheritable_attributes:
+  origin_levels: [direct, scope]
+  attributes: [owner]
+  notes:
+    - The most specific wins.
+
+definitions:
+  critical_asset: to_be_defined

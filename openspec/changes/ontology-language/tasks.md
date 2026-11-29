@@ -24,18 +24,18 @@
 
 ## 4. Tabela de correspondência e gramática da ontologia
 
-- [ ] 4.1 Escrever `ontology/grammar/name_map.yaml` (palavras, tipos, relações, propriedades, valores, normalizações, campos e índices), partindo de `experiments/semantic-standards/nomes.py`; verificar por teste que todo nome usado nos arquivos de dados atuais tem correspondente e que nenhum nome novo se repete
-- [ ] 4.2 Escrever `ontology/grammar/ontology.schema.yaml` com objetos fechados e descrição em cada chave; verificar por teste que `experiments/semantic-standards/comparacao/ontology.yaml`, ajustado às palavras finais e com `language`, é aceito
-- [ ] 4.3 Escrever um arquivo de exemplo em `tests/data/full_ontology.yaml` que usa todas as palavras da linguagem (mixins, enums, regras, `unique_keys`, `required_from`, `single_source`); verificar por teste que a gramática o aceita
+- [x] 4.1 Escrever `ontology/grammar/name_map.yaml` (palavras, tipos, relações, propriedades, valores, normalizações, campos e índices), partindo de `experiments/semantic-standards/nomes.py`; verificar por teste que todo nome usado nos arquivos de dados atuais tem correspondente e que nenhum nome novo se repete
+- [x] 4.2 Escrever `ontology/grammar/ontology.schema.yaml` com objetos fechados e descrição em cada chave; verificar por teste que `experiments/semantic-standards/comparacao/ontology.yaml`, ajustado às palavras finais e com `language`, é aceito
+- [x] 4.3 Escrever um arquivo de exemplo em `tests/data/full_ontology.yaml` que usa todas as palavras da linguagem (mixins, enums, regras, `unique_keys`, `required_from`, `single_source`); verificar por teste que a gramática o aceita
 
 ## 5. Leitor e validador da ontologia
 
-- [ ] 5.1 Implementar o carregador YAML que recusa chave duplicada; verificar com teste de tipo declarado duas vezes
-- [ ] 5.2 Implementar a camada de forma: gramática, mensagens no formato "element: key: reason", sugestão da palavra mais parecida e recusa de versão de linguagem desconhecida; verificar com testes de chave digitada errado (`storge`, `abstrct`, `isa`), valor inválido (`storage: graph2`, `transitive: sim`) e palavra antiga em português
-- [ ] 5.3 Implementar a camada de significado: referências inexistentes, ciclo com e sem raiz, raiz sem `storage` ou `key`, fatos sem `index`, subtipo que redeclara, mixin com `storage`, nomes repetidos; verificar com um teste por cenário de `specs/ontology-validation/spec.md`
-- [ ] 5.4 Implementar `ontology/model.py`, que devolve o modelo resolvido (ancestrais, mixins, propriedades herdadas, lados de relação expandidos, enums, regras e restrições); verificar com testes de herança de armazenamento, propriedade herdada e mixin como lado de relação
-- [ ] 5.5 Portar as 10 classes de defeito do terceiro experimento (M01 a M10) mais o ciclo entre tipos filhos como teste; verificar que todas são acusadas, que os quatro controles passam e que todos os erros de um arquivo saem numa execução só
-- [ ] 5.6 Escrever `docs/linguagem-da-ontologia.md` (cada palavra, onde aparece, significado, origem no LinkML ou própria, exemplo, os três desvios do LinkML, a correspondência com o STIX e a tabela de pastas, módulos e comandos antigos e novos) e o teste que compara as palavras do documento com as chaves da gramática nos dois sentidos; verificar que o teste passa
+- [x] 5.1 Implementar o carregador YAML que recusa chave duplicada; verificar com teste de tipo declarado duas vezes
+- [x] 5.2 Implementar a camada de forma: gramática, mensagens no formato "element: key: reason", sugestão da palavra mais parecida e recusa de versão de linguagem desconhecida; verificar com testes de chave digitada errado (`storge`, `abstrct`, `isa`), valor inválido (`storage: graph2`, `transitive: sim`) e palavra antiga em português
+- [x] 5.3 Implementar a camada de significado: referências inexistentes, ciclo com e sem raiz, raiz sem `storage` ou `key`, fatos sem `index`, subtipo que redeclara, mixin com `storage`, nomes repetidos; verificar com um teste por cenário de `specs/ontology-validation/spec.md`
+- [x] 5.4 Implementar `ontology/model.py`, que devolve o modelo resolvido (ancestrais, mixins, propriedades herdadas, lados de relação expandidos, enums, regras e restrições); verificar com testes de herança de armazenamento, propriedade herdada e mixin como lado de relação
+- [x] 5.5 Portar as 10 classes de defeito do terceiro experimento (M01 a M10) mais o ciclo entre tipos filhos como teste; verificar que todas são acusadas, que os quatro controles passam e que todos os erros de um arquivo saem numa execução só
+- [x] 5.6 Escrever `docs/linguagem-da-ontologia.md` (cada palavra, onde aparece, significado, origem no LinkML ou própria, exemplo, os três desvios do LinkML, a correspondência com o STIX e a tabela de pastas, módulos e comandos antigos e novos) e o teste que compara as palavras do documento com as chaves da gramática nos dois sentidos; verificar que o teste passa
 
 ## 6. Verificador do grafo
 

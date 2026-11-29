@@ -1,0 +1,140 @@
+# Padrão de investigação: comunicação suspeita a partir de um endereço interno
+#
+# Parte de um IP e de um horário e chega em máquina, ambiente, cloud, código,
+# identidade, alcance, achados e riscos. O formato dos saltos está descrito em
+# T1078.004.yaml.
+
+tecnica: T1071
+nome: Protocolo de camada de aplicação
+cenario: Um endereço interno se comunica com um destino suspeito.
+
+parte_de: EnderecoRede
+observaveis_aceitos:
+  - ip_com_horario
+  - rede_ou_escopo_do_alerta   # sem isso, um IP privado pode ser ambíguo
+
+saltos:
+  - id: recurso
+    a_partir_de: inicio
+    de: Recurso
+    relacao: TEM_ENDERECO
+    para: EnderecoRede
+    sentido: inverso
+    pergunta: Qual recurso tinha este endereço naquele horário?
+
+  - id: escopo
+    a_partir_de: recurso
+    de: Recurso
+    relacao: ESTA_EM
+    para: Escopo
+    pergunta: Em qual conta ou projeto, de qual cloud e de qual ambiente?
+
+  - id: hierarquia
+    a_partir_de: escopo
+    de: Escopo
+    relacao: FILHO_DE
+    para: Escopo
+    ate: 5
+    pergunta: Qual a cadeia de escopos acima?
+
+  - id: bu
+    a_partir_de: recurso
+    de: Recurso
+    relacao: PERTENCE_A
+    para: BU
+    pergunta: De qual unidade de negócio, e de qual nível veio a resposta?
+
+  - id: dono
+    a_partir_de: recurso
+    de: Recurso
+    relacao: TEM_DONO
+    para: Responsavel
+    pergunta: Quem deve ser avisado?
+
+  - id: cluster
+    a_partir_de: recurso
+    de: Workload
+    relacao: RODA_EM
+    para: Cluster
+    pergunta: Se for um workload, em qual cluster roda?
+
+  - id: imagem
+    a_partir_de: recurso
+    de: Computacao
+    relacao: EXECUTA
+    para: Imagem
+    pergunta: Qual imagem está em execução?
+
+  - id: repo
+    a_partir_de: imagem
+    de: Imagem
+    relacao: CONSTRUIDA_DE
+    para: Repo
+    pergunta: De qual repositório vem o código?
+
+  - id: identidade
+    a_partir_de: recurso
+    de: Computacao
+    relacao: USA_IDENTIDADE
+    para: Identidade
+    pergunta: Com qual identidade o recurso age?
+
+  - id: identidades_assumiveis
+    a_partir_de: identidade
+    de: Identidade
+    relacao: PODE_ASSUMIR
+    para: Identidade
+    ate: 3
+    pergunta: Em quais outras identidades ela consegue se transformar?
+
+  - id: alcance
+    a_partir_de: [identidade, identidades_assumiveis]
+    de: Identidade
+    relacao: ACESSA
+    para: Recurso
+    pergunta: O que um atacante neste recurso consegue alcançar?
+
+fatos:
+  - id: achados_do_recurso
+    alvo: recurso
+    de: Achado
+    relacao: AFETA
+    para: Recurso
+  - id: achados_da_imagem
+    alvo: imagem
+    de: Achado
+    relacao: AFETA
+    para: Imagem
+  - id: achados_do_repo
+    alvo: repo
+    de: Achado
+    relacao: AFETA
+    para: Repo
+  - id: achados_do_alcance
+    alvo: alcance
+    de: Achado
+    relacao: AFETA
+    para: Recurso
+  - id: riscos_da_bu
+    alvo: bu
+    de: Risco
+    relacao: REFERE_SE_A
+    para: BU
+  - id: incidentes_anteriores
+    alvo: recurso
+    de: Incidente
+    relacao: ENVOLVE
+    para: Recurso
+
+# Consultas ao vivo no SecOps (na etapa 1 o histórico de endereços está no grafo).
+atividade:
+  - Primeira conexão ao destino suspeito e volume desde então.
+  - Processos e usuários envolvidos na conexão.
+  - Outros recursos internos que falaram com o mesmo destino.
+
+saida_esperada:
+  - Qual recurso é, de quem é e onde está.
+  - Hipótese de entrada, a partir dos achados do código em execução.
+  - Contenção do recurso e correção do código.
+  - Raio de impacto pela identidade do recurso.
+  - Riscos cadastrados e incidentes anteriores relacionados.

@@ -1,0 +1,125 @@
+# Grammar of a source adapter (ontology/adapters/<source>.yaml), language 1.0.
+# Which raw field holds the ID of which type, how it is normalized, which fact the
+# document becomes and which pairs of entities become graph edges.
+# Types, relationships and normalizations are checked against the ontology after this.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://example.org/security/grammar/adapter.schema.yaml
+title: Source adapter
+type: object
+additionalProperties: false
+required: [source, index, entities, relationships]
+properties:
+  source:
+    description: Name of the source, the same as the file name.
+    type: string
+    pattern: '^[a-z][a-z0-9_]*$'
+  index:
+    description: Elasticsearch index with the raw documents of the source.
+    type: string
+  description:
+    description: What the source is.
+    type: string
+  entities:
+    description: Entities found in each document, by local name.
+    type: object
+    propertyNames: {$ref: '#/$defs/local_name'}
+    additionalProperties: {$ref: '#/$defs/entity'}
+  fact:
+    description: The fact each document becomes, when it becomes one.
+    $ref: '#/$defs/fact'
+  relationships:
+    description: Pairs of entities of the same document that become graph edges.
+    type: array
+    items: {$ref: '#/$defs/rule'}
+$defs:
+  local_name:
+    description: Name of an entity inside this adapter.
+    type: string
+    pattern: '^[a-z][a-z0-9_]*$'
+  entity:
+    type: object
+    additionalProperties: false
+    required: [field, type, normalization]
+    properties:
+      field:
+        description: Raw field that holds the value, with dots for nesting.
+        type: string
+      type:
+        description: Ontology type of the entity. Must be stored in the graph.
+        type: string
+      normalization:
+        description: How the raw value and the entity are turned into comparable keys.
+        type: object
+        additionalProperties: false
+        required: [value, key]
+        properties:
+          value:
+            description: Normalization of the raw value (see ontology/normalizations.py).
+            type: string
+          key:
+            description: Key of the entity it is compared with.
+            type: string
+      proposal:
+        description: Discovery proposal that added this entity, or null.
+        type: [string, 'null']
+  fact:
+    type: object
+    additionalProperties: false
+    required: [type, id, target]
+    properties:
+      type:
+        description: Ontology type of the fact. Must be stored in facts.
+        type: string
+      id:
+        description: Raw field with the ID of the fact in the source.
+        type: string
+      target:
+        description: Local name, or list of local names, of the entities the fact is about.
+        oneOf:
+          - $ref: '#/$defs/local_name'
+          - type: array
+            minItems: 1
+            items: {$ref: '#/$defs/local_name'}
+      fields:
+        description: Fields of the fact document, each from a raw field or from a raw field with a value map.
+        type: object
+        additionalProperties:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: false
+              required: [field, values]
+              properties:
+                field:
+                  description: Raw field.
+                  type: string
+                values:
+                  description: Raw value to the value stored in the fact.
+                  type: object
+                  additionalProperties: {type: string}
+      fixed:
+        description: Fields with the same value in every fact of the source.
+        type: object
+  rule:
+    type: object
+    additionalProperties: false
+    required: [id, from, relationship, to]
+    properties:
+      id:
+        description: Name of the rule, unique in the adapter.
+        type: string
+      from:
+        description: Local name of the origin entity.
+        $ref: '#/$defs/local_name'
+      relationship:
+        description: Ontology relationship of the edge. Must be a graph relationship.
+        type: string
+      to:
+        description: Local name of the target entity.
+        $ref: '#/$defs/local_name'
+      since:
+        description: Raw field with the start of validity, or null for the load time.
+        type: [string, 'null']
+      proposal:
+        description: Discovery proposal that added this rule, or null.
+        type: [string, 'null']

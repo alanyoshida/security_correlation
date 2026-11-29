@@ -1,0 +1,21 @@
+fonte: inventario_computacao
+indice: bruto-inventario_computacao
+descricao: Inventário que diz com qual identidade cada computação age.
+entidades:
+  computacao:
+    campo: compute_id
+    tipo: Computacao
+    normalizacao: {valor: identidade, chave: id}
+    proposta: null
+  identidade:
+    campo: principal
+    tipo: Identidade
+    normalizacao: {valor: identidade, chave: id}
+    proposta: null
+relacoes:
+  - id: usa_identidade
+    de: computacao
+    rel: USA_IDENTIDADE
+    para: identidade
+    desde: observado_desde
+    proposta: null

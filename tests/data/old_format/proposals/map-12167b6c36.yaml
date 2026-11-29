@@ -1,0 +1,45 @@
+id: map-12167b6c36
+especie: mapeamento
+fonte: fonte_x
+estado: pendente
+resumo: fonte_x.dbx identifica Banco (identidade -> id)
+campo: dbx
+local: dbx
+tipo: Banco
+valor: identidade
+chave: id
+diff:
+  adaptador:
+    entidades:
+      dbx:
+        campo: dbx
+        tipo: Banco
+        normalizacao:
+          valor: identidade
+          chave: id
+        proposta: map-12167b6c36
+    vira_alvo_do_fato: false
+evidencia:
+  taxa: 1.0
+  taxa_unica: 1.0
+  distintos: 3
+  forma: arn_aws
+  normalizacao: identidade -> id
+  outras_taxas:
+    Banco: 1.0
+    Dados: 1.0
+    Recurso: 1.0
+  amostras:
+  - //sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios -> //sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios
+  - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos -> arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+  - arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev -> arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev
+  contraexemplos: []
+depende_de: []
+impacto:
+  valores_resolvidos: 3
+  fatos_que_ganham_alvo: 0
+  achados_que_ganham_bu: 0
+julgamentos: []
+teste: null
+decisao: null
+assinatura: b350e2212f
