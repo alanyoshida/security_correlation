@@ -36,7 +36,7 @@ O nome e o e-mail gravados como autor de uma aprovação, rejeição, caso de te
 - **THEN** o commit gerado tem o nome e o e-mail do token dela como autor
 
 ### Requirement: Registro de auditoria
-Toda ação que altera estado (pôr em teste, descartar teste, aprovar, rejeitar, criar caso, julgar, rodar o agente) e toda consulta Cypher livre SHALL gerar um registro de auditoria com a pessoa, a ação, o alvo, o horário e o resultado.
+Toda ação que altera estado (pôr em teste, descartar teste, aprovar, rejeitar, criar caso, julgar, rodar o agente, salvar uma edição como proposta) e toda consulta Cypher livre SHALL gerar um registro de auditoria com a pessoa, a ação, o alvo, o horário e o resultado.
 
 #### Scenario: Aprovação auditada
 - **WHEN** uma proposta é aprovada pelo portal
@@ -44,4 +44,4 @@ Toda ação que altera estado (pôr em teste, descartar teste, aprovar, rejeitar
 
 #### Scenario: Ação recusada também é registrada
 - **WHEN** uma ação é recusada por falta de papel
-- **THEN** existe um registro dela com o resultado `recusada`
+- **THEN** existe um registro dela com o resultado `refused`

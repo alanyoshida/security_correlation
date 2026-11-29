@@ -1,0 +1,75 @@
+{
+  "realm": "context-graph",
+  "displayName": "Context graph portal (local)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 3600,
+  "roles": {
+    "realm": [
+      {"name": "reader", "description": "Sees the graph, the ontology, the proposals and the tests."},
+      {"name": "tester", "description": "Reader, plus creates cases, trials proposals, runs tests and saves edits as proposals."},
+      {"name": "approver", "description": "Tester, plus approves and rejects proposals."}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "portal-web",
+      "name": "Ontology portal",
+      "description": "Browser front end. Public client with Authorization Code and PKCE.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://127.0.0.1:5173",
+      "baseUrl": "/",
+      "redirectUris": ["http://127.0.0.1:5173/*"],
+      "webOrigins": ["http://127.0.0.1:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:5173/*"
+      },
+      "protocolMappers": [
+        {"name": "audience portal-web", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.client.audience": "portal-web", "access.token.claim": "true", "id.token.claim": "false"}},
+        {"name": "full name", "protocol": "openid-connect", "protocolMapper": "oidc-full-name-mapper",
+         "config": {"access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
+        {"name": "email", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper",
+         "config": {"user.attribute": "email", "claim.name": "email", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
+        {"name": "realm roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+         "config": {"claim.name": "realm_access.roles", "multivalued": "true", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false"}}
+      ]
+    },
+    {
+      "clientId": "portal-cli",
+      "name": "Ontology portal (local tests)",
+      "description": "Local development only: password grant for the checks and the API tests. Tokens carry the portal-web audience.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {"name": "audience portal-web", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.client.audience": "portal-web", "access.token.claim": "true", "id.token.claim": "false"}},
+        {"name": "full name", "protocol": "openid-connect", "protocolMapper": "oidc-full-name-mapper",
+         "config": {"access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
+        {"name": "email", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper",
+         "config": {"user.attribute": "email", "claim.name": "email", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true"}},
+        {"name": "realm roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+         "config": {"claim.name": "realm_access.roles", "multivalued": "true", "jsonType.label": "String",
+                    "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false"}}
+      ]
+    }
+  ]
+}

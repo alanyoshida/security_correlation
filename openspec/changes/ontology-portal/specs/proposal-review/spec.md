@@ -32,7 +32,7 @@ Quem tem o papel testador SHALL poder pôr uma proposta em teste e descartar o t
 - **THEN** a proposta aparece como "em teste", e ela pode ser escolhida na travessia e na execução de casos
 
 ### Requirement: Aprovação pelo portal
-Quem tem o papel aprovador SHALL poder aprovar uma proposta pelo portal. Para relação nova, MUST informar o nome final. A aprovação grava direto, faz o commit automático em nome de quem aprovou e reprocessa a fonte, e o portal mostra o commit e o resultado do reprocessamento.
+Quem tem o papel aprovador SHALL poder aprovar uma proposta pelo portal. Para relação nova, MUST informar o nome final. A aprovação grava direto, faz o commit automático em nome de quem aprovou e reprocessa a fonte afetada, quando houver, e o portal mostra o commit e o resultado do reprocessamento.
 
 #### Scenario: Aprovar mapeamento
 - **WHEN** o aprovador aprova uma proposta de mapeamento com todos os casos passando

@@ -1,0 +1,12 @@
+# Python dependencies of the portal API (openspec/changes/ontology-portal, design P10).
+# Install into the project .venv:  .venv/bin/pip install -r portal/requirements.txt
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+pyjwt[crypto]==2.15.1
+neo4j==5.28.8
+anthropic==2.14.0
+websockets==17.4
+# Test client of FastAPI.
+httpx==0.29.0
+# The COGL package of this repository, with the language server.
+-e ./cogl[lsp]

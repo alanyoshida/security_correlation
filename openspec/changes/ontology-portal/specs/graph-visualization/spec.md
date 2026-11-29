@@ -39,7 +39,7 @@ O portal SHALL executar um padrão de investigação a partir de um observável,
 O portal SHALL aceitar consultas Cypher livres de quem tem o papel testador ou aprovador e executá-las de modo que nenhuma escrita seja possível, com limite de tempo e de linhas. A consulta e quem a executou MUST ser registrados.
 
 #### Scenario: Consulta de leitura
-- **WHEN** a pessoa executa `MATCH (n:Workload) RETURN n.nome LIMIT 5`
+- **WHEN** a pessoa executa `MATCH (n:Workload) RETURN n.name LIMIT 5`
 - **THEN** o portal mostra as linhas e o tempo de execução
 
 #### Scenario: Tentativa de escrita
