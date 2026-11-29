@@ -49,7 +49,7 @@
 
 ## 7. Site de documentação
 
-- [ ] 7.1 Criar `cogl/src/cogl/grammar/keywords.yaml` (origem, exemplo e nota do LinkML por palavra) e `python -m cogl.refdocs`, que gera `cogl/docs/reference/{ontology,adapter,pattern}.md`; verificar com o teste de palavra sem metadados e o de página desatualizada
+- [x] 7.1 Criar `cogl/src/cogl/grammar/keywords.yaml` (origem, exemplo e nota do LinkML por palavra) e `python -m cogl.refdocs`, que gera `cogl/docs/reference/{ontology,adapter,pattern}.md`; verificar com o teste de palavra sem metadados e o de página desatualizada
 - [ ] 7.2 Criar `cogl/mkdocs.yml` (tema Material, busca, navegação) e as páginas de início, quick start, conceitos, versões e diferenças em relação ao LinkML e ao STIX, distribuindo o conteúdo de `docs/ontology-language.md`; verificar com `mkdocs build --strict` sem avisos
 - [ ] 7.3 Escrever os guias de como estender (tipo, relação, lista, mixin, regra, restrição, adaptador, padrão) com exemplos marcados e o teste que extrai e valida cada exemplo; verificar que o teste passa e falha quando um exemplo é quebrado de propósito
 - [ ] 7.4 Escrever o guia de conferência e comparação de grafo (exportar, `cogl verify`, as classes D01 a D18, `cogl compare`, a conferência na carga) e rodá-lo com os dados sintéticos; verificar que os comandos rodam como escritos e os resultados batem com os mostrados
