@@ -4,13 +4,28 @@
     {
       "name": "portal-api",
       "runtimeExecutable": ".venv/bin/uvicorn",
-      "runtimeArgs": ["portal.api.app:app", "--host", "127.0.0.1", "--port", "8010", "--reload", "--reload-dir", "portal"],
+      "runtimeArgs": [
+        "--factory",
+        "portal.api.app:create_app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8010",
+        "--reload",
+        "--reload-dir",
+        "portal"
+      ],
       "port": 8010
     },
     {
       "name": "portal-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "portal/web", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "portal/web",
+        "run",
+        "dev"
+      ],
       "port": 5173,
       "url": "http://127.0.0.1:5173"
     }

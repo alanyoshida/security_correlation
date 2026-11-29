@@ -108,7 +108,8 @@ def write_proposals(workspace, generated):
     """Writes the new proposals, keeps judgments and trials of the pending ones and respects the decisions.
 
     An approved proposal does not come back. A rejected one only comes back if the evidence signature changes.
-    Pending proposals that the discovery did not generate again are removed, unless they are under trial.
+    Pending proposals that the discovery did not generate again are removed, unless they are under trial
+    or are manual edits (kind edit, made in the portal editor).
     Raises ValueError, writing nothing, if a proposal does not follow the proposal grammar.
     """
     for p in generated:
@@ -137,6 +138,9 @@ def write_proposals(workspace, generated):
         kept.append(p)
     for state in ("pending", "invalid"):
         for path in sorted((workspace.proposals / state).glob("*.yaml")) if (workspace.proposals / state).exists() else []:
-            if path.stem not in seen and not (workspace.read(path.stem).get("trial") or {}).get("active"):
+            previous = workspace.read(path.stem)
+            if previous.get("kind") == "edit":
+                continue  # a manual edit is not discovery's to remove
+            if path.stem not in seen and not (previous.get("trial") or {}).get("active"):
                 path.unlink()
     return kept

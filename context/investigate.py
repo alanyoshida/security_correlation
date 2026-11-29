@@ -20,10 +20,19 @@ OMITTED_PROPERTIES = {"id", "type", "name", "synthetic", "value", "scope_name"}
 EDGE_LABELS = {"level": "level", "origin_level": "origin level", "pod": "pod"}
 
 
-def investigate(value, at, scope=None, network=None, technique="T1071", graph=None, facts=None, proposal=None):
-    """Returns a dictionary with candidates, traversal, facts and query counts."""
-    model = validate.load_model()
-    pattern = validate.load_pattern(technique)
+def investigate(value, at, scope=None, network=None, technique="T1071", graph=None, facts=None, proposal=None,
+                ontology=None):
+    """Returns a dictionary with candidates, traversal, facts and query counts.
+
+    ontology: directory of the ontology to use (model and pattern); the default is ontology/.
+    An edit proposal under trial is run this way, with its edited copy of the folder.
+    """
+    if ontology is None and proposal and proposal.startswith("edt-"):
+        from discovery import edit
+        from discovery.workspace import Workspace
+        ontology = edit.materialize(Workspace(), proposal)
+    model = validate.load_model(ontology)
+    pattern = validate.load_pattern(technique, ontology)
     graph, facts = graph or Graph(), facts or Facts()
 
     candidates = resolve_observable(graph, pattern["start_type"], value, at, scope, network, proposal)

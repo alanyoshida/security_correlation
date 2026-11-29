@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+import discovery  # noqa: F401  registers the proposal grammar
 from cogl import language
 
 FILES = Path(__file__).resolve().parent / "data" / "files"

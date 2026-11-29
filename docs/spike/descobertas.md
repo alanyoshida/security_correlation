@@ -100,6 +100,44 @@ Avaliada em 29/11/2026 com `python3 -m discovery evaluate`, sobre os dados sint�
 - **Volume.** Os IDs do grafo ficam em memória e cada campo lê até 10.000 valores distintos. Para o volume real, falta medir; o caminho provável é consultar o Neo4j em lotes por chave em vez de carregar tudo.
 - **Uma aprovação no projeto real precisa do primeiro commit.** A aprovação faz commit automático e é recusada num repositório sem commits, que é o estado atual deste.
 
+## Portal da ontologia (change `ontology-portal`)
+
+Percorrido em 29/11/2026 com `python -m portal.checks.walkthrough`, no Chrome, com os três usuários de teste do Keycloak.
+
+O portal trabalha sobre o repositório em que roda. Por isso o percurso usou uma cópia: a cópia da avaliação da descoberta, sem `USES_IDENTITY` e sem o mapeamento do projeto do Snyk. As fontes foram carregadas dessa cópia, e no fim a carga normal foi restaurada. O projeto não recebeu nenhum commit nem arquivo.
+
+### Percurso
+
+| Passo | Quem | O que aconteceu |
+|---|---|---|
+| 1 | testador | Rodou o cenário do IP. Sem `USES_IDENTITY`, o salto de identidade veio vazio. Salvou a investigação como caso. |
+| 2 | testador | Pôs em teste a proposta que recria `USES_IDENTITY`, já com o nome final. |
+| 3 | testador | No grafo, com a proposta escolhida, a aresta da identidade apareceu tracejada. |
+| 4 | testador | Rodou o caso com a proposta: identidade e alcance entraram, e o caso passou. Registrou o julgamento "faz sentido". |
+| 5 | aprovador | O botão de aprovar ficou desligado até o nome final ser informado. Aprovou. |
+| 6 | leitor | Sem proposta, a investigação voltou a encontrar a identidade e as 3 entidades do alcance. |
+| 7 | testador e aprovador | Para a `source_x`: pôs em teste, rodou os casos e aprovou os dois mapeamentos e depois a relação nova, com o nome `CONNECTS_TO`. A consulta Cypher mostrou as arestas novas, sem proposta. |
+| 8 | testador | Salvou um segundo caso, já com identidade e alcance. No editor, tirou o salto de alcance do padrão T1071 e salvou como proposta de edição. |
+| 9 | testador | Pôs a edição em teste e rodou os casos: o segundo caso falhou com a proposta. |
+| 10 | aprovador | A aprovação sem justificativa foi recusada e a edição continuou pendente. Com justificativa, foi aprovada, e o histórico mostrou as aprovações. |
+
+O repositório da cópia ficou com dez commits:
+
+- uma proposta de edição e uma aprovação de edição;
+- dois casos e um julgamento, com o testador como autor;
+- cinco aprovações, com o aprovador como autor.
+
+A auditoria registrou 22 ações, entre elas a aprovação recusada e cada aprovação com o seu commit.
+
+### O que o percurso mostrou
+
+- **Uma edição depende da ontologia em que foi feita.** Na cópia da avaliação, o padrão T1071 usa `USES_IDENTITY`, que a cópia não tem. Por isso nenhuma edição passa no validador até essa relação ser aprovada. Isso está certo, mas mostra que a ordem das aprovações importa: uma ontologia com padrão quebrado bloqueia toda edição manual.
+- **Um caso pode ficar desatualizado por uma edição aprovada.** Depois que a edição tirou o salto de alcance, o caso que espera o alcance falha com qualquer proposta, e não por causa dela. Como o bloqueio da aprovação vale para qualquer caso falhando, toda aprovação seguinte passou a exigir justificativa. Ficam duas perguntas para decidir:
+  - o bloqueio deve valer só para o caso que passa sem a proposta e falha com ela?
+  - a aprovação de uma edição deve marcar os casos que ela desatualiza?
+- **Resultados de teste de uma cópia não podem ir para o índice real.** Os IDs de caso e de proposta são determinísticos. Resultados de uma cópia antiga se misturaram aos de uma cópia nova com os mesmos IDs, e o portal tratou o caso como já rodado, só que numa versão antiga. A recusa foi correta, mas o índice real ficou poluído. A variável `PORTAL_TESTS_INDEX` passou a separar os resultados de uma cópia, e os 18 resultados das primeiras execuções foram removidos do índice real.
+- **O agente não foi rodado de verdade.** Falta `ANTHROPIC_API_KEY` no `.env` (tarefa 5.5). O portal mostrou o agente desligado, com o motivo.
+
 ## Etapa 2: dados reais
 
 Ainda não iniciada. Depende de uma conta de cloud.

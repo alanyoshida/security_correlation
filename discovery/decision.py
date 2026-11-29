@@ -120,6 +120,9 @@ def approve(id_, reviewer, workspace=None, graph=None, facts=None, relationship_
         for dep in p.get("depends_on") or []:
             if workspace.locate(dep)[0] != "approved":
                 raise Refusal(f"first approve the proposal this one depends on: {dep}")
+        if p["kind"] == "edit":
+            from discovery import edit
+            return edit.approve_edit(workspace, id_, p, path, reviewer, justification)
         model = validate.load_model(workspace.ontology)
         if p["kind"] == "new_relationship":
             if not relationship_name:

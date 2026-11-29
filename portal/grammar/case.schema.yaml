@@ -1,0 +1,49 @@
+# Grammar of an ontology test case (cases/<id>.yaml), written by the portal.
+# A case is an investigation someone ran, checked and saved; the portal runs it
+# again with and without a proposal and compares the IDs reached.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://example.org/security/grammar/case.schema.yaml
+title: Ontology test case
+type: object
+additionalProperties: false
+required: [id, title, pattern, observable, expected, created_by, created_at]
+properties:
+  id:
+    description: case- followed by a hash of the pattern, the observable, the time, the network and the scope.
+    type: string
+    pattern: '^case-[0-9a-f]{10}$'
+  title: {description: One line for people., type: string, minLength: 1}
+  question:
+    description: The question the agent answers for this case, in plain words.
+    type: string
+  pattern:
+    description: Technique of the investigation pattern (ontology/patterns/<technique>.yaml).
+    type: string
+    pattern: '^T\d{4}(\.\d{3})?$'
+  observable:
+    description: Value the investigation starts from (an IP, an ID).
+    type: string
+    minLength: 1
+  at: {description: Instant of the investigation (ISO 8601)., type: [string, 'null']}
+  network: {description: Network that disambiguates an IP., type: [string, 'null']}
+  scope: {description: Account or project that disambiguates an IP., type: [string, 'null']}
+  expected:
+    description: IDs that must show up. Extra IDs do not fail the case.
+    type: object
+    additionalProperties: false
+    required: [hops, facts]
+    properties:
+      hops:
+        description: Expected entity IDs per hop of the pattern.
+        type: object
+        additionalProperties: {type: array, items: {type: string}}
+      facts:
+        description: Expected fact IDs per fact group of the pattern.
+        type: object
+        additionalProperties: {type: array, items: {type: string}}
+  removed:
+    description: IDs the author took out of the result before saving, because they should not show up.
+    type: array
+    items: {type: string}
+  created_by: {description: 'Author, as "Name <email>", from the login.', type: string}
+  created_at: {description: When the case was saved., type: string}

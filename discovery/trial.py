@@ -22,7 +22,16 @@ def _pending(workspace):
 
 def discard(id_, workspace=None, graph=None, facts=None, update_file=True):
     from context.stores import Facts, Graph
-    workspace, graph, facts = workspace or Workspace(), graph or Graph(), facts or Facts()
+    workspace = workspace or Workspace()
+    state, path = workspace.locate(id_)
+    if state is not None and workspace.read(id_).get("kind") == "edit":
+        # An edit under trial wrote nothing to the stores (see discovery/edit.py).
+        if update_file and state == "pending":
+            p = workspace.read(id_)
+            p["trial"] = None
+            write_yaml(path, p)
+        return {"edges": 0, "facts": 0}
+    graph, facts = graph or Graph(), facts or Facts()
     n = graph.cypher("MATCH (:Entity)-[r]->(:Entity) WHERE r.proposal = $proposal AND r.load_state = 'in_trial' "
                      "DELETE r RETURN count(*) AS n", proposal=id_)[0]["n"]
     model = validate.load_model(workspace.ontology)
@@ -51,6 +60,9 @@ def prepare(id_, workspace=None, graph=None, facts=None, relationship_name=None)
     if state != "pending":
         raise ValueError(f"only a pending proposal can be trialed; {id_} is in {state}")
     p = workspace.read(id_)
+    if p["kind"] == "edit":
+        from discovery import edit
+        return edit.prepare_trial(workspace, p, path)
     if p["kind"] == "new_relationship" and relationship_name:
         p = proposals.rename_relationship(p, relationship_name)
     by_id = _pending(workspace)

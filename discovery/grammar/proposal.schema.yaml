@@ -9,12 +9,14 @@ additionalProperties: false
 required: [id, kind, source, state, summary, diff, evidence, signature]
 properties:
   id:
-    description: map-, reg- or rel- followed by a hash of what identifies the proposal.
+    description: map-, reg-, rel- or edt- followed by a hash of what identifies the proposal.
     type: string
-    pattern: '^(map|reg|rel)-[0-9a-f]{10}$'
+    pattern: '^(map|reg|rel|edt)-[0-9a-f]{10}$'
   kind:
-    description: mapping (a field identifies a type), rule (an existing relationship in an adapter) or new_relationship.
-    enum: [mapping, rule, new_relationship]
+    description: >-
+      mapping (a field identifies a type), rule (an existing relationship in an adapter),
+      new_relationship, or edit (a manual change to ontology.yaml or the patterns, made in the portal editor).
+    enum: [mapping, rule, new_relationship, edit]
   source:
     description: Source the proposal is about.
     type: string
@@ -33,12 +35,22 @@ properties:
   provisional_name: {description: The relationship name is provisional and is decided on approval., type: boolean}
   from: {$ref: '#/$defs/end'}
   to: {$ref: '#/$defs/end'}
+  created_by: {description: 'Author of an edit proposal, as "Name <email>", from the login.', type: string}
+  created_at: {description: When an edit proposal was saved., type: string}
   diff:
     description: What approving changes in the adapter and in the ontology.
     type: object
     additionalProperties: false
-    required: [adapter]
     properties:
+      files:
+        description: New text of each file an edit changes, by path relative to ontology/.
+        type: object
+        propertyNames: {pattern: '^(ontology\.yaml|patterns/[A-Za-z0-9][A-Za-z0-9_.\-]*\.yaml)$'}
+        additionalProperties: {type: string}
+        minProperties: 1
+      base:
+        description: Version of ontology/ the edit started from (git rev-parse HEAD:ontology).
+        type: string
       adapter:
         description: Changes to the adapter of the source.
         type: object
@@ -99,6 +111,21 @@ properties:
           sources_per_target: {$ref: '#/$defs/counts'}
           label: {description: 'one_to_one, many_to_one, one_to_many or many_to_many.', type: string}
       samples: {description: Examples that match., type: array, items: {type: string}}
+      text_diff: {description: Unified diff of the files an edit changes., type: string}
+      files: {description: Files an edit changes., type: array, items: {type: string}}
+      lint: {description: Style warnings of the edited ontology., type: array, items: {type: string}}
+      adapter_errors:
+        description: Errors of the adapters against the edited ontology; the approval is refused while there are any.
+        type: array
+        items: {type: string}
+      defects:
+        description: Defects of the loaded graph that come in and go out with an edit (cogl compare).
+        type: object
+        additionalProperties: false
+        properties:
+          come_in: {description: Defects only with the edit., type: array, items: {type: object}}
+          go_out: {description: Defects only without the edit., type: array, items: {type: object}}
+          both: {description: Defects found by both versions., type: integer}
       counterexamples: {description: Examples that do not match., type: array}
       overlap:
         description: Pairs already linked by other sources.
@@ -146,6 +173,19 @@ properties:
   signature:
     description: Hash of the id and of the evidence numbers. A rejected proposal comes back only if it changes.
     type: string
+allOf:
+  - description: An edit carries the new files and its base; the other kinds carry an adapter change.
+    if:
+      properties: {kind: {description: The kind that selects the rule., const: edit}}
+      required: [kind]
+    then:
+      properties:
+        id: {description: An edit has an edt- id., pattern: '^edt-'}
+        diff: {description: An edit changes files of ontology/., required: [files, base]}
+    else:
+      properties:
+        id: {description: Only an edit has an edt- id., not: {pattern: '^edt-'}}
+        diff: {description: The discovery proposals change an adapter., required: [adapter]}
 $defs:
   end:
     description: Field and type at one end of a relationship proposal.
