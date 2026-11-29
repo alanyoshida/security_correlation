@@ -37,9 +37,9 @@
 
 ## 5. Servidor de linguagem: protocolo
 
-- [ ] 5.1 Implementar `cogl/src/cogl/lsp/server.py` com `pygls` por entrada e saída padrão (abrir, mudar, fechar, diagnósticos com espera de 300 ms, autocomplete, documentação, definição), iniciado por `python -m cogl.lsp`; verificar com um cliente LSP de teste em Python que abre um adaptador com erro e recebe os diagnósticos
-- [ ] 5.2 Reavaliar adaptadores e padrões abertos quando a ontologia da mesma pasta muda; verificar pelo cliente de teste que um tipo apagado na ontologia gera erro no padrão aberto sem salvar
-- [ ] 5.3 Ignorar arquivos YAML fora dos padrões da COGL; verificar pelo cliente de teste que um YAML qualquer não recebe diagnósticos
+- [x] 5.1 Implementar `cogl/src/cogl/lsp/server.py` com `pygls` por entrada e saída padrão (abrir, mudar, fechar, diagnósticos com espera de 300 ms, autocomplete, documentação, definição), iniciado por `python -m cogl.lsp`; verificar com um cliente LSP de teste em Python que abre um adaptador com erro e recebe os diagnósticos
+- [x] 5.2 Reavaliar adaptadores e padrões abertos quando a ontologia da mesma pasta muda; verificar pelo cliente de teste que um tipo apagado na ontologia gera erro no padrão aberto sem salvar
+- [x] 5.3 Ignorar arquivos YAML fora dos padrões da COGL; verificar pelo cliente de teste que um YAML qualquer não recebe diagnósticos
 
 ## 6. Extensão do VS Code
 
