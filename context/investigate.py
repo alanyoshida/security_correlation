@@ -14,27 +14,27 @@ from context.stores import Facts, Graph
 from context.tools import resolve_observable, search_facts, traverse
 from ontology import validate
 
-OMITTED_PROPERTIES = {"id", "tipo", "nome", "sintetico", "valor", "escopo_nome"}
+OMITTED_PROPERTIES = {"id", "type", "name", "synthetic", "value", "scope_name"}
 
 # Labels for the edge properties shown in the report.
-EDGE_LABELS = {"nivel": "level", "nivel_de_origem": "origin level", "pod": "pod", "rede": "network"}
+EDGE_LABELS = {"level": "level", "origin_level": "origin level", "pod": "pod"}
 
 
 def investigate(value, at, scope=None, network=None, technique="T1071", graph=None, facts=None, proposal=None):
     """Returns a dictionary with candidates, traversal, facts and query counts."""
-    onto = validate.load_ontology()
+    model = validate.load_model()
     pattern = validate.load_pattern(technique)
     graph, facts = graph or Graph(), facts or Facts()
 
-    candidates = resolve_observable(graph, pattern["parte_de"], value, at, scope, network, proposal)
+    candidates = resolve_observable(graph, pattern["start_type"], value, at, scope, network, proposal)
     out = {"technique": technique, "pattern": pattern, "observable": value, "at": at,
            "scope": scope, "network": network, "candidates": candidates, "traversal": {}, "facts": {}}
     if len(candidates) == 1:
         # An address is unique in its network, so the traversal starts from it and the
         # time filter picks the resource. For the other types, it starts from the entity itself.
-        start = [candidates[0].get("endereco") or candidates[0]["id"]]
+        start = [candidates[0].get("address") or candidates[0]["id"]]
         out["traversal"] = traverse(graph, pattern, start, at, proposal=proposal)
-        out["facts"] = search_facts(facts, onto, pattern, out["traversal"], proposal=proposal)
+        out["facts"] = search_facts(facts, model, pattern, out["traversal"], proposal=proposal)
     out["queries"] = {"graph": graph.queries, "elasticsearch": facts.queries}
     return out
 
@@ -45,41 +45,41 @@ def _details(props):
 
 
 def _node_line(row):
-    node, edge = row["no"], row["aresta"]
-    parts = [f"**{node.get('nome') or node['id']}** ({node['tipo']})"]
+    node, edge = row["node"], row["edge"]
+    parts = [f"**{node.get('name') or node['id']}** ({node['type']})"]
     if _details(node):
         parts.append(_details(node))
-    origin = [f"source: {edge.get('fonte')}"]
-    for key in ("nivel", "nivel_de_origem", "pod", "rede"):
+    origin = [f"source: {edge.get('source')}"]
+    for key in EDGE_LABELS:
         if edge.get(key):
             origin.append(f"{EDGE_LABELS[key]}: {edge[key]}")
-    if edge.get("ate") or edge.get("pod"):
-        origin.append(f"valid from {edge.get('desde')} until {edge.get('ate') or 'now'}")
-    if row["profundidade"] > 1:
-        origin.append(f"{row['profundidade']} hops away")
+    if edge.get("until") or edge.get("pod"):
+        origin.append(f"valid from {edge.get('since')} until {edge.get('until') or 'now'}")
+    if row["depth"] > 1:
+        origin.append(f"{row['depth']} hops away")
     return f"- {' · '.join(parts)}\n  `{node['id']}`\n  _{'; '.join(origin)}_"
 
 
 def _fact_line(doc):
-    c = doc["contexto"]
-    if c["tipo"] == "Incidente":
-        return (f"- **{c['id']}** {doc['titulo']} ({doc['tecnica']}, {doc['@timestamp'][:10]})\n"
-                f"  Resolution: {doc['resolucao']}")
-    if c["tipo"] == "Risco":
-        return f"- **{c['id']}** {doc['titulo']} (severity {doc['severidade']})"
+    c = doc["context"]
+    if c["type"] == "Incident":
+        return (f"- **{c['id']}** {doc['title']} ({doc['technique']}, {doc['@timestamp'][:10]})\n"
+                f"  Resolution: {doc['resolution']}")
+    if c["type"] == "Risk":
+        return f"- **{c['id']}** {doc['title']} (severity {doc['severity']})"
     extras = [doc["vulnerability"]["severity"], doc["event"]["dataset"]]
     if doc["vulnerability"].get("id"):
         extras.append(doc["vulnerability"]["id"])
-    if c.get("exploit_publico"):
+    if c.get("public_exploit"):
         extras.append("public exploit")
-    if c.get("corrigido_na_versao"):
-        extras.append(f"fixed in version {c['corrigido_na_versao']}")
-    return f"- **{c['id']}** {doc['titulo']} ({', '.join(extras)})\n  target: {c['alvo'].get('nome')}"
+    if c.get("fixed_in_version"):
+        extras.append(f"fixed in version {c['fixed_in_version']}")
+    return f"- **{c['id']}** {doc['title']} ({', '.join(extras)})\n  target: {c['target'].get('name')}"
 
 
 def report(r):
     pattern = r["pattern"]
-    lines = [f"# Investigation {r['technique']}: {pattern['nome']}", "",
+    lines = [f"# Investigation {r['technique']}: {pattern['name']}", "",
              f"Observable: `{r['observable']}` at {r['at']}"
              + (f", given scope: {r['scope']}" if r["scope"] else "")
              + (f", given network: {r['network']}" if r["network"] else ""), ""]
@@ -91,31 +91,31 @@ def report(r):
         lines += ["**Ambiguous observable.** More than one resource had this value at that time. "
                   "Give the scope (`--scope`) or the network (`--network`) of the alert to continue.", ""]
         for c in r["candidates"]:
-            lines.append(f"- **{c['nome']}** ({c['tipo']}) in {c.get('escopo')} [{c.get('cloud')}], "
-                         f"network {c.get('rede')}\n  `{c['id']}`")
+            lines.append(f"- **{c['name']}** ({c['type']}) in {c.get('scope')} [{c.get('cloud')}], "
+                         f"network {c.get('network')}\n  `{c['id']}`")
         return "\n".join(lines)
 
-    if r["candidates"][0].get("rede"):
-        lines += [f"Address resolved in network `{r['candidates'][0]['rede']}`.", ""]
+    if r["candidates"][0].get("network"):
+        lines += [f"Address resolved in network `{r['candidates'][0]['network']}`.", ""]
     gaps = []
     lines += ["## Graph traversal", ""]
-    for hop in pattern["saltos"]:
+    for hop in pattern["hops"]:
         found = r["traversal"].get(hop["id"], [])
-        lines.append(f"### {hop['pergunta']}")
+        lines.append(f"### {hop['question']}")
         if found:
             lines += [_node_line(l) for l in found]
             for l in found:
-                level = l["aresta"].get("nivel_de_origem")
+                level = l["edge"].get("origin_level")
                 # Project or account is the level at which the spreadsheet is reliable; above that it is a guess.
-                if level in ("agrupador", "organizacao"):
+                if level in ("group", "organization"):
                     gaps.append(f"{hop['id']}: answer inherited from level '{level}', confirm it.")
         else:
             lines.append("- nothing found")
-            gaps.append(f"{hop['id']}: no answer in the graph ({hop['pergunta']})")
+            gaps.append(f"{hop['id']}: no answer in the graph ({hop['question']})")
         lines.append("")
 
     lines += ["## Facts in Elasticsearch", ""]
-    for fact in pattern.get("fatos") or []:
+    for fact in pattern.get("facts") or []:
         docs = r["facts"].get(fact["id"], [])
         lines.append(f"### {fact['id'].replace('_', ' ')} ({len(docs)})")
         lines += [_fact_line(d) for d in docs] or ["- none"]
@@ -124,7 +124,7 @@ def report(r):
     lines += ["## Gaps and caveats", ""]
     lines += [f"- {l}" for l in gaps] or ["- none"]
     lines += ["", "## To query live in SecOps", ""]
-    lines += [f"- {a}" for a in pattern.get("atividade") or []]
+    lines += [f"- {a}" for a in pattern.get("activity") or []]
     lines += ["", f"_Queries: {r['queries']['graph']} to the graph, "
                   f"{r['queries']['elasticsearch']} to Elasticsearch._"]
     return "\n".join(lines)

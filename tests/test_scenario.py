@@ -17,159 +17,159 @@ SOURCE_DIR = Path(__file__).resolve().parent.parent / "data" / "synthetic"
 
 
 def ids(rows):
-    return sorted(l["no"]["id"] for l in rows)
+    return sorted(l["node"]["id"] for l in rows)
 
 
 class Scenario(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not (SOURCE_DIR / "cenario.json").exists():
+        if not (SOURCE_DIR / "scenario.json").exists():
             raise unittest.SkipTest("synthetic data not generated")
-        cls.c = json.loads((SOURCE_DIR / "cenario.json").read_text(encoding="utf-8"))
-        cls.e = cls.c["esperado"]
+        cls.c = json.loads((SOURCE_DIR / "scenario.json").read_text(encoding="utf-8"))
+        cls.e = cls.c["expected"]
         cls.graph, cls.facts = Graph(), Facts()
         try:
-            loaded = cls.graph.cypher("MATCH (n:Entidade) RETURN count(n) AS n")[0]["n"]
-            cls.facts.call("GET", "achados/_count")
+            loaded = cls.graph.cypher("MATCH (n:Entity) RETURN count(n) AS n")[0]["n"]
+            cls.facts.call("GET", "findings/_count")
         except StoreError as error:
             raise unittest.SkipTest(f"stores unavailable: {error}")
         if not loaded:
             raise unittest.SkipTest("empty graph; run python3 -m context.load")
-        cls.onto = validate.load_ontology()
+        cls.model = validate.load_model()
         cls.pattern = validate.load_pattern("T1071")
-        cls.traversal = traverse(cls.graph, cls.pattern, [cls.e["endereco"]], cls.c["quando"])
+        cls.traversal = traverse(cls.graph, cls.pattern, [cls.e["address"]], cls.c["at"])
 
     def resolve_ip(self, at, scope="pagamentos-prod", ip=None, network=None):
-        return resolve_observable(self.graph, "EnderecoRede", ip or self.c["ip"], at, scope, network)
+        return resolve_observable(self.graph, "NetworkAddress", ip or self.c["ip"], at, scope, network)
 
     # --- resolve_observable -------------------------------------------
     def test_ip_at_the_alert_time(self):
-        found = self.resolve_ip(self.c["quando"])
-        self.assertEqual([r["id"] for r in found], [self.e["recurso"]])
-        self.assertEqual(found[0]["vinculo"]["pod"], self.e["pod"])
-        self.assertEqual((found[0]["rede"], found[0]["endereco"]), (self.e["rede"], self.e["endereco"]))
+        found = self.resolve_ip(self.c["at"])
+        self.assertEqual([r["id"] for r in found], [self.e["resource"]])
+        self.assertEqual(found[0]["link"]["pod"], self.e["pod"])
+        self.assertEqual((found[0]["network"], found[0]["address"]), (self.e["network"], self.e["address"]))
 
     def test_network_is_enough_to_disambiguate(self):
-        found = self.resolve_ip(self.c["quando"], scope=None, network=self.e["rede"])
-        self.assertEqual([r["id"] for r in found], [self.e["recurso"]])
+        found = self.resolve_ip(self.c["at"], scope=None, network=self.e["network"])
+        self.assertEqual([r["id"] for r in found], [self.e["resource"]])
 
     def test_ip_reassigned_before_and_after(self):
-        for moment in ("antes", "depois"):
-            trap = self.c["armadilhas"][moment]
-            found = self.resolve_ip(trap["quando"])
-            self.assertEqual([r["id"] for r in found], [trap["recurso"]], moment)
+        for moment in ("before", "after"):
+            trap = self.c["traps"][moment]
+            found = self.resolve_ip(trap["at"])
+            self.assertEqual([r["id"] for r in found], [trap["resource"]], moment)
 
     def test_interval_when_nobody_had_the_ip(self):
-        self.assertEqual(self.resolve_ip(self.c["armadilhas"]["intervalo_sem_dono"]), [])
+        self.assertEqual(self.resolve_ip(self.c["traps"]["interval_without_owner"]), [])
 
     def test_unknown_ip(self):
-        self.assertEqual(self.resolve_ip(self.c["quando"], ip=self.c["armadilhas"]["ip_desconhecido"]), [])
+        self.assertEqual(self.resolve_ip(self.c["at"], ip=self.c["traps"]["unknown_ip"]), [])
 
     def test_without_scope_the_ip_is_ambiguous(self):
-        found = self.resolve_ip(self.c["quando"], scope=None)
-        self.assertEqual(sorted(r["id"] for r in found), self.c["armadilhas"]["sem_dica_de_escopo"])
+        found = self.resolve_ip(self.c["at"], scope=None)
+        self.assertEqual(sorted(r["id"] for r in found), self.c["traps"]["without_scope_hint"])
 
     def test_address_requires_a_time(self):
         with self.assertRaises(ValueError):
-            resolve_observable(self.graph, "EnderecoRede", self.c["ip"])
+            resolve_observable(self.graph, "NetworkAddress", self.c["ip"])
 
     # --- traverse ------------------------------------------------------
     def test_traversal_returns_the_answer_key(self):
         t, e = self.traversal, self.e
-        self.assertEqual(ids(t["recurso"]), [e["recurso"]])
-        self.assertEqual(ids(t["escopo"]), [e["escopo"]])
-        self.assertEqual(ids(t["hierarquia"]), e["hierarquia"])
+        self.assertEqual(ids(t["resource"]), [e["resource"]])
+        self.assertEqual(ids(t["scope"]), [e["scope"]])
+        self.assertEqual(ids(t["hierarchy"]), e["hierarchy"])
         self.assertEqual(ids(t["cluster"]), [e["cluster"]])
-        self.assertEqual(ids(t["imagem"]), [e["imagem"]])
-        self.assertEqual(ids(t["repo"]), [e["repo"]])
-        self.assertEqual(ids(t["identidade"]), [e["identidade"]])
-        self.assertEqual(ids(t["identidades_assumiveis"]), e["identidades_assumiveis"])
-        self.assertEqual(ids(t["alcance"]), e["alcance"])
+        self.assertEqual(ids(t["image"]), [e["image"]])
+        self.assertEqual(ids(t["repository"]), [e["repository"]])
+        self.assertEqual(ids(t["identity"]), [e["identity"]])
+        self.assertEqual(ids(t["assumable_identities"]), e["assumable_identities"])
+        self.assertEqual(ids(t["reach"]), e["reach"])
 
     def test_environment_and_cloud(self):
-        scope = self.traversal["escopo"][0]["no"]
-        self.assertEqual((scope["cloud_provider"], scope["ambiente"]), (self.e["cloud"], self.e["ambiente"]))
+        scope = self.traversal["scope"][0]["node"]
+        self.assertEqual((scope["cloud_provider"], scope["environment"]), (self.e["cloud"], self.e["environment"]))
 
     def test_owner_and_bu_with_origin_level(self):
-        for hop in ("bu", "dono"):
+        for hop in ("business_unit", "owner"):
             row = self.traversal[hop][0]
-            self.assertEqual(row["no"]["id"], self.e[hop]["id"])
-            self.assertEqual(row["aresta"]["nivel_de_origem"], self.e[hop]["nivel_de_origem"])
-            self.assertEqual(row["aresta"]["fonte"], "planilha")
+            self.assertEqual(row["node"]["id"], self.e[hop]["id"])
+            self.assertEqual(row["edge"]["origin_level"], self.e[hop]["origin_level"])
+            self.assertEqual(row["edge"]["source"], "spreadsheet")
 
     def test_same_ip_in_two_networks_is_two_addresses(self):
-        addresses = sorted({r["endereco"] for r in self.resolve_ip(self.c["quando"], scope=None)})
+        addresses = sorted({r["address"] for r in self.resolve_ip(self.c["at"], scope=None)})
         self.assertEqual(len(addresses), 2)
-        self.assertIn(self.e["endereco"], addresses)
+        self.assertIn(self.e["address"], addresses)
         # Starting from the address in the right network, the time filter already picks a single resource.
-        self.assertEqual(ids(self.traversal["recurso"]), [self.e["recurso"]])
+        self.assertEqual(ids(self.traversal["resource"]), [self.e["resource"]])
         # Starting from both, the traversal follows both candidates.
-        free = traverse(self.graph, self.pattern, addresses, self.c["quando"])
-        self.assertEqual(ids(free["recurso"]), self.c["armadilhas"]["sem_dica_de_escopo"])
+        free = traverse(self.graph, self.pattern, addresses, self.c["at"])
+        self.assertEqual(ids(free["resource"]), self.c["traps"]["without_scope_hint"])
 
     def test_pattern_of_another_scenario_runs_without_new_code(self):
         pattern = validate.load_pattern("T1078.004")
-        t = traverse(self.graph, pattern, ["AKIASYNTEXEMPLO00001"], self.c["quando"])
-        self.assertEqual([l["no"]["nome"] for l in t["identidade"]], ["ana.exemplo"])
-        self.assertEqual([l["no"]["nome"] for l in t["alcance"]], ["comprovantes-pagamentos"])
-        self.assertEqual([l["no"]["nome"] for l in t["bu"]], ["Pagamentos"])
+        t = traverse(self.graph, pattern, ["AKIASYNTEXEMPLO00001"], self.c["at"])
+        self.assertEqual([l["node"]["name"] for l in t["identity"]], ["ana.exemplo"])
+        self.assertEqual([l["node"]["name"] for l in t["reach"]], ["comprovantes-pagamentos"])
+        self.assertEqual([l["node"]["name"] for l in t["business_unit"]], ["Pagamentos"])
 
     # --- search_facts ---------------------------------------------------
     def test_facts_return_the_answer_key(self):
-        found = search_facts(self.facts, self.onto, self.pattern, self.traversal)
-        obtained = {k: sorted(d["contexto"]["id"] for d in docs) for k, docs in found.items()}
-        self.assertEqual(obtained, self.e["fatos"])
+        found = search_facts(self.facts, self.model, self.pattern, self.traversal)
+        obtained = {k: sorted(d["context"]["id"] for d in docs) for k, docs in found.items()}
+        self.assertEqual(obtained, self.e["facts"])
 
     def test_findings_come_sorted_by_severity(self):
-        found = search_facts(self.facts, self.onto, self.pattern, self.traversal)
-        self.assertEqual(found["achados_do_repo"][0]["vulnerability"]["severity"], "critical")
+        found = search_facts(self.facts, self.model, self.pattern, self.traversal)
+        self.assertEqual(found["repository_findings"][0]["vulnerability"]["severity"], "critical")
 
     def test_findings_carry_bu_and_level(self):
-        found = search_facts(self.facts, self.onto, self.pattern, self.traversal)
-        ctx = found["achados_do_recurso"][0]["contexto"]
-        self.assertEqual((ctx["bu"], ctx["nivel_de_origem_bu"]), ("Pagamentos", "escopo"))
+        found = search_facts(self.facts, self.model, self.pattern, self.traversal)
+        ctx = found["resource_findings"][0]["context"]
+        self.assertEqual((ctx["business_unit"], ctx["business_unit_origin_level"]), ("Pagamentos", "scope"))
 
     def test_code_inherits_bu_from_whoever_runs_it(self):
-        found = search_facts(self.facts, self.onto, self.pattern, self.traversal)
-        for fact in ("achados_do_repo", "achados_da_imagem"):
-            ctx = found[fact][0]["contexto"]
-            self.assertEqual((ctx["bu"], ctx["nivel_de_origem_bu"]), ("Pagamentos", "execucao"), fact)
-        without_bu = self.facts.search("achados", {"size": 0, "query": {"bool": {
-            "filter": [{"term": {"contexto.estado": "aberto"}},
-                       {"terms": {"contexto.alvo.tipo": ["Repo", "Imagem"]}}],
-            "must_not": [{"exists": {"field": "contexto.bu"}}]}}})
+        found = search_facts(self.facts, self.model, self.pattern, self.traversal)
+        for fact in ("repository_findings", "image_findings"):
+            ctx = found[fact][0]["context"]
+            self.assertEqual((ctx["business_unit"], ctx["business_unit_origin_level"]), ("Pagamentos", "execution"), fact)
+        without_bu = self.facts.search("findings", {"size": 0, "query": {"bool": {
+            "filter": [{"term": {"context.state": "open"}},
+                       {"terms": {"context.target.type": ["Repository", "Image"]}}],
+            "must_not": [{"exists": {"field": "context.business_unit"}}]}}})
         self.assertEqual(without_bu["hits"]["total"]["value"], 0)
 
     def test_code_has_bu_in_the_graph(self):
         rows = self.graph.cypher(
-            "MATCH (:Repo {id: $repo})-[r:PERTENCE_A]->(b:BU) RETURN b.nome AS bu, r.fonte AS fonte",
-            repo=self.e["repo"])
-        self.assertEqual(rows, [{"bu": "Pagamentos", "fonte": "derivado_da_execucao"}])
+            "MATCH (:Entity:Repository {id: $repo})-[r:BELONGS_TO]->(b:BusinessUnit) RETURN b.name AS business_unit, r.source AS source",
+            repo=self.e["repository"])
+        self.assertEqual(rows, [{"business_unit": "Pagamentos", "source": "derived_from_execution"}])
 
     def test_aggregation_by_bu(self):
-        response = self.facts.search("achados", {
-            "size": 0, "query": {"term": {"contexto.estado": "aberto"}},
-            "aggs": {"por_bu": {"terms": {"field": "contexto.bu", "missing": "(sem BU)"}}}})
-        buckets = {b["key"]: b["doc_count"] for b in response["aggregations"]["por_bu"]["buckets"]}
+        response = self.facts.search("findings", {
+            "size": 0, "query": {"term": {"context.state": "open"}},
+            "aggs": {"by_business_unit": {"terms": {"field": "context.business_unit", "missing": "(no business unit)"}}}})
+        buckets = {b["key"]: b["doc_count"] for b in response["aggregations"]["by_business_unit"]["buckets"]}
         self.assertIn("Pagamentos", buckets)
         self.assertEqual(sum(buckets.values()), response["hits"]["total"]["value"])
 
     # --- end-to-end investigation ---------------------------------------
     def test_scenario_report(self):
-        r = investigate(self.c["ip"], self.c["quando"], self.c["dica_de_escopo"])
+        r = investigate(self.c["ip"], self.c["at"], self.c["scope_hint"])
         text = report(r)
-        for expected in ("api-checkout", "pagamentos-prod", "vpc-pagamentos-prod", "aws", "producao", "eks-pagamentos",
+        for expected in ("api-checkout", "pagamentos-prod", "vpc-pagamentos-prod", "aws", "production", "eks-pagamentos",
                          "tag: 1.8.2", "org-sintetica/api-checkout", "api-checkout-role",
-                         "db-pagamentos", "logs-centralizados", "Pagamentos", "origin level: escopo",
-                         "source: planilha", "CVE-0000-10001", "public exploit", "RSK-SYNT-0001",
+                         "db-pagamentos", "logs-centralizados", "Pagamentos", "origin level: scope",
+                         "source: spreadsheet", "CVE-0000-10001", "public exploit", "RSK-SYNT-0001",
                          "INC-SYNT-0001"):
             self.assertIn(expected, text)
 
     def test_ambiguous_and_empty_report(self):
-        ambiguous = report(investigate(self.c["ip"], self.c["quando"]))
+        ambiguous = report(investigate(self.c["ip"], self.c["at"]))
         self.assertIn("Ambiguous observable", ambiguous)
         self.assertIn("etl-vendas", ambiguous)
-        empty = report(investigate(self.c["armadilhas"]["ip_desconhecido"], self.c["quando"]))
+        empty = report(investigate(self.c["traps"]["unknown_ip"], self.c["at"]))
         self.assertIn("No entity found", empty)
 
 

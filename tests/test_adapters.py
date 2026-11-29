@@ -25,11 +25,11 @@ class Normalizations(unittest.TestCase):
     def test_lowercase_and_identity(self):
         self.assertEqual(n.lowercase("ARN:AWS:X"), "arn:aws:x")
         self.assertEqual(n.identity("Ab"), "Ab")
-        self.assertEqual(n.apply_value("identidade", 222222222201), "222222222201")
-        self.assertIsNone(n.apply_value("identidade", None))
+        self.assertEqual(n.apply_value("identity", 222222222201), "222222222201")
+        self.assertIsNone(n.apply_value("identity", None))
 
     def test_keys(self):
-        e = {"id": "arn:aws:ec2:sa-east-1:1:instance/i-0Abc", "nome": "bastion"}
+        e = {"id": "arn:aws:ec2:sa-east-1:1:instance/i-0Abc", "name": "bastion"}
         self.assertEqual(n.key_id(e), e["id"])
         self.assertEqual(n.key_id_lowercase(e), e["id"].lower())
         self.assertEqual(n.key_last_segment(e), "i-0Abc")
@@ -37,108 +37,116 @@ class Normalizations(unittest.TestCase):
         self.assertEqual(n.key_name(e), "bastion")
 
     def test_combinations_start_with_the_simplest(self):
-        self.assertEqual(n.COMBINATIONS[0], ("identidade", "id"))
+        self.assertEqual(n.COMBINATIONS[0], ("identity", "id"))
         self.assertEqual(len(n.COMBINATIONS), len(n.VALUE) * len(n.KEY))
 
 
 class AdapterValidation(unittest.TestCase):
     def setUp(self):
-        self.onto = validate.load_ontology()
-        self.ad = copy.deepcopy(validate.load_adapters()["inventario_computacao"])
+        self.model = validate.load_model()
+        self.ad = copy.deepcopy(validate.load_adapters()["compute_inventory"])
 
     def errors(self):
-        return validate.validate_adapter(self.onto, self.ad, "adapters/teste.yaml")
+        return validate.validate_adapter(self.model, self.ad, "adapters/test.yaml")
 
     def test_project_adapters_are_valid(self):
         for source, ad in validate.load_adapters().items():
-            self.assertEqual(validate.validate_adapter(self.onto, ad, source), [], source)
+            self.assertEqual(validate.validate_adapter(self.model, ad, source), [], source)
 
     def test_nonexistent_type(self):
-        self.ad["entidades"]["computacao"]["tipo"] = "Maquina"
+        self.ad["entities"]["compute"]["type"] = "Machine"
         e = self.errors()
-        self.assertTrue(any("adapters/teste.yaml" in x and "compute_id" in x and "Maquina" in x for x in e), e)
+        self.assertTrue(any("adapters/test.yaml" in x and "compute_id" in x and "Machine" in x for x in e), e)
 
     def test_incompatible_relationship(self):
-        self.ad["relacoes"][0]["rel"] = "RODA_EM"   # RODA_EM goes from Workload to Cluster
+        self.ad["relationships"][0]["relationship"] = "RUNS_ON"   # RUNS_ON goes from Workload to Cluster
         e = self.errors()
-        self.assertTrue(any("usa_identidade" in x and "RODA_EM" in x for x in e), e)
+        self.assertTrue(any("compute_uses_identity_identity" in x and "RUNS_ON" in x for x in e), e)
 
     def test_unknown_normalization(self):
-        self.ad["entidades"]["identidade"]["normalizacao"]["valor"] = "regex_livre"
+        self.ad["entities"]["identity"]["normalization"]["value"] = "free_regex"
         e = self.errors()
-        self.assertTrue(any("principal" in x and "regex_livre" in x for x in e), e)
+        self.assertTrue(any("principal" in x and "free_regex" in x for x in e), e)
 
     def test_nonexistent_local_entity(self):
-        self.ad["relacoes"][0]["para"] = "pessoa"
-        self.assertTrue(any("pessoa" in x for x in self.errors()))
+        self.ad["relationships"][0]["to"] = "person"
+        self.assertTrue(any("person" in x for x in self.errors()))
 
     def test_facts_relationship_does_not_become_an_edge(self):
-        self.ad["relacoes"][0]["rel"] = "AFETA"
+        self.ad["relationships"][0]["relationship"] = "AFFECTS"
         self.assertTrue(any("facts relationship" in x for x in self.errors()))
+
+    def test_entity_of_a_fact_type(self):
+        self.ad["entities"]["compute"]["type"] = "CodeFinding"
+        self.assertTrue(any("CodeFinding is not a graph entity" in x for x in self.errors()))
 
 
 class Application(unittest.TestCase):
     NODES = [
-        {"id": "arn:aws:ec2:r:1:instance/i-01", "tipo": "MaquinaVirtual", "nome": "vm-a"},
-        {"id": "arn:aws:iam::1:role/vm-a-role", "tipo": "IdentidadeDeWorkload", "nome": "vm-a-role"},
-        {"id": "https://github.com/org/app", "tipo": "Repo", "nome": "app"},
-        {"id": "arn:aws:ec2:r:2:instance/i-02", "tipo": "MaquinaVirtual", "nome": "dup"},
-        {"id": "arn:aws:ec2:r:3:instance/i-03", "tipo": "MaquinaVirtual", "nome": "dup"},
+        {"id": "arn:aws:ec2:r:1:instance/i-01", "type": "VirtualMachine", "name": "vm-a"},
+        {"id": "arn:aws:iam::1:role/vm-a-role", "type": "WorkloadIdentity", "name": "vm-a-role"},
+        {"id": "https://github.com/org/app", "type": "Repository", "name": "app"},
+        {"id": "arn:aws:ec2:r:2:instance/i-02", "type": "VirtualMachine", "name": "dup"},
+        {"id": "arn:aws:ec2:r:3:instance/i-03", "type": "VirtualMachine", "name": "dup"},
     ]
 
     def setUp(self):
-        self.onto = validate.load_ontology()
-        self.index = EntityIndex(self.NODES, self.onto["tipos"])
+        self.model = validate.load_model()
+        self.index = EntityIndex(self.NODES, self.model)
         self.ad = {
-            "fonte": "teste", "indice": "bruto-teste",
-            "entidades": {
-                "vm": {"campo": "host.id", "tipo": "Computacao", "normalizacao": {"valor": "identidade", "chave": "ultimo_segmento"}},
-                "papel": {"campo": "host.role", "tipo": "Identidade", "normalizacao": {"valor": "identidade", "chave": "id"}},
-                "por_nome": {"campo": "host.name", "tipo": "MaquinaVirtual", "normalizacao": {"valor": "identidade", "chave": "nome"}},
+            "source": "test", "index": "raw-test",
+            "entities": {
+                "vm": {"field": "host.id", "type": "Compute", "normalization": {"value": "identity", "key": "last_segment"}},
+                "role": {"field": "host.role", "type": "Identity", "normalization": {"value": "identity", "key": "id"}},
+                "by_name": {"field": "host.name", "type": "VirtualMachine", "normalization": {"value": "identity", "key": "name"}},
             },
-            "fato": {"tipo": "VulnDeInfra", "id": "fid", "alvo": ["vm", "por_nome"],
-                     "campos": {"titulo": "t", "contexto.estado": {"campo": "s", "valores": {"open": "aberto"}}},
-                     "fixos": {"contexto.sintetico": True}},
-            "relacoes": [{"id": "r1", "de": "vm", "rel": "USA_IDENTIDADE", "para": "papel", "desde": "visto"}],
+            "fact": {"type": "InfraVulnerability", "id": "fid", "target": ["vm", "by_name"],
+                     "fields": {"title": "t", "context.state": {"field": "s", "values": {"open": "open"}}},
+                     "fixed": {"context.synthetic": True}},
+            "relationships": [{"id": "r1", "from": "vm", "relationship": "USES_IDENTITY", "to": "role", "since": "seen"}],
         }
 
+    def test_the_adapter_follows_its_grammar(self):
+        self.assertEqual(validate.validate_adapter(self.model, self.ad, "test"), [])
+
     def test_fact_and_edge(self):
-        docs = [{"fid": "F1", "t": "x", "s": "open", "visto": "2026-01-02T00:00:00Z",
+        docs = [{"fid": "F1", "t": "x", "s": "open", "seen": "2026-01-02T00:00:00Z",
                  "host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}]
         facts, edges, pending = adapt.apply(self.ad, docs, self.index, "0.1.0")
-        self.assertEqual(facts[0]["contexto"]["alvo"], {"id": self.NODES[0]["id"], "tipo": "MaquinaVirtual", "nome": "vm-a"})
-        self.assertEqual(facts[0]["contexto"]["estado"], "aberto")
-        self.assertEqual(facts[0]["contexto"]["fonte"], "teste")
+        self.assertEqual(facts[0]["context"]["target"], {"id": self.NODES[0]["id"], "type": "VirtualMachine", "name": "vm-a"})
+        self.assertEqual(facts[0]["context"]["state"], "open")
+        self.assertEqual(facts[0]["context"]["source"], "test")
         self.assertEqual(len(edges), 1)
+        self.assertEqual((edges[0]["from"], edges[0]["relationship"], edges[0]["to"]),
+                         (self.NODES[0]["id"], "USES_IDENTITY", self.NODES[1]["id"]))
         props = edges[0]["props"]
-        self.assertEqual((props["fonte"], props["regra"], props["ontologia_versao"], props["desde"]),
-                         ("teste", "r1", "0.1.0", "2026-01-02T00:00:00Z"))
+        self.assertEqual((props["source"], props["rule"], props["ontology_version"], props["since"]),
+                         ("test", "r1", "0.1.0", "2026-01-02T00:00:00Z"))
         self.assertEqual(pending, {})
 
     def test_unmatched_value_becomes_pending(self):
         docs = [{"fid": "F2", "host": {"id": "i-99"}}]
         facts, edges, pending = adapt.apply(self.ad, docs, self.index, "0.1.0")
-        self.assertNotIn("alvo", facts[0]["contexto"])
-        self.assertEqual(pending, {"teste:host.id:sem_correspondencia": ["i-99"]})
+        self.assertNotIn("target", facts[0]["context"])
+        self.assertEqual(pending, {"test:host.id:unmatched": ["i-99"]})
 
     def test_ambiguous_value_is_not_chosen(self):
         docs = [{"fid": "F3", "host": {"name": "dup"}}]
         facts, _, pending = adapt.apply(self.ad, docs, self.index, "0.1.0")
-        self.assertNotIn("alvo", facts[0]["contexto"])
-        self.assertEqual(pending, {"teste:host.name:ambiguo": ["dup"]})
+        self.assertNotIn("target", facts[0]["context"])
+        self.assertEqual(pending, {"test:host.name:ambiguous": ["dup"]})
 
     def test_repeated_edge_keeps_the_earliest_start(self):
         base = {"host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}
-        docs = [{**base, "fid": "a", "visto": "2026-03-01T00:00:00Z"}, {**base, "fid": "b", "visto": "2026-02-01T00:00:00Z"}]
+        docs = [{**base, "fid": "a", "seen": "2026-03-01T00:00:00Z"}, {**base, "fid": "b", "seen": "2026-02-01T00:00:00Z"}]
         _, edges, _ = adapt.apply(self.ad, docs, self.index, "0.1.0")
-        self.assertEqual([a["props"]["desde"] for a in edges], ["2026-02-01T00:00:00Z"])
+        self.assertEqual([a["props"]["since"] for a in edges], ["2026-02-01T00:00:00Z"])
 
     def test_trial_mark(self):
         docs = [{"fid": "F1", "host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}]
-        facts, edges, _ = adapt.apply(self.ad, docs, self.index, "0.1.0",
-                                            {"estado": "em_teste", "estado_carga": "em_teste", "proposta": "p1"})
-        self.assertEqual((edges[0]["props"]["estado"], edges[0]["props"]["proposta"]), ("em_teste", "p1"))
-        self.assertEqual((facts[0]["contexto"]["estado_carga"], facts[0]["contexto"]["proposta"]), ("em_teste", "p1"))
+        facts, edges, _ = adapt.apply(self.ad, docs, self.index, "0.1.0", {"load_state": "in_trial", "proposal": "p1"})
+        self.assertEqual((edges[0]["props"]["load_state"], edges[0]["props"]["proposal"]), ("in_trial", "p1"))
+        self.assertEqual((facts[0]["context"]["load_state"], facts[0]["context"]["proposal"]), ("in_trial", "p1"))
 
 
 if __name__ == "__main__":
