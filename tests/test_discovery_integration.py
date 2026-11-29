@@ -92,7 +92,7 @@ class Discovery(unittest.TestCase):
         self.assertEqual(self.classify_field("tenable_vm", "asset.cloud.instance_id", {"asset.cloud.instance_id"})["classe"],
                          mappings.ALREADY_MAPPED)
 
-    def test_new_relationship_of_fonte_x_and_no_writes(self):
+    def test_new_relationship_from_the_new_source_writes_nothing(self):
         before = count(self.graph, self.facts)
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(ROOT / "ontology", Path(tmp) / "ontology")

@@ -129,7 +129,7 @@ ACCESSES = {
     ],
 }
 
-# BU spreadsheet: (tipo_alvo, escopo, nome, bu, dono, atualizado_em)
+# BU spreadsheet, with the columns `tipo_alvo, escopo, nome, bu, dono, atualizado_em`
 SPREADSHEET = [
     ("escopo", "pagamentos-prod", "", "Pagamentos", "time-pagamentos@exemplo.test", "2026-08-10"),
     ("escopo", "pagamentos-dev", "", "Pagamentos", "time-pagamentos@exemplo.test", "2026-08-10"),
@@ -177,7 +177,7 @@ class Graph:
 
     def node(self, type_, id_, **props):
         if id_ in self.nodes:
-            raise ValueError(f"id repetido: {id_}")
+            raise ValueError(f"repeated id: {id_}")
         props = {k: v for k, v in props.items() if v is not None}
         self.nodes[id_] = {"id": id_, "tipo": type_, "props": {**props, "sintetico": True}}
         return id_
@@ -213,7 +213,7 @@ def resource_id(cloud, ref, type_, name, cluster_id=None):
             return f"//storage.googleapis.com/{name}"
         if type_ == "MaquinaVirtual":
             return f"//compute.googleapis.com/projects/{ref}/zones/southamerica-east1-a/instances/{name}"
-    raise ValueError(f"sem regra de id para {cloud}/{type_}")
+    raise ValueError(f"no id rule for {cloud}/{type_}")
 
 
 def address(g, network, ip):

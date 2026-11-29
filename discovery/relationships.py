@@ -78,7 +78,7 @@ def candidates(source, adapter, mappings, docs, index, onto, thresholds, usage=N
 
     An existing relationship is only chosen if its sides accept the observed types and
     the graph already uses it between those types (or does not use it yet). Type
-    compatibility alone is not enough: ACESSA (Identidade -> Recurso) would accept
+    compatibility alone is not enough: ACESSA (`Identidade -> Recurso`) would accept
     "identity -> the compute that uses it", which is something else."""
     usage = usage or {}
     types = onto["tipos"]

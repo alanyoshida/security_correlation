@@ -42,7 +42,7 @@ class EntityIndex:
 
     @classmethod
     def from_file(cls, nodes, types):
-        """From nodes in the grafo.json format ({id, tipo, props})."""
+        """From nodes in the grafo.json format (`{id, tipo, props}`)."""
         return cls([{"id": n["id"], "tipo": n["tipo"], "nome": (n.get("props") or {}).get("nome")}
                     for n in nodes], types)
 

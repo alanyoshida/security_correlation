@@ -13,7 +13,7 @@ def resolve(resources, scopes, spreadsheet, attributes=ATTRIBUTES):
     """Resolves the attributes of each resource.
 
     resources:   [{"id", "nome", "escopo"}]         "escopo" is the id of the resource's scope
-    scopes:      {id: {"nome", "nivel", "pai"}}      "nivel" is escopo, agrupador or organizacao
+    scopes:      {id: {"nome", "nivel", "pai"}}      "nivel" is "escopo", "agrupador" or "organizacao"
     spreadsheet: [{"tipo_alvo", "escopo", "nome", <attributes>, "atualizado_em"}]
                  "escopo" and "nome" are names, as in the spreadsheet
 
