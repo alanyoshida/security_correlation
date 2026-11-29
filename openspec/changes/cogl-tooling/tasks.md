@@ -25,21 +25,21 @@
 
 ## 4. Servidor de linguagem: núcleo
 
-- [ ] 4.1 Implementar o contexto do cursor por indentação (chave, valor, lista em bloco, `[...]`, `{...}`, linha incompleta); verificar com testes sobre trechos dos três tipos de arquivo, incluindo YAML quebrado
-- [ ] 4.2 Implementar o espaço de trabalho: pasta de ontologia de cada arquivo, modelo guardado por pasta, texto aberto não salvo com prioridade, último modelo válido quando a ontologia aberta tem erro; verificar com testes de tipo novo não salvo e de ontologia com erro
-- [ ] 4.3 Implementar os diagnósticos a partir de `Problem`, com posição pelo YAML composto e erro de leitura na linha certa; verificar que, para todos os arquivos de `tests/data/files` e para os mutantes de digitação, as mensagens são as mesmas de `cogl validate` e caem na chave ou no valor envolvido
-- [ ] 4.4 Implementar as regras de estilo (descrição ausente, lista sem uso, relação abaixo do marcador sem `proposal`; a convenção de nome já é erro pela gramática) como avisos; verificar com um teste por regra e que `cogl validate` sem `--strict` sai com zero só com avisos
-- [ ] 4.5 Implementar o autocomplete de palavras e de valores fixos pela gramática; verificar com os cenários de chaves de um tipo, de um salto, de `storage` e de normalização
-- [ ] 4.6 Implementar o autocomplete dinâmico da tabela da decisão 5 do design; verificar com um teste por linha da tabela, incluindo a ordenação de relações pelo `from` e os valores de `equals_string`
-- [ ] 4.7 Implementar a documentação ao passar o mouse (palavra, tipo, relação) com o link para a referência; verificar com os cenários de `single_source`, `Workload` num salto e `USES_IDENTITY` num adaptador
-- [ ] 4.8 Implementar ir para a definição (tipo, mixin, lista, relação na ontologia; id de salto e nome local no mesmo arquivo); verificar com os dois cenários da spec
-- [ ] 4.9 Escrever o teste de desempenho (50 autocompletes e 50 documentações na ontologia do projeto); verificar que o percentil 95 fica abaixo de 200 ms
+- [x] 4.1 Implementar o contexto do cursor por indentação (chave, valor, lista em bloco, `[...]`, `{...}`, linha incompleta); verificar com testes sobre trechos dos três tipos de arquivo, incluindo YAML quebrado
+- [x] 4.2 Implementar o espaço de trabalho: pasta de ontologia de cada arquivo, modelo guardado por pasta, texto aberto não salvo com prioridade, último modelo válido quando a ontologia aberta tem erro; verificar com testes de tipo novo não salvo e de ontologia com erro
+- [x] 4.3 Implementar os diagnósticos a partir de `Problem`, com posição pelo YAML composto e erro de leitura na linha certa; verificar que, para todos os arquivos de `tests/data/files` e para os mutantes de digitação, as mensagens são as mesmas de `cogl validate` e caem na chave ou no valor envolvido
+- [x] 4.4 Implementar as regras de estilo (descrição ausente, lista sem uso, relação abaixo do marcador sem `proposal`; a convenção de nome já é erro pela gramática) como avisos; verificar com um teste por regra e que `cogl validate` sem `--strict` sai com zero só com avisos
+- [x] 4.5 Implementar o autocomplete de palavras e de valores fixos pela gramática; verificar com os cenários de chaves de um tipo, de um salto, de `storage` e de normalização
+- [x] 4.6 Implementar o autocomplete dinâmico da tabela da decisão 5 do design; verificar com um teste por linha da tabela, incluindo a ordenação de relações pelo `from` e os valores de `equals_string`
+- [x] 4.7 Implementar a documentação ao passar o mouse (palavra, tipo, relação) com o link para a referência; verificar com os cenários de `single_source`, `Workload` num salto e `USES_IDENTITY` num adaptador
+- [x] 4.8 Implementar ir para a definição (tipo, mixin, lista, relação na ontologia; id de salto e nome local no mesmo arquivo); verificar com os dois cenários da spec
+- [x] 4.9 Escrever o teste de desempenho (50 autocompletes e 50 documentações na ontologia do projeto); verificar que o percentil 95 fica abaixo de 200 ms
 
 ## 5. Servidor de linguagem: protocolo
 
-- [ ] 5.1 Implementar `cogl/src/cogl/lsp/server.py` com `pygls` por entrada e saída padrão (abrir, mudar, fechar, diagnósticos com espera de 300 ms, autocomplete, documentação, definição), iniciado por `python -m cogl.lsp`; verificar com um cliente LSP de teste em Python que abre um adaptador com erro e recebe os diagnósticos
-- [ ] 5.2 Reavaliar adaptadores e padrões abertos quando a ontologia da mesma pasta muda; verificar pelo cliente de teste que um tipo apagado na ontologia gera erro no padrão aberto sem salvar
-- [ ] 5.3 Ignorar arquivos YAML fora dos padrões da COGL; verificar pelo cliente de teste que um YAML qualquer não recebe diagnósticos
+- [x] 5.1 Implementar `cogl/src/cogl/lsp/server.py` com `pygls` por entrada e saída padrão (abrir, mudar, fechar, diagnósticos com espera de 300 ms, autocomplete, documentação, definição), iniciado por `python -m cogl.lsp`; verificar com um cliente LSP de teste em Python que abre um adaptador com erro e recebe os diagnósticos
+- [x] 5.2 Reavaliar adaptadores e padrões abertos quando a ontologia da mesma pasta muda; verificar pelo cliente de teste que um tipo apagado na ontologia gera erro no padrão aberto sem salvar
+- [x] 5.3 Ignorar arquivos YAML fora dos padrões da COGL; verificar pelo cliente de teste que um YAML qualquer não recebe diagnósticos
 
 ## 6. Extensão do VS Code
 
