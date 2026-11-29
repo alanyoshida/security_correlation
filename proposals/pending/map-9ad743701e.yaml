@@ -2,7 +2,7 @@ id: map-9ad743701e
 kind: mapping
 source: tenable_vm
 state: pending
-summary: tenable_vm.cloud.account.id identifica Escopo (identidade -> ultimo_segmento)
+summary: tenable_vm.cloud.account.id identifies Scope (identity -> last_segment)
 field: cloud.account.id
 local_name: cloud_account_id
 type: Scope
@@ -28,11 +28,11 @@ evidence:
   other_rates:
     Scope: 1.0
   samples:
-    - 222222222201 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
-    - 222222222203 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
-    - 222222222204 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222204
-    - 222222222205 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222205
-    - synt-ml-dev -> //cloudresourcemanager.googleapis.com/projects/synt-ml-dev
+  - 222222222201 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+  - 222222222203 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
+  - 222222222204 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222204
+  - 222222222205 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222205
+  - synt-ml-dev -> //cloudresourcemanager.googleapis.com/projects/synt-ml-dev
   counterexamples: []
 depends_on: []
 impact:

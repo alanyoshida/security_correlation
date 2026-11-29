@@ -2,7 +2,7 @@ id: reg-b1b6748731
 kind: rule
 source: tenable_cs
 state: pending
-summary: 'regra ESTA_EM na fonte tenable_cs: resource.id -> cloud.account.id'
+summary: 'rule LOCATED_IN in source tenable_cs: resource.id -> cloud.account.id'
 relationship: LOCATED_IN
 provisional_name: false
 from:
@@ -14,24 +14,24 @@ to:
 diff:
   adapter:
     relationships:
-      - id: resource_located_in_cloud_account_id
-        from: resource
-        relationship: LOCATED_IN
-        to: cloud_account_id
-        since: '@timestamp'
-        proposal: reg-b1b6748731
+    - id: resource_located_in_cloud_account_id
+      from: resource
+      relationship: LOCATED_IN
+      to: cloud_account_id
+      since: '@timestamp'
+      proposal: reg-b1b6748731
 evidence:
   support: 44
   observed_types:
     from:
-      - Database
-      - Bucket
-      - Cluster
-      - Function
-      - VirtualMachine
-      - Workload
+    - Bucket
+    - Cluster
+    - Database
+    - Function
+    - VirtualMachine
+    - Workload
     to:
-      - Scope
+    - Scope
   cardinality:
     targets_per_source:
       max: 1
@@ -41,19 +41,19 @@ evidence:
       mean: 3.29
     label: many_to_one
   samples:
-    - //compute.googleapis.com/projects/synt-ml-dev/zones/southamerica-east1-a/instances/treino-gpu-01 -> //cloudresourcemanager.googleapis.com/projects/synt-ml-dev
-    - //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics
-      -> //cloudresourcemanager.googleapis.com/projects/synt-analytics-prod
-    - //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics/namespaces/apps/deployments/etl-vendas
-      -> //cloudresourcemanager.googleapis.com/projects/synt-analytics-prod
-    - //storage.googleapis.com/lake-vendas -> //cloudresourcemanager.googleapis.com/projects/synt-analytics-prod
-    - arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b7d74658 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+  - //compute.googleapis.com/projects/synt-ml-dev/zones/southamerica-east1-a/instances/treino-gpu-01 -> //cloudresourcemanager.googleapis.com/projects/synt-ml-dev
+  - //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics
+    -> //cloudresourcemanager.googleapis.com/projects/synt-analytics-prod
+  - //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics/namespaces/apps/deployments/etl-vendas
+    -> //cloudresourcemanager.googleapis.com/projects/synt-analytics-prod
+  - //storage.googleapis.com/lake-vendas -> //cloudresourcemanager.googleapis.com/projects/synt-analytics-prod
+  - arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b7d74658 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
   overlap:
     existing: 23
     sources:
-      - synthetic
+    - synthetic
 depends_on:
-  - map-e15450b571
+- map-e15450b571
 impact:
   edges: 23
   new_edges: 0

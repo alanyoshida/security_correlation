@@ -2,7 +2,7 @@ id: map-70d5887864
 kind: mapping
 source: source_x
 state: pending
-summary: fonte_x.dbx identifica Banco (identidade -> id)
+summary: source_x.dbx identifies Database (identity -> id)
 field: dbx
 local_name: dbx
 type: Database
@@ -26,13 +26,13 @@ evidence:
   shape: arn_aws
   normalization: identity -> id
   other_rates:
-    Database: 1.0
     DataStore: 1.0
+    Database: 1.0
     Resource: 1.0
   samples:
-    - //sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios -> //sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios
-    - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos -> arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
-    - arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev -> arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev
+  - //sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios -> //sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios
+  - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos -> arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+  - arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev -> arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev
   counterexamples: []
 depends_on: []
 impact:

@@ -2,7 +2,7 @@ id: map-4e0e33e864
 kind: mapping
 source: source_x
 state: pending
-summary: fonte_x.hx_ref identifica Computacao (minusculas -> id)
+summary: source_x.hx_ref identifies Compute (lowercase -> id)
 field: hx_ref
 local_name: hx_ref
 type: Compute
@@ -31,14 +31,13 @@ evidence:
     Workload: 0.833
     Function: 0.167
   samples:
-    - //CONTAINER.GOOGLEAPIS.COM/PROJECTS/SYNT-ANALYTICS-PROD/LOCATIONS/SOUTHAMERICA-EAST1/CLUSTERS/GKE-ANALYTICS/NAMESPACES/APPS/DEPLOYMENTS/ETL-VENDAS
-      -> //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics/namespaces/apps/deployments/etl-vendas
-    - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-ANTIFRAUDE -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-antifraude
-    - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
-    - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/WORKER-CONCILIACAO ->
-      arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/worker-conciliacao
-    - ARN:AWS:EKS:SA-EAST-1:222222222202:CLUSTER/EKS-PAGAMENTOS-DEV/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT ->
-      arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-dev/namespaces/apps/deployments/api-checkout
+  - //CONTAINER.GOOGLEAPIS.COM/PROJECTS/SYNT-ANALYTICS-PROD/LOCATIONS/SOUTHAMERICA-EAST1/CLUSTERS/GKE-ANALYTICS/NAMESPACES/APPS/DEPLOYMENTS/ETL-VENDAS
+    -> //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics/namespaces/apps/deployments/etl-vendas
+  - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-ANTIFRAUDE -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-antifraude
+  - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT -> arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+  - ARN:AWS:EKS:SA-EAST-1:222222222201:CLUSTER/EKS-PAGAMENTOS/NAMESPACES/APPS/DEPLOYMENTS/WORKER-CONCILIACAO ->
+    arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/worker-conciliacao
+  - ARN:AWS:EKS:SA-EAST-1:222222222202:CLUSTER/EKS-PAGAMENTOS-DEV/NAMESPACES/APPS/DEPLOYMENTS/API-CHECKOUT -> arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-dev/namespaces/apps/deployments/api-checkout
   counterexamples: []
 depends_on: []
 impact:
