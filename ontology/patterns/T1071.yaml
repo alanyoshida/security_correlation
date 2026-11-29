@@ -1,0 +1,126 @@
+# Investigation pattern: suspicious communication from an internal address
+#
+# Starts from an IP and a time and reaches machine, environment, cloud, code,
+# identity, reach, findings and risks. The hop fields are described in
+# T1078.004.yaml.
+
+technique: T1071
+name: Protocolo de camada de aplicação
+scenario: Um endereço interno se comunica com um destino suspeito.
+start_type: NetworkAddress
+accepted_observables:
+  - ip_with_time
+  - network_or_alert_scope
+hops:
+  - id: resource
+    starts_from: start
+    from: Resource
+    relationship: HAS_ADDRESS
+    to: NetworkAddress
+    direction: reverse
+    question: Qual recurso tinha este endereço naquele horário?
+  - id: scope
+    starts_from: resource
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto, de qual cloud e de qual ambiente?
+  - id: hierarchy
+    starts_from: scope
+    from: Scope
+    relationship: CHILD_OF
+    to: Scope
+    max_depth: 5
+    question: Qual a cadeia de escopos acima?
+  - id: business_unit
+    starts_from: resource
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: resource
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  - id: cluster
+    starts_from: resource
+    from: Workload
+    relationship: RUNS_ON
+    to: Cluster
+    question: Se for um workload, em qual cluster roda?
+  - id: image
+    starts_from: resource
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    question: Qual imagem está em execução?
+  - id: repository
+    starts_from: image
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    question: De qual repositório vem o código?
+  - id: identity
+    starts_from: resource
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade o recurso age?
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que um atacante neste recurso consegue alcançar?
+facts:
+  - id: resource_findings
+    target: resource
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: image_findings
+    target: image
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: repository_findings
+    target: repository
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: business_unit_risks
+    target: business_unit
+    from: Risk
+    relationship: REFERS_TO
+    to: BusinessUnit
+  - id: previous_incidents
+    target: resource
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+activity:
+  - Primeira conexão ao destino suspeito e volume desde então.
+  - Processos e usuários envolvidos na conexão.
+  - Outros recursos internos que falaram com o mesmo destino.
+expected_output:
+  - Qual recurso é, de quem é e onde está.
+  - Hipótese de entrada, a partir dos achados do código em execução.
+  - Contenção do recurso e correção do código.
+  - Raio de impacto pela identidade do recurso.
+  - Riscos cadastrados e incidentes anteriores relacionados.

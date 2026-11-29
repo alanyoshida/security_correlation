@@ -1,0 +1,291 @@
+# Grammar of the ontology file (ontology/ontology.yaml), language 1.0.
+# JSON Schema written in YAML. Every object is closed: an unknown key is an error.
+# What a grammar cannot express (references, cycles, inheritance) is checked by
+# ontology/validate.py after this. Reference: docs/linguagem-da-ontologia.md.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://example.org/security/grammar/ontology.schema.yaml
+title: Ontology file
+description: Types, relationships, value lists and rules of the security context graph.
+type: object
+additionalProperties: false
+required: [language, version, types, relationships]
+properties:
+  language:
+    description: Version of this language the file is written in. Readers refuse a version they do not know.
+    type: string
+    pattern: '^[0-9]+\.[0-9]+$'
+  version:
+    description: Version of the ontology content. The minor part goes up on every approved proposal.
+    type: string
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+  description:
+    description: What the ontology is for.
+    type: string
+  stores:
+    description: Where each kind of data lives, by storage name.
+    type: object
+    additionalProperties: false
+    properties:
+      graph:
+        description: The graph database (Neo4j).
+        type: string
+      facts:
+        description: The document store (Elasticsearch).
+        type: string
+      events:
+        description: The event platform queried live (Google SecOps).
+        type: string
+  correlation_ladder:
+    description: How an observable value becomes an entity, one step at a time, in this order.
+    type: array
+    items: {type: string, pattern: '^[a-z][a-z0-9_]*$'}
+    uniqueItems: true
+  enums:
+    description: Value lists. The name of a list can be used as the range of a property.
+    type: object
+    propertyNames: {$ref: '#/$defs/type_name'}
+    additionalProperties: {$ref: '#/$defs/enum'}
+  edge_properties:
+    description: Properties every relationship carries, and the rules about them.
+    type: object
+    additionalProperties: false
+    properties:
+      attributes: {$ref: '#/$defs/attributes'}
+      rules: {$ref: '#/$defs/rules'}
+  types:
+    description: Entity and fact types, by name.
+    type: object
+    minProperties: 1
+    propertyNames: {$ref: '#/$defs/type_name'}
+    additionalProperties: {$ref: '#/$defs/type'}
+  relationships:
+    description: Relationships between types. A relationship without storage is a graph edge.
+    type: array
+    items: {$ref: '#/$defs/relationship'}
+  inheritable_attributes:
+    description: Attributes resolved in cascade (resource, scope, group, organization), and how.
+    type: object
+    additionalProperties: false
+    properties:
+      origin_levels:
+        description: Levels an inherited value can come from, from the most specific.
+        type: array
+        items: {type: string, pattern: '^[a-z][a-z0-9_]*$'}
+        uniqueItems: true
+      attributes:
+        description: Names of the attributes resolved in cascade.
+        type: array
+        items: {type: string, pattern: '^[a-z][a-z0-9_]*$'}
+        uniqueItems: true
+      notes:
+        description: How the cascade resolves values, in plain text. Implemented in code.
+        type: array
+        items: {type: string}
+  definitions:
+    description: Semantic layer. Each business term is defined once.
+    type: object
+    propertyNames: {pattern: '^[a-z][a-z0-9_]*$'}
+    additionalProperties: {type: string}
+
+$defs:
+  type_name:
+    description: Name of a type, a mixin or an enum, in CamelCase.
+    type: string
+    pattern: '^[A-Z][A-Za-z0-9]*$'
+  property_name:
+    description: Name of a property, in snake_case.
+    type: string
+    pattern: '^[a-z][a-z0-9_]*$'
+  type_list:
+    type: array
+    minItems: 1
+    uniqueItems: true
+    items: {$ref: '#/$defs/type_name'}
+
+  type:
+    description: An entity or fact type.
+    type: object
+    additionalProperties: false
+    properties:
+      is_a:
+        description: Parent type. A type has at most one. A type without parent is a root.
+        $ref: '#/$defs/type_name'
+      abstract:
+        description: The type has no nodes of its own, only through its descendants.
+        type: boolean
+      mixin:
+        description: The type is a mixin. It gives properties to other types and can be a side of a relationship.
+        type: boolean
+      mixins:
+        description: Mixins applied to this type.
+        $ref: '#/$defs/type_list'
+      storage:
+        description: Where nodes of this type live. Only on a root; descendants inherit it.
+        enum: [graph, facts, events]
+      key:
+        description: What the canonical ID of this type is. Only on a root.
+        type: string
+      index:
+        description: Elasticsearch index. Required on a root whose storage is facts.
+        type: string
+        pattern: '^[a-z][a-z0-9_-]*$'
+      description:
+        description: What the type means.
+        type: string
+      attributes: {$ref: '#/$defs/attributes'}
+      unique_keys:
+        description: Named sets of properties whose values cannot repeat among nodes of this type.
+        type: object
+        propertyNames: {$ref: '#/$defs/property_name'}
+        additionalProperties:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: '#/$defs/property_name'}
+      rules: {$ref: '#/$defs/rules'}
+
+  relationship:
+    description: A relationship between types.
+    type: object
+    additionalProperties: false
+    required: [name, from, to]
+    properties:
+      name:
+        description: Name of the relationship, in UPPER_SNAKE_CASE. It is the edge type in Neo4j.
+        type: string
+        pattern: '^[A-Z][A-Z0-9_]{2,}$'
+      from:
+        description: Types or mixins accepted at the origin. Descendants are accepted too.
+        $ref: '#/$defs/type_list'
+      to:
+        description: Types or mixins accepted at the target. Descendants are accepted too.
+        $ref: '#/$defs/type_list'
+      description:
+        description: What the relationship means.
+        type: string
+      attributes: {$ref: '#/$defs/attributes'}
+      transitive:
+        description: The relationship may be followed repeatedly, up to the depth a pattern asks.
+        type: boolean
+      storage:
+        description: facts means the target ID is kept inside the Elasticsearch document, not as an edge.
+        enum: [graph, facts]
+      proposal:
+        description: ID of the discovery proposal that added this relationship.
+        type: string
+      required_from:
+        description: Types whose nodes must have at least one current edge of this relationship.
+        $ref: '#/$defs/type_list'
+      single_source:
+        description: A target can have only one origin at a time (periods may not overlap).
+        type: boolean
+      rules: {$ref: '#/$defs/rules'}
+
+  attributes:
+    description: Properties, by name.
+    type: object
+    propertyNames: {$ref: '#/$defs/property_name'}
+    additionalProperties: {$ref: '#/$defs/attribute'}
+
+  attribute:
+    description: A property of a type or of a relationship.
+    type: [object, 'null']
+    additionalProperties: false
+    properties:
+      range:
+        description: Kind of value. string (default), integer, float, boolean, datetime, or the name of an enum.
+        type: string
+        pattern: '^([A-Z][A-Za-z0-9]*|string|integer|float|boolean|datetime)$'
+      required:
+        description: Every node or edge must have this property.
+        type: boolean
+      multivalued:
+        description: The value is a list.
+        type: boolean
+      minimum_value:
+        description: Smallest accepted number.
+        type: number
+      maximum_value:
+        description: Largest accepted number.
+        type: number
+      description:
+        description: What the property means.
+        type: string
+
+  enum:
+    description: A list of accepted values.
+    type: object
+    additionalProperties: false
+    required: [permissible_values]
+    properties:
+      description:
+        description: What the list is for.
+        type: string
+      permissible_values:
+        description: Accepted values, each with an optional description.
+        type: object
+        minProperties: 1
+        propertyNames: {pattern: '^[a-z0-9][a-z0-9_:.-]*$'}
+        additionalProperties:
+          type: [object, 'null']
+          additionalProperties: false
+          properties:
+            description:
+              description: What the value means.
+              type: string
+
+  rules:
+    description: Conditional rules about the data.
+    type: array
+    items: {$ref: '#/$defs/rule'}
+
+  rule:
+    description: If every precondition holds, every postcondition must hold.
+    type: object
+    additionalProperties: false
+    required: [description, preconditions, postconditions]
+    properties:
+      description:
+        description: What the rule demands, in words. Shown when the rule is broken.
+        type: string
+      preconditions: {$ref: '#/$defs/conditions'}
+      postconditions: {$ref: '#/$defs/conditions'}
+
+  conditions:
+    description: Conditions on properties of the same node or edge.
+    type: object
+    additionalProperties: false
+    required: [slot_conditions]
+    properties:
+      slot_conditions:
+        description: Condition per property name.
+        type: object
+        minProperties: 1
+        propertyNames: {$ref: '#/$defs/property_name'}
+        additionalProperties: {$ref: '#/$defs/condition'}
+
+  condition:
+    description: One condition on one property. All the keys given must hold.
+    type: object
+    additionalProperties: false
+    minProperties: 1
+    properties:
+      equals_string:
+        description: The value is this text.
+        type: string
+      equals_number:
+        description: The value is this number.
+        type: number
+      required:
+        description: true means the property is present; false means it is absent.
+        type: boolean
+      minimum_value:
+        description: The value is at least this number.
+        type: number
+      maximum_value:
+        description: The value is at most this number.
+        type: number
+      range:
+        description: The value is of this kind or in this enum.
+        type: string
+        pattern: '^([A-Z][A-Za-z0-9]*|string|integer|float|boolean|datetime)$'

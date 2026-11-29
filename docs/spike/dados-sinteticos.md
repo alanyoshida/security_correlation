@@ -5,35 +5,35 @@ Todos os dados desta etapa são inventados. Nenhum sistema real é lido. Os iden
 ## Como gerar
 
 ```bash
-python3 -m sintetico.gerar
+python3 -m synthetic.generate
 ```
 
-Os arquivos vão para `dados/sintetico/`, que está fora do git. A geração é determinística: a mesma semente (`SEMENTE` em `sintetico/gerar.py`) produz arquivos idênticos.
+Os arquivos vão para `data/synthetic/`, que está fora do git. A geração é determinística: a mesma semente (`SEED` em `synthetic/generate.py`) produz arquivos idênticos.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `grafo.json` | 122 nós e 152 relações, no modelo da ontologia (o inventário, que o Cartography daria) |
-| `brutos/*.json` | as fontes no formato de origem: `snyk`, `tenable_vm`, `tenable_cs`, `inventario_computacao` e `fonte_x` |
-| `gabarito_achados.json` | os 168 achados no formato canônico, para conferir que os adaptadores os reconstroem |
-| `descoberta_gabarito.json` | o que a descoberta de ontologia deve propor e o que deve recusar |
-| `incidentes.json` | 4 incidentes anteriores |
-| `riscos.json` | 5 riscos cadastrados por BU |
-| `planilha_bus.csv` | 10 linhas, no formato da planilha de BUs |
-| `cenario.json` | o cenário do IP e o gabarito do que a investigação deve encontrar |
+| `graph.json` | 122 nós e 152 relações, no modelo da ontologia (o inventário, que o Cartography daria) |
+| `raw/*.json` | as fontes no formato de origem: `snyk`, `tenable_vm`, `tenable_cs`, `compute_inventory` e `source_x` |
+| `findings_answer_key.json` | os 168 achados no formato canônico, para conferir que os adaptadores os reconstroem |
+| `discovery_answer_key.json` | o que a descoberta de ontologia deve propor e o que deve recusar |
+| `incidents.json` | 4 incidentes anteriores |
+| `risks.json` | 5 riscos cadastrados por BU |
+| `business_units.csv` | 10 linhas, no formato da planilha de BUs |
+| `scenario.json` | o cenário do IP e o gabarito do que a investigação deve encontrar |
 
 ## Fontes brutas e adaptadores
 
-Os achados não chegam prontos. Cada fonte é gravada como o fornecedor a entrega, e a carga a traduz para a ontologia pelo adaptador em `ontologia/adaptadores/<fonte>.yaml`.
+Os achados não chegam prontos. Cada fonte é gravada como o fornecedor a entrega, e a carga a traduz para a ontologia pelo adaptador em `ontology/adapters/<fonte>.yaml`.
 
 | Fonte | Como identifica o alvo | Adaptador |
 |---|---|---|
-| `snyk` | `project.name` = `org-sintetica/api-checkout` | casa com a URL do `Repo` pela normalização `url_repo` |
+| `snyk` | `project.name` = `org-sintetica/api-checkout` | casa com a URL do `Repository` pela normalização `repo_url` |
 | `tenable_vm` | `asset.cloud.instance_id` = `i-…` ou `asset.image.digest` = `registro/…@sha256:…` | casa pelo último trecho do ARN ou pelo digest |
 | `tenable_cs` | `resource.id` com o ID do provedor | casa por ID exato |
-| `inventario_computacao` | `compute_id` e `principal` | cria as arestas `USA_IDENTIDADE`, que saíram do `grafo.json` |
-| `fonte_x` | campos de nome opaco (`hx_ref`, `dbx`, `nm`, `tier`, `cnt`) | não tem: é a fonte que a descoberta precisa entender |
+| `compute_inventory` | `compute_id` e `principal` | cria as arestas `USES_IDENTITY`, que saíram do `graph.json` |
+| `source_x` | campos de nome opaco (`hx_ref`, `dbx`, `nm`, `tier`, `cnt`) | não tem: é a fonte que a descoberta precisa entender |
 
-A `fonte_x` registra conexões de workloads e de uma função para bancos, uma ligação que a ontologia não tem. O `hx_ref` é o ID do recurso em maiúsculas e só casa depois de passar para minúsculas. O `nm` é um nome curto que casa ao mesmo tempo com repositórios e com workloads.
+A `source_x` registra conexões de workloads e de uma função para bancos, uma ligação que a ontologia não tem. O `hx_ref` é o ID do recurso em maiúsculas e só casa depois de passar para minúsculas. O `nm` é um nome curto que casa ao mesmo tempo com repositórios e com workloads.
 
 ## O que existe no ambiente inventado
 
@@ -65,7 +65,7 @@ Os dados imitam os problemas que esperamos nos dados reais, para que as ferramen
 
 ## O cenário e o gabarito
 
-`cenario.json` descreve o alerta: o IP `10.20.3.17` às 03:12 UTC de 20/11/2026, na conta `pagamentos-prod`. O campo `esperado` lista o que deve ser encontrado, e `armadilhas` lista os casos de erro.
+`scenario.json` descreve o alerta: o IP `10.20.3.17` às 03:12 UTC de 20/11/2026, na conta `pagamentos-prod`. O campo `expected` lista o que deve ser encontrado, e `traps` lista os casos de erro.
 
 O gabarito é calculado pelo gerador a partir do seu próprio plano, sem usar as ferramentas de investigação. É isso que permite comparar um com o outro nos testes.
 

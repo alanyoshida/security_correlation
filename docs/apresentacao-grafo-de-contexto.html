@@ -135,11 +135,11 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
         <line class="arr" x1="480" y1="76" x2="480" y2="128" marker-end="url(#ah)"/><text class="lbl" x="490" y="107">chama</text>
         <rect class="box" x="60" y="130" width="840" height="66" rx="6"/>
         <text class="sub" x="76" y="151">Ferramentas do agente (servidor MCP)</text>
-        <text class="lbl" x="76" y="180" style="fill:currentColor">resolver_observavel</text>
-        <text class="lbl" x="262" y="180" style="fill:currentColor">percorrer</text>
-        <text class="lbl" x="382" y="180" style="fill:currentColor">buscar_fatos</text>
-        <text class="lbl" x="522" y="180" style="fill:currentColor">incidentes_parecidos</text>
-        <text class="lbl" x="722" y="180" style="fill:currentColor">atividade</text>
+        <text class="lbl" x="76" y="180" style="fill:currentColor">resolve_observable</text>
+        <text class="lbl" x="262" y="180" style="fill:currentColor">traverse</text>
+        <text class="lbl" x="382" y="180" style="fill:currentColor">search_facts</text>
+        <text class="lbl" x="522" y="180" style="fill:currentColor">similar_incidents</text>
+        <text class="lbl" x="722" y="180" style="fill:currentColor">activity</text>
 
         <line class="arr" x1="190" y1="196" x2="190" y2="258" marker-end="url(#ah)"/><text class="lbl" x="200" y="232">percorre (Cypher)</text>
         <line class="arr" x1="480" y1="196" x2="480" y2="258" marker-end="url(#ah)"/><text class="lbl" x="490" y="232">filtra por ID</text>
@@ -189,21 +189,21 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
     <div class="diagram">
       <svg viewBox="0 0 960 350" role="img" aria-label="Do incidente chega-se à identidade, dela ao recurso, do recurso ao escopo e à BU. Do recurso chega-se também à imagem e ao repositório. Achados, incidentes e riscos são fatos guardados no Elastic e ligados por ID.">
         <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
-        <rect class="box b-facts" x="30" y="40" width="120" height="44" rx="6"/><text class="ttl" x="90" y="67" text-anchor="middle">Incidente</text>
-        <rect class="box b-graph" x="225" y="40" width="120" height="44" rx="6"/><text class="ttl" x="285" y="67" text-anchor="middle">Identidade</text>
-        <rect class="box b-graph" x="420" y="40" width="120" height="44" rx="6"/><text class="ttl" x="480" y="67" text-anchor="middle">Recurso</text>
-        <rect class="box b-graph" x="615" y="40" width="120" height="44" rx="6"/><text class="ttl" x="675" y="67" text-anchor="middle">Escopo</text>
-        <rect class="box b-graph" x="810" y="40" width="120" height="44" rx="6"/><text class="ttl" x="870" y="67" text-anchor="middle">BU</text>
+        <rect class="box b-facts" x="30" y="40" width="120" height="44" rx="6"/><text class="ttl" x="90" y="67" text-anchor="middle">Incident</text>
+        <rect class="box b-graph" x="225" y="40" width="120" height="44" rx="6"/><text class="ttl" x="285" y="67" text-anchor="middle">Identity</text>
+        <rect class="box b-graph" x="420" y="40" width="120" height="44" rx="6"/><text class="ttl" x="480" y="67" text-anchor="middle">Resource</text>
+        <rect class="box b-graph" x="615" y="40" width="120" height="44" rx="6"/><text class="ttl" x="675" y="67" text-anchor="middle">Scope</text>
+        <rect class="box b-graph" x="810" y="40" width="120" height="44" rx="6"/><text class="ttl" x="870" y="67" text-anchor="middle">BusinessUnit</text>
         <line class="arr" x1="150" y1="62" x2="223" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="187" y="54" text-anchor="middle">envolve</text>
         <line class="arr" x1="345" y1="62" x2="418" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="382" y="54" text-anchor="middle">acessa</text>
         <line class="arr" x1="540" y1="62" x2="613" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="577" y="54" text-anchor="middle">está em</text>
         <line class="arr" x1="735" y1="62" x2="808" y2="62" marker-end="url(#ah2)"/><text class="lbl" x="772" y="54" text-anchor="middle">é de</text>
 
-        <rect class="box b-graph" x="225" y="170" width="120" height="44" rx="6"/><text class="ttl" x="285" y="197" text-anchor="middle">Repo</text>
-        <rect class="box b-graph" x="420" y="170" width="120" height="44" rx="6"/><text class="ttl" x="480" y="197" text-anchor="middle">Imagem</text>
-        <rect class="box b-facts" x="600" y="170" width="150" height="44" rx="6"/><text class="ttl" x="675" y="197" text-anchor="middle">Postura e vulns</text>
-        <rect class="box b-facts" x="810" y="170" width="120" height="44" rx="6"/><text class="ttl" x="870" y="197" text-anchor="middle">Risco</text>
-        <rect class="box b-facts" x="210" y="280" width="150" height="44" rx="6"/><text class="ttl" x="285" y="307" text-anchor="middle">Achado de código</text>
+        <rect class="box b-graph" x="225" y="170" width="120" height="44" rx="6"/><text class="ttl" x="285" y="197" text-anchor="middle">Repository</text>
+        <rect class="box b-graph" x="420" y="170" width="120" height="44" rx="6"/><text class="ttl" x="480" y="197" text-anchor="middle">Image</text>
+        <rect class="box b-facts" x="600" y="170" width="150" height="44" rx="6"/><text class="ttl" x="675" y="197" text-anchor="middle">Finding</text>
+        <rect class="box b-facts" x="810" y="170" width="120" height="44" rx="6"/><text class="ttl" x="870" y="197" text-anchor="middle">Risk</text>
+        <rect class="box b-facts" x="210" y="280" width="150" height="44" rx="6"/><text class="ttl" x="285" y="307" text-anchor="middle">CodeFinding</text>
 
         <line class="arr" x1="460" y1="84" x2="460" y2="168" marker-end="url(#ah2)"/><text class="lbl" x="452" y="132" text-anchor="end">executa</text>
         <line class="arr" x1="418" y1="192" x2="347" y2="192" marker-end="url(#ah2)"/><text class="lbl" x="382" y="184" text-anchor="middle">vem de</text>
@@ -221,11 +221,11 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
     <div>
       <h3>Tipos abstratos</h3>
       <ul>
-        <li><strong>Recurso</strong>: computação (VM, workload, função), dados (banco, bucket), rede.</li>
-        <li><strong>Identidade</strong>: humana, de workload (role, service account, service principal), credencial.</li>
-        <li><strong>Escopo</strong>: organização, pasta ou OU, conta, projeto ou assinatura, com pai e filho.</li>
-        <li><strong>Achado</strong>: de código, de postura, vulnerabilidade de infraestrutura.</li>
-        <li>Repo, Imagem, Serviço, BU, Incidente, Risco.</li>
+        <li><strong>Resource</strong>: computação (VM, workload, função), dados (banco, bucket), rede.</li>
+        <li><strong>Identity</strong>: humana, de workload (role, service account, service principal), credencial.</li>
+        <li><strong>Scope</strong>: organização, pasta ou OU, conta, projeto ou assinatura, com pai e filho.</li>
+        <li><strong>Finding</strong>: de código, de postura, vulnerabilidade de infraestrutura.</li>
+        <li>Repository, Image, Service, BusinessUnit, Incident, Risk.</li>
       </ul>
     </div>
     <div>
@@ -244,15 +244,16 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
 
 <section>
   <h2>As linguagens da ontologia</h2>
-  <p>A ontologia não é um banco nem uma pilha de padrões semânticos. São arquivos YAML versionados em git, lidos por um validador e pelas ferramentas. Na hora da consulta, eles viram Cypher no Neo4j e filtros do Elasticsearch. Cada camada tem uma linguagem, e cada uma é escrita por quem a entende.</p>
+  <p>A ontologia não é um banco nem uma pilha de padrões semânticos. São arquivos YAML versionados em git, escritos numa linguagem própria e especificada, a <strong>linguagem da ontologia 1.0</strong>. As palavras são em inglês, e onde o conceito é o mesmo do <a href="https://linkml.io">LinkML</a> a palavra é a dele: <code>is_a</code>, <code>abstract</code>, <code>attributes</code>, <code>enums</code>, <code>rules</code>, <code>mixins</code>. Na hora da consulta, os arquivos viram Cypher no Neo4j e filtros do Elasticsearch.</p>
   <div class="scroll">
   <table>
     <thead><tr><th>Camada</th><th>Linguagem</th><th>Quem escreve</th><th>Para quê</th></tr></thead>
     <tbody>
-      <tr><td>Ontologia</td><td>YAML</td><td>Arquitetura de segurança</td><td>Tipos, herança, chaves canônicas e relações permitidas entre tipos.</td></tr>
-      <tr><td>Padrões de investigação</td><td>YAML</td><td>Resposta a incidentes</td><td>Por técnica ATT&amp;CK: de onde partir, quais saltos dar e quais fatos buscar.</td></tr>
-      <tr><td>Adaptadores de fonte</td><td>YAML</td><td>Quem integra a fonte, ou a descoberta</td><td>Quais campos de cada fonte são IDs, de que tipo, e que relações eles criam.</td></tr>
-      <tr><td>Propostas</td><td>YAML</td><td>A descoberta automática</td><td>O diff no adaptador ou na ontologia, com a evidência para quem revisa.</td></tr>
+      <tr><td>Ontologia</td><td>YAML, linguagem 1.0</td><td>Arquitetura de segurança</td><td>Tipos, herança, propriedades, listas de valores, relações permitidas e regras sobre os dados.</td></tr>
+      <tr><td>Padrões de investigação</td><td>YAML, linguagem 1.0</td><td>Resposta a incidentes</td><td>Por técnica ATT&amp;CK: de onde partir, quais saltos dar e quais fatos buscar.</td></tr>
+      <tr><td>Adaptadores de fonte</td><td>YAML, linguagem 1.0</td><td>Quem integra a fonte, ou a descoberta</td><td>Quais campos de cada fonte são IDs, de que tipo, e que relações eles criam.</td></tr>
+      <tr><td>Propostas</td><td>YAML, linguagem 1.0</td><td>A descoberta automática</td><td>O diff no adaptador ou na ontologia, com a evidência para quem revisa.</td></tr>
+      <tr><td>Gramáticas</td><td>JSON Schema</td><td>Quem mantém a linguagem</td><td>Dizem quais palavras existem em cada arquivo. Uma chave digitada errado é recusada, com a palavra certa sugerida.</td></tr>
       <tr><td>Travessia</td><td>Cypher</td><td>Gerado pelas ferramentas</td><td>Percorre o grafo no Neo4j, salto a salto, respeitando o horário do incidente.</td></tr>
       <tr><td>Fatos</td><td>Query DSL do Elasticsearch</td><td>Gerado pelas ferramentas</td><td>Filtros simples por ID nos achados, incidentes e riscos.</td></tr>
       <tr><td>Vocabulários</td><td>ECS, ATT&amp;CK, CVE, CWE</td><td>Padrões públicos</td><td>Nomes de campos e identificadores que todas as fontes já entendem.</td></tr>
@@ -261,81 +262,102 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
   </div>
 
   <div class="lang">
-    <h3>1. A ontologia: tipos e relações</h3>
-    <p>Um tipo pode ter pai, e quem aceita o pai aceita os filhos. Uma relação diz entre quais tipos ela pode existir. Toda aresta do grafo carrega fonte, início e fim de validade.</p>
+    <h3>1. A ontologia: tipos, relações e regras</h3>
+    <p>Um tipo pode ter pai (<code>is_a</code>), e quem aceita o pai aceita os filhos. Cada tipo declara suas propriedades, e uma propriedade pode apontar para uma lista de valores. Uma relação diz entre quais tipos ela pode existir e que restrições tem. Toda aresta carrega fonte, início e fim de validade.</p>
     <div class="code c-graph">
-      <span class="file">ontologia/ontologia.yaml (trecho)</span>
-<pre><span class="k">propriedades_de_aresta</span>:
-  fonte: Sistema de origem (cartography, planilha, tenable_cs, inferido, humano).
-  desde: Início da validade.
-  ate: Fim da validade. Vazio enquanto valer.
-  confianca: De 0 a 1. Obrigatória quando a fonte é "inferido".
+      <span class="file">ontology/ontology.yaml (trecho)</span>
+<pre><span class="k">enums</span>:
+  AccessLevel:
+    permissible_values: {read: {}, write: {}, admin: {}}
 
-<span class="k">tipos</span>:
-  Recurso:
-    abstrato: true
-    armazenamento: grafo
-    chave: id_provedor          <span class="cm"># ARN, nome completo no GCP, resource ID no Azure</span>
-  Computacao: {pai: Recurso, abstrato: true}
-  Workload:   {pai: Computacao, descricao: Carga em Kubernetes e seus pods.}
-  Imagem:
-    armazenamento: grafo
-    chave: digest               <span class="cm"># nunca a tag</span>
-  VulnDeInfra: {pai: Achado}    <span class="cm"># fato: mora no Elastic, não no grafo</span>
+<span class="k">edge_properties</span>:            <span class="cm"># toda aresta do grafo carrega estas</span>
+  attributes:
+    source: {required: true}
+    since: {range: datetime, required: true}
+    until: {range: datetime}
+    confidence: {range: float, minimum_value: 0, maximum_value: 1}
+  rules:
+    - description: An inferred relationship must say how confident it is.
+      preconditions: {slot_conditions: {source: {equals_string: inferred}}}
+      postconditions: {slot_conditions: {confidence: {required: true}}}
 
-<span class="k">relacoes</span>:
-  - nome: USA_IDENTIDADE
-    de: [Computacao]
-    para: [Identidade]
-    descricao: Identidade com que a computação age.
-  - nome: FILHO_DE
-    de: [Escopo]
-    para: [Escopo]
-    transitiva: true
-  - nome: AFETA
-    de: [Achado]
-    para: [Recurso, Repo, Imagem]
-    armazenamento: fatos        <span class="cm"># ligação por ID dentro do documento</span></pre>
+<span class="k">types</span>:
+  Resource:
+    abstract: true
+    storage: graph
+    key: provider_id            <span class="cm"># ARN, nome completo no GCP, resource ID no Azure</span>
+    attributes:
+      name: {required: true}
+      environment: {range: Environment}
+  Compute: {is_a: Resource, abstract: true}
+  Workload: {is_a: Compute, description: Kubernetes workload and its pods.}
+  Image:
+    storage: graph
+    key: digest                 <span class="cm"># nunca a tag</span>
+    unique_keys: {image_digest: [digest]}
+  InfraVulnerability: {is_a: Finding}   <span class="cm"># fato: mora no Elastic, não no grafo</span>
+
+<span class="k">relationships</span>:
+  - name: USES_IDENTITY
+    from: [Compute]
+    to: [Identity]
+  - name: ACCESSES
+    from: [Identity]
+    to: [Resource]
+    attributes:
+      level: {range: AccessLevel, required: true}
+  - name: CHILD_OF
+    from: [Scope]
+    to: [Scope]
+    transitive: true
+  - name: HAS_ADDRESS
+    from: [Resource]
+    to: [NetworkAddress]
+    single_source: true         <span class="cm"># um endereço, um dono por vez</span>
+  - name: AFFECTS
+    from: [Finding]
+    to: [Resource, Repository, Image]
+    storage: facts              <span class="cm"># ligação por ID dentro do documento</span></pre>
     </div>
+    <p class="muted">Nada disso é só documentação. O validador recusa o arquivo se algo não fecha, e o verificador confere o grafo carregado contra essas declarações: valor fora da lista, aresta inferida sem confiança, duas imagens com o mesmo digest, um endereço com dois donos ao mesmo tempo. Uma regra nova sobre os dados é um bloco de YAML, sem código.</p>
   </div>
 
   <div class="lang">
     <h3>2. Um padrão de investigação</h3>
-    <p>Cada técnica ATT&amp;CK tem um arquivo. Ele não tem código: diz de qual tipo partir, que relação seguir em cada salto e quais fatos buscar sobre o que foi encontrado. Os nomes de tipo e de relação são conferidos contra a ontologia.</p>
+    <p>Cada técnica ATT&amp;CK tem um arquivo. Ele não tem código: diz de qual tipo partir, que relação seguir em cada salto e quais fatos buscar sobre o que foi encontrado. Os nomes de tipo e de relação são conferidos contra a ontologia; as perguntas são texto livre.</p>
     <div class="code c-graph">
-      <span class="file">ontologia/padroes/T1071.yaml (trecho)</span>
-<pre><span class="k">tecnica</span>: T1071
-nome: Protocolo de camada de aplicação
-parte_de: EnderecoRede
-observaveis_aceitos: [ip_com_horario, rede_ou_escopo_do_alerta]
+      <span class="file">ontology/patterns/T1071.yaml (trecho)</span>
+<pre><span class="k">technique</span>: T1071
+start_type: NetworkAddress
+accepted_observables: [ip_with_time, network_or_alert_scope]
 
-<span class="k">saltos</span>:
-  - id: recurso
-    a_partir_de: inicio
-    de: Recurso
-    relacao: TEM_ENDERECO
-    para: EnderecoRede
-    sentido: inverso
-    pergunta: Qual recurso tinha este endereço naquele horário?
-  - id: identidade
-    a_partir_de: recurso
-    de: Computacao
-    relacao: USA_IDENTIDADE
-    para: Identidade
-    pergunta: Com qual identidade o recurso age?
-  - id: alcance
-    a_partir_de: [identidade, identidades_assumiveis]
-    de: Identidade
-    relacao: ACESSA
-    para: Recurso
-    pergunta: O que um atacante neste recurso consegue alcançar?
+<span class="k">hops</span>:
+  - id: resource
+    starts_from: start
+    from: Resource
+    relationship: HAS_ADDRESS
+    to: NetworkAddress
+    direction: reverse
+    question: Qual recurso tinha este endereço naquele horário?
+  - id: identity
+    starts_from: resource
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade o recurso age?
+  - id: reach
+    starts_from: [identity, assumable_identities]
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que um atacante neste recurso consegue alcançar?
 
-<span class="k">fatos</span>:
-  - id: achados_do_alcance
-    alvo: alcance
-    de: Achado
-    relacao: AFETA
-    para: Recurso</pre>
+<span class="k">facts</span>:
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource</pre>
     </div>
   </div>
 
@@ -343,108 +365,113 @@ observaveis_aceitos: [ip_com_horario, rede_ou_escopo_do_alerta]
     <h3>3. Um adaptador de fonte</h3>
     <p>O adaptador traduz o documento de um fornecedor para a ontologia. A normalização vem de uma lista fechada: aqui, o Tenable entrega <code>i-0abc…</code> e o grafo guarda o ARN, então o casamento é pelo último trecho do ID.</p>
     <div class="code c-facts">
-      <span class="file">ontologia/adaptadores/tenable_vm.yaml (trecho)</span>
-<pre><span class="k">fonte</span>: tenable_vm
-indice: bruto-tenable_vm
+      <span class="file">ontology/adapters/tenable_vm.yaml (trecho)</span>
+<pre><span class="k">source</span>: tenable_vm
+index: raw-tenable_vm
 
-<span class="k">entidades</span>:
-  maquina:
-    campo: asset.cloud.instance_id
-    tipo: MaquinaVirtual
-    normalizacao: {valor: identidade, chave: ultimo_segmento}
-  imagem:
-    campo: asset.image.digest
-    tipo: Imagem
-    normalizacao: {valor: sem_prefixo_digest, chave: id}
+<span class="k">entities</span>:
+  machine:
+    field: asset.cloud.instance_id
+    type: VirtualMachine
+    normalization: {value: identity, key: last_segment}
+  image:
+    field: asset.image.digest
+    type: Image
+    normalization: {value: strip_digest_prefix, key: id}
 
-<span class="k">fato</span>:
-  tipo: VulnDeInfra
+<span class="k">fact</span>:
+  type: InfraVulnerability
   id: finding_id
-  alvo: [maquina, imagem]
-  campos:
+  target: [machine, image]
+  fields:
     vulnerability.id: vulnerability.id          <span class="cm"># nomes do ECS</span>
     vulnerability.severity: vulnerability.severity
-    contexto.estado: {campo: state, valores: {open: aberto, fixed: corrigido}}</pre>
+    context.state: {field: state, values: {open: open, fixed: fixed}}</pre>
     </div>
-    <p class="muted">Uma relação também pode vir de um adaptador. O inventário de computação, por exemplo, declara <code>de: computacao, rel: USA_IDENTIDADE, para: identidade</code>, e a carga cria essas arestas no grafo.</p>
+    <p class="muted">Uma relação também pode vir de um adaptador. O inventário de computação, por exemplo, declara <code>from: compute, relationship: USES_IDENTITY, to: identity</code>, e a carga cria essas arestas no grafo.</p>
   </div>
 
   <div class="lang">
     <h3>4. Uma proposta da descoberta</h3>
     <p>A descoberta escreve na mesma linguagem. A proposta traz o diff que seria aplicado e a evidência que levou a ele. Esta veio de uma fonte sintética com campos de nome opaco, que liga computações a bancos.</p>
     <div class="code">
-      <span class="file">propostas/pendentes/rel-331ea75f07.yaml (trecho)</span>
-<pre><span class="k">especie</span>: relacao_nova
-resumo: 'relação nova Computacao -> Banco (fonte_x: hx_ref -> dbx)'
-relacao: LIGA_COMPUTACAO_BANCO
-nome_provisorio: true           <span class="cm"># o nome final é decisão de quem aprova</span>
+      <span class="file">proposals/pending/rel-70071f88fd.yaml (trecho)</span>
+<pre><span class="k">kind</span>: new_relationship
+summary: 'new relationship Compute -> Database (source_x: hx_ref -> dbx)'
+relationship: LINKS_COMPUTE_DATABASE
+provisional_name: true          <span class="cm"># o nome final é decisão de quem aprova</span>
 
 <span class="k">diff</span>:
-  ontologia:
-    relacao: {nome: LIGA_COMPUTACAO_BANCO, de: [Computacao], para: [Banco]}
-  adaptador:
-    relacoes: [{de: hx_ref, rel: LIGA_COMPUTACAO_BANCO, para: dbx, desde: ts}]
+  ontology:
+    relationship: {name: LINKS_COMPUTE_DATABASE, from: [Compute], to: [Database]}
+  adapter:
+    relationships: [{from: hx_ref, relationship: LINKS_COMPUTE_DATABASE, to: dbx, since: ts}]
 
-<span class="k">evidencia</span>:
-  suporte: 36                   <span class="cm"># documentos em que os dois lados casaram</span>
-  tipos_observados: {de: [Funcao, Workload], para: [Banco]}
-  cardinalidade: {rotulo: muitos_para_um}
-  sobreposicao: {existentes: 0} <span class="cm"># nenhuma dessas arestas já existe</span>
+<span class="k">evidence</span>:
+  support: 36                   <span class="cm"># documentos em que os dois lados casaram</span>
+  observed_types: {from: [Function, Workload], to: [Database]}
+  cardinality: {label: many_to_one}
+  overlap: {existing: 0}        <span class="cm"># nenhuma dessas arestas já existe</span>
 
-<span class="k">depende_de</span>: [map-12167b6c36, map-f0e47c7027]</pre>
+<span class="k">depends_on</span>: [map-4e0e33e864, map-70d5887864]</pre>
     </div>
   </div>
 
   <div class="lang">
     <h3>5. O que vai para o Neo4j: Cypher</h3>
-    <p>Ninguém escreve Cypher à mão para investigar. A ferramenta <code>percorrer</code> transforma cada salto do padrão em uma consulta e filtra pela validade da aresta no horário do incidente. O salto <code>identidade</code> acima vira:</p>
+    <p>Ninguém escreve Cypher à mão para investigar. A ferramenta <code>traverse</code> transforma cada salto do padrão em uma consulta, filtra pela validade da aresta no horário do incidente e esconde as arestas de propostas ainda em teste. O salto <code>identity</code> acima vira:</p>
     <div class="code c-graph">
       <span class="file">Cypher gerado para um salto simples</span>
-<pre><span class="k">MATCH</span> (a:`Computacao`)-[r:`USA_IDENTIDADE`]-&gt;(b:`Identidade`)
-<span class="k">WHERE</span> a.id IN $origens
-  AND r.desde &lt;= $quando AND (r.ate IS NULL OR r.ate &gt; $quando)
-<span class="k">RETURN DISTINCT</span> a.id AS de, b AS no, properties(r) AS aresta
-<span class="k">ORDER BY</span> b.id</pre>
+<pre><span class="k">MATCH</span> (a:Entity:`Compute`)-[r:`USES_IDENTITY`]-&gt;(b:Entity:`Identity`)
+<span class="k">WHERE</span> a.id IN $origins
+  AND r.since &lt;= $at AND (r.until IS NULL OR r.until &gt; $at)
+  AND (r.load_state IS NULL OR r.proposal = $proposal)
+<span class="k">RETURN DISTINCT</span> a.id AS from, b AS node, properties(r) AS edge, 1 AS depth
+<span class="k">ORDER BY</span> depth, b.id</pre>
     </div>
     <div class="code c-graph">
-      <span class="file">Cypher gerado para um salto com ate: 5 (relação transitiva)</span>
-<pre><span class="k">MATCH</span> (a:`Escopo`)-[rs:`FILHO_DE`*1..5]-&gt;(b:`Escopo`)
-<span class="k">WHERE</span> a.id IN $origens
-  AND all(r IN rs WHERE r.desde &lt;= $quando AND (r.ate IS NULL OR r.ate &gt; $quando))
-<span class="k">RETURN DISTINCT</span> a.id AS de, b AS no, size(rs) AS profundidade</pre>
+      <span class="file">Cypher gerado para um salto com max_depth: 5 (relação transitiva)</span>
+<pre><span class="k">MATCH</span> (a:Entity:`Scope`)-[rs:`CHILD_OF`*1..5]-&gt;(b:Entity:`Scope`)
+<span class="k">WHERE</span> a.id IN $origins
+  AND all(r IN rs WHERE r.since &lt;= $at AND (r.until IS NULL OR r.until &gt; $at)
+                    AND (r.load_state IS NULL OR r.proposal = $proposal))
+<span class="k">RETURN DISTINCT</span> a.id AS from, b AS node, properties(last(rs)) AS edge, size(rs) AS depth
+<span class="k">ORDER BY</span> depth, b.id</pre>
     </div>
   </div>
 
   <div class="lang">
     <h3>6. O que vai para o Elastic: filtros por ID</h3>
-    <p>Quando chega ao Elastic, a correlação já foi feita. A consulta só filtra os documentos cujo alvo está entre os IDs que o grafo devolveu.</p>
+    <p>Quando chega ao Elastic, a correlação já foi feita. A consulta só filtra os documentos cujo alvo está entre os IDs que o grafo devolveu. Os tipos vêm da ontologia: <code>Finding</code> e todos os seus subtipos.</p>
     <div class="code c-facts">
-      <span class="file">Query DSL gerada para achados_do_alcance</span>
-<pre>GET achados/_search
+      <span class="file">Query DSL gerada para reach_findings</span>
+<pre>GET findings/_search
 {
+  "size": 200,
   "query": { "bool": { "filter": [
-    { "terms": { "contexto.alvo.id": [
+    { "terms": { "context.target.id": [
         "arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos",
         "arn:aws:s3:::logs-centralizados" ] } },
-    { "terms": { "contexto.tipo": ["AchadoDeCodigo", "AchadoDePostura", "VulnDeInfra"] } },
-    { "term":  { "contexto.estado": "aberto" } }
+    { "terms": { "context.type": ["CodeFinding", "Finding", "InfraVulnerability", "PostureFinding"] } },
+    { "bool":  { "must_not": { "exists": { "field": "context.load_state" } } } },
+    { "term":  { "context.state": "open" } }
   ] } },
-  "sort": [ { "@timestamp": "desc" } ]
+  "sort": [ { "@timestamp": "desc" }, { "context.id": "asc" } ]
 }</pre>
     </div>
   </div>
 
   <div class="lang">
-    <h3>Para quem conhece OWL e RDF</h3>
-    <p>As ideias são as mesmas: classe com subclasse, propriedade com domínio e alcance, propriedade transitiva. A relação <code>USA_IDENTIDADE</code> ficaria assim em Turtle:</p>
+    <h3>Para quem conhece LinkML, OWL e RDF</h3>
+    <p>As ideias são as mesmas: classe com subclasse, propriedade com domínio e alcance, propriedade transitiva. Do LinkML vêm as palavras para tipos, propriedades, listas e regras. A relação, porém, é um elemento próprio, escrito em 4 linhas: no LinkML ela seria uma classe com origem e destino, e no RDF uma tripla. A relação <code>USES_IDENTITY</code> ficaria assim em Turtle:</p>
     <div class="code">
       <span class="file">Equivalente em OWL (Turtle), só para comparação</span>
-<pre>:Workload      rdfs:subClassOf :Computacao .
-:Computacao    rdfs:subClassOf :Recurso .
-:usaIdentidade a owl:ObjectProperty ;
-               rdfs:domain :Computacao ;
-               rdfs:range  :Identidade .
-:filhoDe       a owl:TransitiveProperty .</pre>
+<pre>:Workload     rdfs:subClassOf :Compute .
+:Compute      rdfs:subClassOf :Resource .
+:usesIdentity a owl:ObjectProperty ;
+              rdfs:domain :Compute ;
+              rdfs:range  :Identity .
+:childOf      a owl:TransitiveProperty .</pre>
     </div>
     <p class="muted">O que o YAML tem e a tripla pura não tem: fonte, início e fim de validade em cada ligação. Em RDF isso exige reificação ou RDF-star. A transitividade também não depende de um motor de inferência: ela vira o <code>*1..5</code> do Cypher na hora da consulta.</p>
   </div>
@@ -501,11 +528,11 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
   <ol class="steps">
     <li><div><strong>Lê o alerta</strong>Extrai a técnica ATT&amp;CK e os observáveis: chave, service account, usuário, IP, domínio.</div></li>
     <li><div><strong>Escolhe o padrão de investigação</strong>A técnica aponta para um padrão declarado na ontologia: de qual tipo de entidade partir e quais saltos percorrer.</div></li>
-    <li><div><strong>Resolve o observável</strong><code>resolver_observavel</code> transforma o valor do alerta em uma entidade com ID canônico.</div></li>
-    <li><div><strong>Percorre o grafo</strong><code>percorrer</code> devolve os IDs de tudo o que está ligado: recursos alcançados, escopo, BU, dono, repositórios.</div></li>
-    <li><div><strong>Busca os fatos</strong><code>buscar_fatos</code> filtra no Elastic por esses IDs: achados, riscos, incidentes anteriores.</div></li>
-    <li><div><strong>Confere a atividade</strong><code>atividade</code> consulta o SecOps para saber o que de fato foi feito.</div></li>
-    <li><div><strong>Procura precedentes</strong><code>incidentes_parecidos</code> traz casos semelhantes e o que os resolveu.</div></li>
+    <li><div><strong>Resolve o observável</strong><code>resolve_observable</code> transforma o valor do alerta em uma entidade com ID canônico.</div></li>
+    <li><div><strong>Percorre o grafo</strong><code>traverse</code> devolve os IDs de tudo o que está ligado: recursos alcançados, escopo, BU, dono, repositórios.</div></li>
+    <li><div><strong>Busca os fatos</strong><code>search_facts</code> filtra no Elastic por esses IDs: achados, riscos, incidentes anteriores.</div></li>
+    <li><div><strong>Confere a atividade</strong><code>activity</code> consulta o SecOps para saber o que de fato foi feito.</div></li>
+    <li><div><strong>Procura precedentes</strong><code>similar_incidents</code> traz casos semelhantes e o que os resolveu.</div></li>
     <li><div><strong>Monta o plano</strong>Cada afirmação leva a fonte e o grau de confiança. O que foi inferido aparece como hipótese.</div></li>
   </ol>
 </section>
@@ -515,16 +542,16 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
   <p class="note">O caso T1071 foi executado na etapa 1 com dados sintéticos. Os outros são ilustrativos: mostram o formato esperado da resposta, não dados do ambiente.</p>
 
   <div class="case">
-    <span class="tag">T1078.004 · Contas válidas em cloud · parte de Identidade</span>
+    <span class="tag">T1078.004 · Contas válidas em cloud · parte de Identity</span>
     <p class="ask">“O SecOps detectou uso anômalo de uma chave de acesso AWS. O que ela alcança e o que devemos fazer?”</p>
     <div class="scroll"><table>
       <thead><tr><th>Passo</th><th>Onde</th><th>O que volta</th></tr></thead>
       <tbody>
-        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>A chave pertence à role <code>svc-pagamentos</code>. Casamento por ID exato.</td></tr>
-        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>A role acessa um bucket, um banco e um workload na conta de produção. BU Pagamentos, dono herdado do nível de conta.</td></tr>
-        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td>O bucket tem achado de postura aberto (sem criptografia). O repositório do workload tem 2 vulnerabilidades críticas. Há um risco cadastrado de exposição de dados de clientes.</td></tr>
-        <tr><td><code>atividade</code></td><td>SecOps</td><td>Nas últimas 24h a chave listou e leu objetos do bucket a partir de um IP nunca visto.</td></tr>
-        <tr><td><code>incidentes_parecidos</code></td><td>Elastic</td><td>Dois incidentes anteriores de chave exposta e as ações que os encerraram.</td></tr>
+        <tr><td><code>resolve_observable</code></td><td>Neo4j</td><td>A chave pertence à role <code>svc-pagamentos</code>. Casamento por ID exato.</td></tr>
+        <tr><td><code>traverse</code></td><td>Neo4j</td><td>A role acessa um bucket, um banco e um workload na conta de produção. BU Pagamentos, dono herdado do nível de conta.</td></tr>
+        <tr><td><code>search_facts</code></td><td>Elastic</td><td>O bucket tem achado de postura aberto (sem criptografia). O repositório do workload tem 2 vulnerabilidades críticas. Há um risco cadastrado de exposição de dados de clientes.</td></tr>
+        <tr><td><code>activity</code></td><td>SecOps</td><td>Nas últimas 24h a chave listou e leu objetos do bucket a partir de um IP nunca visto.</td></tr>
+        <tr><td><code>similar_incidents</code></td><td>Elastic</td><td>Dois incidentes anteriores de chave exposta e as ações que os encerraram.</td></tr>
       </tbody>
     </table></div>
     <div class="answer">
@@ -540,15 +567,15 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
   </div>
 
   <div class="case">
-    <span class="tag">T1071 · Protocolo de camada de aplicação · parte de EnderecoRede · executado na etapa 1 com dados sintéticos</span>
+    <span class="tag">T1071 · Protocolo de camada de aplicação · parte de NetworkAddress · executado na etapa 1 com dados sintéticos</span>
     <p class="ask">“O IP <code>10.20.3.17</code> da rede <code>vpc-pagamentos-prod</code> falou com um endereço suspeito às 03:12 de 20/11. Que máquina é essa e qual código roda nela?”</p>
     <div class="scroll"><table>
       <thead><tr><th>Passo</th><th>Onde</th><th>O que voltou</th></tr></thead>
       <tbody>
-        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>Naquele horário o IP era de um pod do workload <code>api-checkout</code>. Antes e depois, o mesmo IP foi de <code>worker-conciliacao</code> e de <code>api-antifraude</code>. Sem a rede, o comando aponta também <code>etl-vendas</code>, num projeto GCP, e pede a escolha.</td></tr>
-        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>Conta <code>pagamentos-prod</code> (AWS, produção), cluster <code>eks-pagamentos</code>, imagem com tag <code>1.8.2</code>, repositório <code>org-sintetica/api-checkout</code>, identidade <code>api-checkout-role</code>, que alcança <code>db-pagamentos</code> e <code>logs-centralizados</code>. BU Pagamentos, herdada do nível de conta.</td></tr>
-        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td><code>CVE-0000-10001</code> crítica, com exploit público e corrigida na <code>1.9.0</code>; o risco <code>RSK-SYNT-0001</code>; o incidente anterior <code>INC-SYNT-0001</code>.</td></tr>
-        <tr><td><code>atividade</code></td><td>SecOps</td><td>Fora da etapa 1, que não tem SecOps.</td></tr>
+        <tr><td><code>resolve_observable</code></td><td>Neo4j</td><td>Naquele horário o IP era de um pod do workload <code>api-checkout</code>. Antes e depois, o mesmo IP foi de <code>worker-conciliacao</code> e de <code>api-antifraude</code>. Sem a rede, o comando aponta também <code>etl-vendas</code>, num projeto GCP, e pede a escolha.</td></tr>
+        <tr><td><code>traverse</code></td><td>Neo4j</td><td>Conta <code>pagamentos-prod</code> (AWS, produção), cluster <code>eks-pagamentos</code>, imagem com tag <code>1.8.2</code>, repositório <code>org-sintetica/api-checkout</code>, identidade <code>api-checkout-role</code>, que alcança <code>db-pagamentos</code> e <code>logs-centralizados</code>. BU Pagamentos, herdada do nível de conta.</td></tr>
+        <tr><td><code>search_facts</code></td><td>Elastic</td><td><code>CVE-0000-10001</code> crítica, com exploit público e corrigida na <code>1.9.0</code>; o risco <code>RSK-SYNT-0001</code>; o incidente anterior <code>INC-SYNT-0001</code>.</td></tr>
+        <tr><td><code>activity</code></td><td>SecOps</td><td>Fora da etapa 1, que não tem SecOps.</td></tr>
       </tbody>
     </table></div>
     <p class="muted">Foram 12 consultas ao grafo e 6 ao Elasticsearch, em menos de um segundo, e o resultado bateu com o gabarito do gerador.</p>
@@ -564,15 +591,15 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
   </div>
 
   <div class="case">
-    <span class="tag">T1098 · Manipulação de conta · parte de Identidade</span>
+    <span class="tag">T1098 · Manipulação de conta · parte de Identity</span>
     <p class="ask">“Um usuário foi adicionado como administrador fora do processo. Quem fez isso e qual o impacto?”</p>
     <div class="scroll"><table>
       <thead><tr><th>Passo</th><th>Onde</th><th>O que volta</th></tr></thead>
       <tbody>
-        <tr><td><code>atividade</code></td><td>SecOps</td><td>Quem concedeu o privilégio, quando e de onde.</td></tr>
-        <tr><td><code>resolver_observavel</code></td><td>Neo4j</td><td>As duas identidades envolvidas e a quem pertencem.</td></tr>
-        <tr><td><code>percorrer</code></td><td>Neo4j</td><td>O que o novo administrador passou a alcançar, por escopo e BU.</td></tr>
-        <tr><td><code>buscar_fatos</code></td><td>Elastic</td><td>Riscos cadastrados nas BUs afetadas e incidentes abertos com as mesmas identidades.</td></tr>
+        <tr><td><code>activity</code></td><td>SecOps</td><td>Quem concedeu o privilégio, quando e de onde.</td></tr>
+        <tr><td><code>resolve_observable</code></td><td>Neo4j</td><td>As duas identidades envolvidas e a quem pertencem.</td></tr>
+        <tr><td><code>traverse</code></td><td>Neo4j</td><td>O que o novo administrador passou a alcançar, por escopo e BU.</td></tr>
+        <tr><td><code>search_facts</code></td><td>Elastic</td><td>Riscos cadastrados nas BUs afetadas e incidentes abertos com as mesmas identidades.</td></tr>
       </tbody>
     </table></div>
     <div class="answer">
@@ -632,9 +659,9 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
   <table>
     <thead><tr><th>Pergunta</th><th>Resposta</th><th>O que mudou no desenho</th></tr></thead>
     <tbody>
-      <tr><td>A ontologia expressa o cenário sem tipos de fornecedor?</td><td><span class="pill p-ok">sim</span></td><td>Duas relações novas, <code>RODA_EM</code> e <code>USA_IDENTIDADE</code>. Workload ganhou ID composto.</td></tr>
+      <tr><td>A ontologia expressa o cenário sem tipos de fornecedor?</td><td><span class="pill p-ok">sim</span></td><td>Duas relações novas, <code>RUNS_ON</code> e <code>USES_IDENTITY</code>. Workload ganhou ID composto.</td></tr>
       <tr><td>IP com horário acha o recurso certo?</td><td><span class="pill p-ok">sim</span></td><td>Só com a rede ou a conta junto. O endereço passou a ser rede mais IP.</td></tr>
-      <tr><td>Um padrão em YAML guia a travessia sem código?</td><td><span class="pill p-ok">sim</span></td><td>T1071 e T1078.004 rodam na mesma função. O padrão ganhou <code>a_partir_de</code>, <code>sentido</code> e <code>ate</code>.</td></tr>
+      <tr><td>Um padrão em YAML guia a travessia sem código?</td><td><span class="pill p-ok">sim</span></td><td>T1071 e T1078.004 rodam na mesma função. O padrão ganhou <code>starts_from</code>, <code>direction</code> e <code>max_depth</code>.</td></tr>
       <tr><td>Grafo para correlação e Elastic para fatos funciona?</td><td><span class="pill p-ok">sim</span></td><td>68 de 127 achados abertos estavam sem BU por apontarem para código. Com a herança pela execução, ficaram 7, todos de um recurso que de fato não tem dono.</td></tr>
       <tr><td>A cascata resolve a maioria e mostra o resto?</td><td><span class="pill p-ok">sim</span></td><td>BU de 26 dos 27 recursos resolvida, 19 no nível de conta ou projeto. As linhas da planilha que não casam vão para pendências.</td></tr>
     </tbody>
@@ -650,7 +677,7 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
     <div class="diagram">
       <svg viewBox="0 0 960 300" role="img" aria-label="Ciclo da descoberta: fontes brutas no Elastic, perfil dos campos, casamento com o grafo, proposta com evidência e teste isolado; depois aprovação humana, commit automático, reprocessamento da fonte e uso nas próximas investigações.">
         <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
-        <rect class="box b-facts" x="20" y="40" width="160" height="70" rx="6"/><text class="ttl" x="100" y="70" text-anchor="middle">Fontes brutas</text><text class="sub" x="100" y="90" text-anchor="middle">índices bruto-* no Elastic</text>
+        <rect class="box b-facts" x="20" y="40" width="160" height="70" rx="6"/><text class="ttl" x="100" y="70" text-anchor="middle">Fontes brutas</text><text class="sub" x="100" y="90" text-anchor="middle">índices raw-* no Elastic</text>
         <rect class="box" x="210" y="40" width="160" height="70" rx="6"/><text class="ttl" x="290" y="70" text-anchor="middle">Perfil</text><text class="sub" x="290" y="90" text-anchor="middle">forma e cardinalidade</text>
         <rect class="box b-graph" x="400" y="40" width="160" height="70" rx="6"/><text class="ttl" x="480" y="70" text-anchor="middle">Casamento</text><text class="sub" x="480" y="90" text-anchor="middle">valores contra IDs do grafo</text>
         <rect class="box" x="590" y="40" width="160" height="70" rx="6"/><text class="ttl" x="670" y="70" text-anchor="middle">Proposta</text><text class="sub" x="670" y="90" text-anchor="middle">diff, taxa, amostras</text>
@@ -684,7 +711,7 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
     <div>
       <h3>Como se sabe que funciona</h3>
       <ul>
-        <li><strong>Tirar e redescobrir.</strong> <code>USA_IDENTIDADE</code> e o mapeamento do projeto do Snyk são removidos de uma cópia da ontologia, e a descoberta precisa repropô-los.</li>
+        <li><strong>Tirar e redescobrir.</strong> <code>USES_IDENTITY</code> e o mapeamento do projeto do Snyk são removidos de uma cópia da ontologia, e a descoberta precisa repropô-los.</li>
         <li><strong>Fonte disfarçada.</strong> Uma fonte sintética com campos de nome opaco esconde um ID de workload e uma ligação de computação para banco que a ontologia não tem.</li>
         <li><strong>Armadilhas.</strong> Um nome curto que casa com dois tipos tem de sair como ambíguo; um campo com dois valores e um número sem par não podem virar proposta.</li>
       </ul>
@@ -736,7 +763,7 @@ nome_provisorio: true           <span class="cm"># o nome final é decisão de q
   <p>O teste roda a mesma investigação duas vezes, com e sem a proposta, e mostra a diferença salto a salto.</p>
   <div class="scroll">
   <table>
-    <thead><tr><th>Salto do T1071</th><th>Sem a proposta</th><th>Com a proposta que recria <code>USA_IDENTIDADE</code></th></tr></thead>
+    <thead><tr><th>Salto do T1071</th><th>Sem a proposta</th><th>Com a proposta que recria <code>USES_IDENTITY</code></th></tr></thead>
     <tbody>
       <tr><td>recurso</td><td><code>api-checkout</code></td><td><code>api-checkout</code></td></tr>
       <tr><td>identidade</td><td class="muted">nada</td><td><code>api-checkout-role</code> <span class="pill p-ok">novo</span></td></tr>

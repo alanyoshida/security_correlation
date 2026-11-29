@@ -1,0 +1,56 @@
+id: reg-a0ab9f447f
+kind: rule
+source: tenable_vm
+state: pending
+summary: 'rule LOCATED_IN in source tenable_vm: asset.cloud.instance_id -> cloud.account.id'
+relationship: LOCATED_IN
+provisional_name: false
+from:
+  field: asset.cloud.instance_id
+  type: VirtualMachine
+to:
+  field: cloud.account.id
+  type: Scope
+diff:
+  adapter:
+    relationships:
+    - id: machine_located_in_cloud_account_id
+      from: machine
+      relationship: LOCATED_IN
+      to: cloud_account_id
+      since: '@timestamp'
+      proposal: reg-a0ab9f447f
+evidence:
+  support: 36
+  observed_types:
+    from:
+    - VirtualMachine
+    to:
+    - Scope
+  cardinality:
+    targets_per_source:
+      max: 1
+      mean: 1.0
+    sources_per_target:
+      max: 2
+      mean: 1.17
+    label: many_to_one
+  samples:
+  - //compute.googleapis.com/projects/synt-ml-dev/zones/southamerica-east1-a/instances/treino-gpu-01 -> //cloudresourcemanager.googleapis.com/projects/synt-ml-dev
+  - //compute.googleapis.com/projects/synt-orfao/zones/southamerica-east1-a/instances/vm-esquecida -> //cloudresourcemanager.googleapis.com/projects/synt-orfao
+  - arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b7d74658 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+  - arn:aws:ec2:sa-east-1:222222222203:instance/i-19af6904f5321c180 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
+  - arn:aws:ec2:sa-east-1:222222222203:instance/i-cee33c067bc901c86 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
+  overlap:
+    existing: 7
+    sources:
+    - synthetic
+depends_on:
+- map-9ad743701e
+impact:
+  edges: 7
+  new_edges: 0
+judgments: []
+trial: null
+decision: null
+signature: 625df07570

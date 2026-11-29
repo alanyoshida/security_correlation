@@ -1,0 +1,25 @@
+source: compute_inventory
+index: raw-compute_inventory
+description: Inventário que diz com qual identidade cada computação age.
+entities:
+  compute:
+    field: compute_id
+    type: Compute
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  identity:
+    field: principal
+    type: Identity
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+relationships:
+- id: compute_uses_identity_identity
+  from: compute
+  relationship: USES_IDENTITY
+  to: identity
+  since: observado_desde
+  proposal: null

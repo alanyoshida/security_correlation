@@ -10,7 +10,7 @@ Concluída em 28/11/2026. Os dados são inventados (ver `dados-sinteticos.md`), 
 
 **Sim, com dois acréscimos.** O mesmo padrão percorreu um workload na AWS e teria percorrido um no GCP sem nenhuma diferença.
 
-- Faltavam duas relações que o cenário de chave comprometida não tinha exigido: `RODA_EM` (workload para cluster) e `USA_IDENTIDADE` (computação para identidade). É de esperar que cada novo ponto de partida acrescente uma ou duas relações.
+- Faltavam duas relações que o cenário de chave comprometida não tinha exigido: `RUNS_ON` (workload para cluster) e `USES_IDENTITY` (computação para identidade). É de esperar que cada novo ponto de partida acrescente uma ou duas relações.
 - **Workload de Kubernetes não tem ID nativo do provedor.** A decisão D3 diz para usar o ID do provedor, mas um deployment não tem ARN. O experimento compôs o ID com o do cluster, o namespace e o nome. Essa regra precisa entrar na ontologia.
 
 ### 2. A resolução de IP com horário escolhe o recurso certo?
@@ -22,20 +22,20 @@ Concluída em 28/11/2026. Os dados são inventados (ver `dados-sinteticos.md`), 
 
 Mudanças no desenho:
 
-- `resolver_observavel` devolve sempre uma lista de candidatos, e a investigação para quando há mais de um.
+- `resolve_observable` devolve sempre uma lista de candidatos, e a investigação para quando há mais de um.
 - O alerta precisa trazer a conta, o projeto ou a rede. Vale conferir se os alertas do SecOps trazem esse campo (tarefa 10.5).
-- **Aplicado (tarefa 6.2):** a chave de `EnderecoRede` passou a ser `rede/valor`, e a investigação aceita `--rede` além de `--escopo`. A travessia agora parte do endereço da rede certa e o filtro de horário escolhe o recurso, sem precisar fixá-lo à mão.
+- **Aplicado (tarefa 6.2):** a chave de `NetworkAddress` passou a ser `network/value`, e a investigação aceita `--network` além de `--scope`. A travessia agora parte do endereço da rede certa e o filtro de horário escolhe o recurso, sem precisar fixá-lo à mão.
 
 ### 3. Um padrão declarado como dado guia a travessia sem código por cenário?
 
-**Sim.** A função `percorrer` executou o padrão do IP (T1071) e o da chave comprometida (T1078.004) sem nenhuma linha específica de cenário. Um cenário novo é um arquivo YAML novo.
+**Sim.** A função `traverse` executou o padrão do IP (T1071) e o da chave comprometida (T1078.004) sem nenhuma linha específica de cenário. Um cenário novo é um arquivo YAML novo.
 
 O formato do padrão precisou de quatro coisas além de "de, relação, para":
 
-- `a_partir_de`: de qual salto anterior este parte, podendo ser mais de um.
-- `sentido`: para percorrer uma relação ao contrário.
-- `ate`: profundidade máxima quando a relação se repete.
-- `fixar` (parâmetro da chamada): para restringir um salto depois que o chamador desambiguou.
+- `starts_from`: de qual salto anterior este parte, podendo ser mais de um.
+- `direction`: para percorrer uma relação ao contrário.
+- `max_depth`: profundidade máxima quando a relação se repete.
+- `pin` (parâmetro da chamada): para restringir um salto depois que o chamador desambiguou.
 
 O validador confere o encadeamento de tipos, e isso pegou erros de digitação nos padrões antes de qualquer consulta rodar.
 
@@ -46,7 +46,7 @@ O validador confere o encadeamento de tipos, e isso pegou erros de digitação n
 - O Elasticsearch só recebeu filtros por ID e por tipo. Nenhuma consulta precisou correlacionar índices.
 - **Quase metade dos achados ficou sem BU.** Dos 127 achados abertos, 68 não têm BU: 43 são de repositório, 18 de imagem e 7 de um recurso órfão. A cascata só cobre recursos, e achado de código aponta para repositório ou imagem.
 
-**Aplicado (tarefa 6.3):** repositórios e imagens agora herdam BU e dono dos recursos que executam o código, com nível de origem `execucao`. Os achados abertos sem BU caíram de 68 para 7, e os 7 restantes são do recurso órfão, que de fato não tem dono. Dos 127 achados abertos, 61 têm a BU herdada pela execução.
+**Aplicado (tarefa 6.3):** repositórios e imagens agora herdam BU e dono dos recursos que executam o código, com nível de origem `execution`. Os achados abertos sem BU caíram de 68 para 7, e os 7 restantes são do recurso órfão, que de fato não tem dono. Dos 127 achados abertos, 61 têm a BU herdada pela execução.
 
 - Quando recursos de BUs diferentes executam o mesmo código, o achado recebe todas essas BUs. Os dados sintéticos não têm esse caso; ele está coberto só por teste unitário.
 - O dono herdado pela execução indica quem opera o código, que pode não ser quem o mantém. Para achados do Snyk, o dono certo provavelmente é o time do repositório, que hoje não tem fonte.
@@ -82,20 +82,20 @@ O validador confere o encadeamento de tipos, e isso pegou erros de digitação n
 - A cascata, que só precisa da planilha real no mesmo formato.
 - Os testes, que servem de regressão quando os dados reais entrarem.
 
-## Descoberta de ontologia (change `descoberta-de-ontologia`)
+## Descoberta de ontologia (change `ontology-discovery`)
 
-Avaliada em 29/11/2026 com `python3 -m descoberta avaliar`, sobre os dados sintéticos. Como na etapa 1, o resultado vale para o mecanismo, não para dados reais.
+Avaliada em 29/11/2026 com `python3 -m discovery evaluate`, sobre os dados sintéticos. Como na etapa 1, o resultado vale para o mecanismo, não para dados reais.
 
 | Medida | Resultado |
 |---|---|
-| Mudanças esperadas propostas | 5 de 5: os mapeamentos de `hx_ref` e `dbx`, a relação nova computação → banco da `fonte_x`, e as duas removidas de propósito (o mapeamento do projeto do Snyk e a relação computação → identidade) |
+| Mudanças esperadas propostas | 5 de 5: os mapeamentos de `hx_ref` e `dbx`, a relação nova computação → banco da `source_x`, e as duas removidas de propósito (o mapeamento do projeto do Snyk e a relação computação → identidade) |
 | Propostas falsas | 0 |
-| Propostas verdadeiras não exigidas | 4: a conta (`cloud.account.id`) dos achados da Tenable e a regra `ESTA_EM` que ela sugere, com 0 arestas novas, porque o inventário já as tem |
+| Propostas verdadeiras não exigidas | 4: a conta (`cloud.account.id`) dos achados da Tenable e a regra `LOCATED_IN` que ela sugere, com 0 arestas novas, porque o inventário já as tem |
 | Armadilhas | 5 de 5 com o motivo certo: `nm` ambíguo, `tier` com poucos valores, `cnt` e `asset.uuid` sem casamento, `asset.ipv4` com valores ambíguos |
 | Tempo e memória | 1,2 s e 0,8 MB de pico para 5 fontes e 218 documentos |
 
-- **Compatibilidade de tipos não basta para escolher uma relação existente.** Na primeira avaliação, o par computação → identidade do inventário foi encaixado em `ACESSA` ao contrário (identidade → recurso), porque os tipos cabem. Isso gerou uma proposta falsa e escondeu a redescoberta. A regra passou a exigir que o grafo já use a relação entre os tipos observados. Com dados reais, outras relações de tipos largos (`ACESSA`, `ESTA_EM`) podem esconder ligações novas do mesmo jeito.
-- **Um campo misto vira o tipo comum.** O `hx_ref` traz workloads e uma função, e a proposta foi para `Computacao`, não `Workload`. É o resultado certo, mas mostra que o tipo proposto depende de quais valores aparecem na amostra.
+- **Compatibilidade de tipos não basta para escolher uma relação existente.** Na primeira avaliação, o par computação → identidade do inventário foi encaixado em `ACCESSES` ao contrário (identidade → recurso), porque os tipos cabem. Isso gerou uma proposta falsa e escondeu a redescoberta. A regra passou a exigir que o grafo já use a relação entre os tipos observados. Com dados reais, outras relações de tipos largos (`ACCESSES`, `LOCATED_IN`) podem esconder ligações novas do mesmo jeito.
+- **Um campo misto vira o tipo comum.** O `hx_ref` traz workloads e uma função, e a proposta foi para `Compute`, não `Workload`. É o resultado certo, mas mostra que o tipo proposto depende de quais valores aparecem na amostra.
 - **Poucos valores distintos é normal em fonte pequena.** Com o limite inicial de 5 distintos, o `project.name` do Snyk (4 repositórios) seria descartado. O limite caiu para 3; com dados reais, deve ser recalibrado.
 - **Volume.** Os IDs do grafo ficam em memória e cada campo lê até 10.000 valores distintos. Para o volume real, falta medir; o caminho provável é consultar o Neo4j em lotes por chave em vez de carregar tudo.
 - **Uma aprovação no projeto real precisa do primeiro commit.** A aprovação faz commit automático e é recusada num repositório sem commits, que é o estado atual deste.

@@ -1,0 +1,45 @@
+id: map-e15450b571
+kind: mapping
+source: tenable_cs
+state: pending
+summary: tenable_cs.cloud.account.id identifica Escopo (identidade -> ultimo_segmento)
+field: cloud.account.id
+local_name: cloud_account_id
+type: Scope
+value: identity
+key: last_segment
+diff:
+  adapter:
+    entities:
+      cloud_account_id:
+        field: cloud.account.id
+        type: Scope
+        normalization:
+          value: identity
+          key: last_segment
+        proposal: map-e15450b571
+    becomes_fact_target: false
+evidence:
+  rate: 1.0
+  unique_rate: 1.0
+  distinct: 7
+  shape: number
+  normalization: identity -> last_segment
+  other_rates:
+    Scope: 1.0
+  samples:
+  - 222222222201 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+  - 222222222202 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222202
+  - 222222222203 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222203
+  - 222222222204 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222204
+  - 222222222205 -> arn:aws:organizations::111111111111:account/o-synt000001/222222222205
+  counterexamples: []
+depends_on: []
+impact:
+  resolved_values: 7
+  facts_gaining_target: 0
+  findings_gaining_business_unit: 0
+judgments: []
+trial: null
+decision: null
+signature: dd5767db3f

@@ -1,0 +1,142 @@
+"""The agent's three core tools.
+
+  resolve_observable  turns the value of an alert into graph entities
+  traverse            runs an investigation pattern on the graph and returns IDs
+  search_facts        searches Elasticsearch for the facts linked to those IDs
+
+None of them knows a specific scenario: what to traverse and what to search
+comes from the pattern in ontology/patterns/.
+"""
+from ontology import validate
+
+VALID_AT = "r.since <= $at AND (r.until IS NULL OR r.until > $at)"
+
+
+def visible(var="r"):
+    """Single filter for data under trial: an edge marked in_trial only shows up for its proposal."""
+    return f"({var}.load_state IS NULL OR {var}.proposal = $proposal)"
+
+
+def valid(var="r"):
+    return VALID_AT.replace("r.", f"{var}.") + f" AND {visible(var)}"
+SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
+def resolve_observable(graph, type_, value, at=None, scope=None, network=None, proposal=None):
+    """Resolves an observable by exact ID (first step of the correlation ladder).
+
+    For NetworkAddress returns the resources that had the IP at the given time,
+    each with the address (network/value) it was found through. There may be
+    more than one: private IPs repeat across networks. "scope" (name or id of
+    the account or project) and "network" narrow the search. For the other
+    types returns the entity itself.
+    """
+    if type_ != "NetworkAddress":
+        rows = graph.cypher(f"MATCH (n:Entity:`{type_}` {{id: $value}}) RETURN n", value=value)
+        return [{"id": l["n"]["id"], "type": l["n"]["type"], "name": l["n"].get("name"),
+                 "method": "exact_id"} for l in rows]
+    if not at:
+        raise ValueError("a network address can only be resolved with a time")
+    rows = graph.cypher(
+        "MATCH (res:Entity:Resource)-[r:HAS_ADDRESS]->(a:Entity:NetworkAddress {value: $value}) "
+        f"WHERE {valid()} AND ($network IS NULL OR a.network = $network) "
+        "OPTIONAL MATCH (res)-[:LOCATED_IN]->(sc:Entity:Scope) "
+        "WITH res, r, a, sc WHERE $scope IS NULL OR sc.name = $scope OR sc.id = $scope "
+        "RETURN res, properties(r) AS link, a.id AS address, a.network AS network, sc ORDER BY res.id",
+        value=value, at=at, scope=scope, network=network, proposal=proposal)
+    return [{
+        "id": l["res"]["id"], "type": l["res"]["type"], "name": l["res"].get("name"),
+        "scope": (l["sc"] or {}).get("name"), "cloud": l["res"].get("cloud_provider"),
+        "address": l["address"], "network": l["network"], "link": l["link"], "method": "exact_id",
+    } for l in rows]
+
+
+def traverse(graph, pattern, start, at, pin=None, proposal=None):
+    """Runs the hops of a pattern from the entities in "start".
+
+    at:       only the relationships in force at that instant count.
+    pin:      {hop id: [ids]} restricts the result of a hop, for when the
+              caller has already disambiguated (for example, the resource that owns an IP).
+    proposal: ID of a proposal under trial whose edges must be visible.
+              Without it, edges under trial are ignored.
+
+    Returns {hop id: [{"from", "node", "edge", "depth"}]}.
+    """
+    pin = pin or {}
+    arrival = {"start": list(start)}
+    result = {}
+    for hop in pattern["hops"]:
+        origins = []
+        for origin in validate.as_list(hop["starts_from"]):
+            origins += arrival[origin]
+        origins = sorted(set(origins))
+        departure, destination = validate.sides(hop)
+        inverse = hop.get("direction", "forward") == "reverse"
+        up_to = int(hop.get("max_depth", 1))
+        rel = f"`{hop['relationship']}`"
+        if up_to > 1:
+            arrow = f"<-[rs:{rel}*1..{up_to}]-" if inverse else f"-[rs:{rel}*1..{up_to}]->"
+            condition = f"all(r IN rs WHERE {valid()})"
+            returned = "properties(last(rs)) AS edge, size(rs) AS depth"
+        else:
+            arrow = f"<-[r:{rel}]-" if inverse else f"-[r:{rel}]->"
+            condition = valid()
+            returned = "properties(r) AS edge, 1 AS depth"
+        rows = graph.cypher(
+            f"MATCH (a:Entity:`{departure}`){arrow}(b:Entity:`{destination}`) "
+            f"WHERE a.id IN $origins AND {condition} "
+            f"RETURN DISTINCT a.id AS from, b AS node, {returned} ORDER BY depth, b.id",
+            origins=origins, at=at, proposal=proposal) if origins else []
+        if hop["id"] in pin:
+            rows = [l for l in rows if l["node"]["id"] in pin[hop["id"]]]
+        result[hop["id"]] = rows
+        arrival[hop["id"]] = sorted({l["node"]["id"] for l in rows})
+    return result
+
+
+def trial_filter(facts, index, proposal):
+    """Elasticsearch filters for data under trial: without a proposal, none; with one, only its
+    own, and the originals it replaces are left out."""
+    no_trial = {"bool": {"must_not": {"exists": {"field": "context.load_state"}}}}
+    if not proposal:
+        return [no_trial], []
+    resp = facts.search(index, {"size": 10000, "_source": ["context.original"],
+                                "query": {"term": {"context.proposal": proposal}}})
+    replaced = sorted({h["_source"]["context"]["original"] for h in resp["hits"]["hits"]
+                       if h["_source"].get("context", {}).get("original")})
+    its_own = {"term": {"context.proposal": proposal}}
+    filters = [{"bool": {"should": [no_trial, its_own], "minimum_should_match": 1}}]
+    exclude = [{"bool": {"must": [no_trial, {"ids": {"values": replaced}}]}}] if replaced else []
+    return filters, exclude
+
+
+def search_facts(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None):
+    """Searches the facts linked to the IDs found in the traversal.
+
+    Elasticsearch only receives filters by ID: the correlation already happened in the graph.
+    Facts under trial only show up with the ID of their proposal.
+    Returns {fact id: [documents]}, findings sorted by severity.
+    """
+    result = {}
+    for fact in pattern.get("facts") or []:
+        ids = sorted({l["node"]["id"] for l in traversal.get(fact["target"], [])})
+        if not ids:
+            result[fact["id"]] = []
+            continue
+        root = model.root(fact["from"])
+        subtypes = model.descendants(fact["from"])
+        index = model.index_of(root)
+        trial, exclude = trial_filter(facts, index, proposal)
+        filters = [{"terms": {"context.target.id": ids}}, {"terms": {"context.type": subtypes}}, *trial]
+        if only_open and root == "Finding":
+            filters.append({"term": {"context.state": "open"}})
+        response = facts.search(index, {
+            "size": limit, "query": {"bool": {"filter": filters, "must_not": exclude}},
+            "sort": [{"@timestamp": "desc"}, {"context.id": "asc"}],
+        })
+        docs = [h["_source"] for h in response["hits"]["hits"]]
+        if root == "Finding":
+            docs.sort(key=lambda d: (SEVERITY_ORDER.get(d["vulnerability"]["severity"], 9),
+                                     d["context"]["id"]))
+        result[fact["id"]] = docs
+    return result

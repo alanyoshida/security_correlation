@@ -1,0 +1,433 @@
+# Name map between the Portuguese data format (before language 1.0) and the English one.
+#
+# Used by ontology/migrate.py to convert the data files, and published in
+# docs/linguagem-da-ontologia.md for anyone looking for an old name.
+# Free text (descriptions, questions, summaries) is not translated.
+
+language: "1.0"
+
+# --- Keys of each kind of file -------------------------------------------
+keys:
+  ontology:
+    versao: version
+    armazenamentos: stores
+    propriedades_de_aresta: edge_properties
+    escada_de_correlacao: correlation_ladder
+    tipos: types
+    pai: is_a
+    abstrato: abstract
+    armazenamento: storage
+    chave: key
+    indice: index
+    descricao: description
+    relacoes: relationships
+    nome: name
+    de: from
+    para: to
+    atributos: attributes
+    transitiva: transitive
+    proposta: proposal
+    atributos_herdaveis: inheritable_attributes
+    niveis_de_origem: origin_levels
+    regras: notes
+    definicoes: definitions
+  adapter:
+    fonte: source
+    indice: index
+    descricao: description
+    entidades: entities
+    campo: field
+    tipo: type
+    normalizacao: normalization
+    valor: value
+    chave: key
+    proposta: proposal
+    fato: fact
+    id: id
+    alvo: target
+    campos: fields
+    valores: values
+    fixos: fixed
+    relacoes: relationships
+    de: from
+    rel: relationship
+    para: to
+    desde: since
+  pattern:
+    tecnica: technique
+    nome: name
+    cenario: scenario
+    parte_de: start_type
+    observaveis_aceitos: accepted_observables
+    saltos: hops
+    id: id
+    a_partir_de: starts_from
+    de: from
+    relacao: relationship
+    para: to
+    sentido: direction
+    ate: max_depth
+    pergunta: question
+    fatos: facts
+    alvo: target
+    atividade: activity
+    saida_esperada: expected_output
+  proposal:
+    id: id
+    especie: kind
+    fonte: source
+    estado: state
+    resumo: summary
+    campo: field
+    local: local_name
+    tipo: type
+    valor: value
+    chave: key
+    relacao: relationship
+    nome_provisorio: provisional_name
+    de: from
+    para: to
+    diff: diff
+    adaptador: adapter
+    ontologia: ontology
+    evidencia: evidence
+    suporte: support
+    taxa: rate
+    taxa_unica: unique_rate
+    distintos: distinct
+    forma: shape
+    normalizacao: normalization
+    outras_taxas: other_rates
+    tipos_observados: observed_types
+    cardinalidade: cardinality
+    destinos_por_origem: targets_per_source
+    origens_por_destino: sources_per_target
+    media: mean
+    rotulo: label
+    amostras: samples
+    contraexemplos: counterexamples
+    sobreposicao: overlap
+    existentes: existing
+    fontes: sources
+    depende_de: depends_on
+    impacto: impact
+    arestas: edges
+    arestas_novas: new_edges
+    achados_que_ganham_bu: findings_gaining_business_unit
+    fatos_que_ganham_alvo: facts_gaining_target
+    valores_resolvidos: resolved_values
+    julgamentos: judgments
+    teste: trial
+    decisao: decision
+    acao: action
+    por: by
+    quando: at
+    ontologia_versao: ontology_version
+    justificativa: justification
+    motivo: reason
+    assinatura: signature
+    erros: errors
+    ativo: active
+    fatos: facts
+    vira_alvo_do_fato: becomes_fact_target
+    entidades: entities
+    relacoes: relationships
+    proposta: proposal
+    desde: since
+    rel: relationship
+  history:
+    versao: version
+    proposta: proposal
+    especie: kind
+    fonte: source
+    resumo: summary
+    aprovado_por: approved_by
+    quando: at
+    relacao: relationship
+    justificativa: justification
+  thresholds:
+    min_distintos: min_distinct
+    min_razao_distintos: min_distinct_ratio
+    taxa_proposta: proposal_rate
+    taxa_fraca: weak_rate
+    suporte_min: min_support
+    max_distintos: max_distinct
+    amostras: samples
+
+# --- Names in the graph and in the facts -----------------------------------
+types:
+  Entidade: Entity            # label every node carries in Neo4j
+  Recurso: Resource
+  Computacao: Compute
+  MaquinaVirtual: VirtualMachine
+  Workload: Workload
+  Funcao: Function
+  Cluster: Cluster
+  Dados: DataStore
+  Banco: Database
+  Bucket: Bucket
+  Rede: Network
+  Identidade: Identity
+  IdentidadeHumana: HumanIdentity
+  IdentidadeDeWorkload: WorkloadIdentity
+  Credencial: Credential
+  Escopo: Scope
+  BU: BusinessUnit
+  Responsavel: Owner
+  Repo: Repository
+  Imagem: Image
+  Servico: Service
+  EnderecoRede: NetworkAddress
+  Achado: Finding
+  AchadoDeCodigo: CodeFinding
+  AchadoDePostura: PostureFinding
+  VulnDeInfra: InfraVulnerability
+  Incidente: Incident
+  Risco: Risk
+
+relationships:
+  AUTENTICA_COMO: AUTHENTICATES_AS
+  PODE_ASSUMIR: CAN_ASSUME
+  ACESSA: ACCESSES
+  ESTA_EM: LOCATED_IN
+  FILHO_DE: CHILD_OF
+  PERTENCE_A: BELONGS_TO
+  TEM_DONO: OWNED_BY
+  EXECUTA: RUNS_IMAGE
+  RODA_EM: RUNS_ON
+  USA_IDENTIDADE: USES_IDENTITY
+  CONSTRUIDA_DE: BUILT_FROM
+  PARTE_DE: PART_OF
+  TEM_ENDERECO: HAS_ADDRESS
+  AFETA: AFFECTS
+  ENVOLVE: INVOLVES
+  REFERE_SE_A: REFERS_TO
+  LIGA: LINKS                 # prefix of provisional names made by discovery
+
+node_properties:
+  id: id
+  tipo: type
+  nome: name
+  ambiente: environment
+  cloud_provider: cloud_provider
+  escopo_nome: scope_name
+  nivel: level
+  sintetico: synthetic
+  digest: digest
+  tag: tag
+  url: url
+  rede: network
+  valor: value
+  tipo_credencial: credential_type
+  bu: business_unit
+  dono: owner
+  criticidade: criticality
+  classificacao_de_dados: data_classification
+
+edge_properties:
+  fonte: source
+  desde: since
+  ate: until
+  confianca: confidence
+  nivel: level
+  nivel_de_origem: origin_level
+  pod: pod
+  regra: rule
+  proposta: proposal
+  ontologia_versao: ontology_version
+  estado_carga: load_state
+
+# Elasticsearch fields of the fact documents. Raw source fields are not renamed.
+fact_fields:
+  contexto: context
+  contexto.id: context.id
+  contexto.tipo: context.type
+  contexto.fonte: context.source
+  contexto.alvo: context.target
+  contexto.alvo.id: context.target.id
+  contexto.alvo.tipo: context.target.type
+  contexto.alvo.nome: context.target.name
+  contexto.estado: context.state
+  contexto.bu: context.business_unit
+  contexto.dono: context.owner
+  contexto.nivel_de_origem_bu: context.business_unit_origin_level
+  contexto.nivel_de_origem_dono: context.owner_origin_level
+  contexto.estado_carga: context.load_state
+  contexto.proposta: context.proposal
+  contexto.original: context.original
+  contexto.sintetico: context.synthetic
+  contexto.exploit_publico: context.public_exploit
+  contexto.corrigido_na_versao: context.fixed_in_version
+  titulo: title
+  descricao: description
+  severidade: severity
+  resolucao: resolution
+  tecnica: technique
+  encerrado_em: closed_at
+
+indices:
+  achados: findings
+  incidentes: incidents
+  riscos: risks
+  bruto-: raw-                # prefix of the raw source indices
+
+sources:
+  inventario_computacao: compute_inventory
+  fonte_x: source_x
+  snyk: snyk
+  tenable_cs: tenable_cs
+  tenable_vm: tenable_vm
+
+# --- Fixed values -------------------------------------------------------------
+values:
+  storage: {grafo: graph, fatos: facts, eventos: events}
+  access_level: {leitura: read, escrita: write, administracao: admin}
+  scope_level: {organizacao: organization, agrupador: group, escopo: scope}
+  environment: {producao: production, desenvolvimento: development, homologacao: staging}
+  edge_source:
+    sintetico: synthetic
+    "sintetico:labels_oci": "synthetic:oci_labels"
+    planilha: spreadsheet
+    derivado_da_execucao: derived_from_execution
+    inferido: inferred
+    humano: human
+  origin_level: {direto: direct, escopo: scope, agrupador: group, organizacao: organization, execucao: execution}
+  fact_state: {aberto: open, corrigido: fixed}
+  load_state: {em_teste: in_trial}
+  proposal_state: {pendente: pending, aprovada: approved, rejeitada: rejected, invalida: invalid}
+  proposal_kind: {mapeamento: mapping, regra: rule, relacao_nova: new_relationship}
+  cardinality_label:
+    um_para_um: one_to_one
+    muitos_para_um: many_to_one
+    um_para_muitos: one_to_many
+    muitos_para_muitos: many_to_many
+  correlation_ladder:
+    id_exato: exact_id
+    nome_normalizado: normalized_name
+    semelhanca_de_texto_no_mesmo_escopo: text_similarity_in_same_scope
+    embedding_apenas_candidatos: embedding_candidates_only
+    confirmacao_humana: human_confirmation
+  direction: {direto: forward, inverso: reverse}
+  hop_start: {inicio: start}
+  observables:
+    ip_com_horario: ip_with_time
+    rede_ou_escopo_do_alerta: network_or_alert_scope
+    id_da_chave_de_acesso: access_key_id
+    id_provedor_da_identidade: identity_provider_id
+  inheritable_attribute:
+    dono: owner
+    bu: business_unit
+    ambiente: environment
+    criticidade: criticality
+    classificacao_de_dados: data_classification
+  definitions:
+    achado_critico: critical_finding
+    recurso_exposto: exposed_resource
+    incidente_ativo: active_incident
+    a_definir: to_be_defined
+
+  credential_type: {chave_de_acesso: access_key}
+  risk_severity: {alto: high, medio: medium, baixo: low}
+  spreadsheet_target_type: {recurso: resource, escopo: scope, agrupador: group, organizacao: organization}
+  # Classification of a raw field by discovery (proposals/report.yaml).
+  field_class:
+    proposta: proposal
+    fraco: weak
+    ambiguo: ambiguous
+    valores_ambiguos: ambiguous_values
+    sem_casamento: no_match
+    cardinalidade: low_cardinality
+    ja_mapeado: already_mapped
+  # Shape of the values of a raw field (evidence.shape of a proposal); unchanged ones are not listed.
+  field_shape:
+    recurso_gcp: gcp_resource
+    id_instancia_aws: aws_instance_id
+    url_git: git_url
+    caminho_de_repo: repo_path
+    numero: number
+    texto: text
+    vazio: empty
+  # Why a raw value did not resolve to one entity (keys of the load's pending list).
+  resolution_failure: {sem_correspondencia: unmatched, ambiguo: ambiguous}
+  unknown_answer: {sem_resposta: no_answer}
+
+# Columns of the business unit spreadsheet (data/synthetic/business_units.csv).
+spreadsheet_columns:
+  tipo_alvo: target_type
+  escopo: scope
+  nome: name
+  bu: business_unit
+  dono: owner
+  atualizado_em: updated_at
+
+# Pending items written by the load (data/synthetic/pending.json). <attribute> is an inheritable attribute.
+pending:
+  linhas_sem_correspondencia: unmatched_rows
+  "sem_<atributo>": "without_<attribute>"
+  "codigo_sem_<atributo>": "code_without_<attribute>"
+  escopo desconhecido: unknown scope
+  recurso não encontrado no escopo: resource not found in the scope
+
+# Files written by the synthetic generator (data/synthetic/).
+synthetic_files:
+  grafo.json: graph.json
+  gabarito_achados.json: findings_answer_key.json
+  brutos/: raw/
+  descoberta_gabarito.json: discovery_answer_key.json
+  incidentes.json: incidents.json
+  riscos.json: risks.json
+  cenario.json: scenario.json
+  planilha_bus.csv: business_units.csv
+  pendencias.json: pending.json
+
+normalizations:
+  value:
+    identidade: identity
+    minusculas: lowercase
+    url_repo: repo_url
+    sem_prefixo_digest: strip_digest_prefix
+  key:
+    id: id
+    id_minusculo: lowercase_id
+    ultimo_segmento: last_segment
+    nome: name
+
+# What the canonical ID of each root type is ('key' in the ontology).
+key_names:
+  id_provedor: provider_id
+  id_da_credencial: credential_id
+  codigo_bu: bu_code
+  email_ou_id_do_time: email_or_team_id
+  url_canonica: canonical_url
+  digest: digest
+  nome_do_servico: service_name
+  rede_e_valor: network_and_value
+  id_na_fonte: source_id
+  id_do_incidente: incident_id
+  id_do_risco: risk_id
+
+# Ids of hops and fact lookups in the investigation patterns, and local entity
+# names in the adapters. They are referenced by other entries of the same file.
+local_names:
+  recurso: resource
+  escopo: scope
+  hierarquia: hierarchy
+  bu: business_unit
+  dono: owner
+  cluster: cluster
+  imagem: image
+  repo: repository
+  identidade: identity
+  identidades_assumiveis: assumable_identities
+  alcance: reach
+  achados_do_recurso: resource_findings
+  achados_da_imagem: image_findings
+  achados_do_repo: repository_findings
+  achados_do_alcance: reach_findings
+  achados_dos_recursos: resources_findings
+  achados_dos_repos: repositories_findings
+  riscos_da_bu: business_unit_risks
+  incidentes_anteriores: previous_incidents
+  maquina: machine
+  computacao: compute
+  usa_identidade: uses_identity

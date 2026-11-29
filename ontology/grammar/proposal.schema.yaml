@@ -1,0 +1,163 @@
+# Grammar of a discovery proposal (proposals/<state>/<id>.yaml), language 1.0.
+# Proposals are written by discovery and decided by a person; this grammar
+# catches a file edited by hand or a change in discovery that breaks the format.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://example.org/security/grammar/proposal.schema.yaml
+title: Discovery proposal
+type: object
+additionalProperties: false
+required: [id, kind, source, state, summary, diff, evidence, signature]
+properties:
+  id:
+    description: map-, reg- or rel- followed by a hash of what identifies the proposal.
+    type: string
+    pattern: '^(map|reg|rel)-[0-9a-f]{10}$'
+  kind:
+    description: mapping (a field identifies a type), rule (an existing relationship in an adapter) or new_relationship.
+    enum: [mapping, rule, new_relationship]
+  source:
+    description: Source the proposal is about.
+    type: string
+  state:
+    description: Where the proposal is in its life; the same as its folder.
+    enum: [pending, approved, rejected, invalid]
+  summary:
+    description: One line for people.
+    type: string
+  field: {description: Raw field of a mapping., type: string}
+  local_name: {description: Local name the entity gets in the adapter., type: string}
+  type: {description: Ontology type the field identifies., type: string}
+  value: {description: Normalization of the raw value., type: string}
+  key: {description: Key of the entity compared with the value., type: string}
+  relationship: {description: Relationship of a rule or of a new relationship., type: string}
+  provisional_name: {description: The relationship name is provisional and is decided on approval., type: boolean}
+  from: {$ref: '#/$defs/end'}
+  to: {$ref: '#/$defs/end'}
+  diff:
+    description: What approving changes in the adapter and in the ontology.
+    type: object
+    additionalProperties: false
+    required: [adapter]
+    properties:
+      adapter:
+        description: Changes to the adapter of the source.
+        type: object
+        additionalProperties: false
+        properties:
+          entities:
+            description: Entities added to the adapter, by local name (same form as in an adapter).
+            type: object
+            additionalProperties: {type: object}
+          relationships:
+            description: Rules added to the adapter (same form as in an adapter).
+            type: array
+            items: {type: object}
+          becomes_fact_target:
+            description: The new entity also becomes a target of the source's fact.
+            type: boolean
+      ontology:
+        description: Change to the ontology, for a new relationship.
+        type: object
+        additionalProperties: false
+        required: [relationship]
+        properties:
+          relationship:
+            description: Relationship added to the ontology (same form as in the ontology).
+            type: object
+            additionalProperties: false
+            required: [name, from, to]
+            properties:
+              name: {description: Name of the relationship., type: string}
+              from: {description: Types at the origin., type: array, items: {type: string}}
+              to: {description: Types at the target., type: array, items: {type: string}}
+              description: {description: What the relationship means., type: string}
+  evidence:
+    description: Why discovery proposes it. Measured on the data in Elasticsearch and in the graph.
+    type: object
+    additionalProperties: false
+    properties:
+      rate: {description: Share of distinct values that match., type: number}
+      unique_rate: {description: Share of distinct values that match exactly one entity., type: number}
+      distinct: {description: Distinct values read., type: integer}
+      support: {description: Documents where the pair matches., type: integer}
+      shape: {description: Shape of the values (for example arn_aws)., type: string}
+      normalization: {description: '"value -> key" normalization that matched best.', type: string}
+      other_rates: {description: Rate for each other type tried., type: object, additionalProperties: {type: number}}
+      observed_types:
+        description: Types found at each end of the pair.
+        type: object
+        additionalProperties: false
+        properties:
+          from: {description: Types found at the origin., type: array, items: {type: string}}
+          to: {description: Types found at the target., type: array, items: {type: string}}
+      cardinality:
+        description: How many targets per source and sources per target.
+        type: object
+        additionalProperties: false
+        properties:
+          targets_per_source: {$ref: '#/$defs/counts'}
+          sources_per_target: {$ref: '#/$defs/counts'}
+          label: {description: 'one_to_one, many_to_one, one_to_many or many_to_many.', type: string}
+      samples: {description: Examples that match., type: array, items: {type: string}}
+      counterexamples: {description: Examples that do not match., type: array}
+      overlap:
+        description: Pairs already linked by other sources.
+        type: object
+        additionalProperties: false
+        properties:
+          existing: {description: Pairs already linked., type: integer}
+          sources: {description: Sources that already link them., type: array, items: {type: string}}
+  depends_on:
+    description: Proposals that must be approved before this one.
+    type: array
+    items: {type: string}
+  impact:
+    description: What approving would change in the loaded data.
+    type: object
+    additionalProperties: false
+    properties:
+      edges: {description: Edges the change creates., type: integer}
+      new_edges: {description: Edges that did not exist before., type: integer}
+      findings_gaining_business_unit: {description: Open findings that get a business unit., type: integer}
+      facts_gaining_target: {description: Facts that get a target., type: integer}
+      resolved_values: {description: Raw values that resolve to an entity., type: integer}
+  judgments:
+    description: Human judgments recorded during review.
+    type: array
+    items: {type: object}
+  trial:
+    description: The proposal under isolated trial, or null.
+    type: [object, 'null']
+  decision:
+    description: Approval or rejection, or null while pending.
+    type: [object, 'null']
+    additionalProperties: false
+    properties:
+      action: {description: approved or rejected., enum: [approved, rejected]}
+      by: {description: 'Reviewer as "Name <email>".', type: string}
+      at: {description: When it was decided., type: string}
+      ontology_version: {description: Ontology version after approval., type: string}
+      justification: {description: Why it was approved despite a failing check., type: string}
+      reason: {description: Why it was rejected., type: string}
+  errors:
+    description: Validator errors of an invalid proposal, with its diff applied.
+    type: array
+    items: {type: string}
+  signature:
+    description: Hash of the id and of the evidence numbers. A rejected proposal comes back only if it changes.
+    type: string
+$defs:
+  end:
+    description: Field and type at one end of a relationship proposal.
+    type: object
+    additionalProperties: false
+    required: [field, type]
+    properties:
+      field: {description: Raw field., type: string}
+      type: {description: Ontology type the field identifies., type: string}
+  counts:
+    type: object
+    additionalProperties: false
+    properties:
+      max: {description: Largest count., type: integer}
+      mean: {description: Average count., type: number}

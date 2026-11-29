@@ -1,0 +1,67 @@
+id: rel-70071f88fd
+kind: new_relationship
+source: source_x
+state: pending
+summary: 'new relationship Compute -> Database (source_x: hx_ref -> dbx)'
+relationship: LINKS_COMPUTE_DATABASE
+provisional_name: true
+from:
+  field: hx_ref
+  type: Compute
+to:
+  field: dbx
+  type: Database
+diff:
+  adapter:
+    relationships:
+    - id: hx_ref_links_compute_database_dbx
+      from: hx_ref
+      relationship: LINKS_COMPUTE_DATABASE
+      to: dbx
+      since: ts
+      proposal: rel-70071f88fd
+  ontology:
+    relationship:
+      name: LINKS_COMPUTE_DATABASE
+      from:
+      - Compute
+      to:
+      - Database
+      description: 'Proposed by discovery: source_x.hx_ref -> source_x.dbx.'
+evidence:
+  support: 36
+  observed_types:
+    from:
+    - Function
+    - Workload
+    to:
+    - Database
+  cardinality:
+    targets_per_source:
+      max: 1
+      mean: 1.0
+    sources_per_target:
+      max: 4
+      mean: 2.0
+    label: many_to_one
+  samples:
+  - //container.googleapis.com/projects/synt-analytics-prod/locations/southamerica-east1/clusters/gke-analytics/namespaces/apps/deployments/etl-vendas
+    -> //sqladmin.googleapis.com/projects/synt-analytics-prod/instances/sql-relatorios
+  - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-antifraude -> arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+  - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout -> arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+  - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/worker-conciliacao ->
+    arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+  - arn:aws:eks:sa-east-1:222222222202:cluster/eks-pagamentos-dev/namespaces/apps/deployments/api-checkout -> arn:aws:rds:sa-east-1:222222222202:db:db-pagamentos-dev
+  overlap:
+    existing: 0
+    sources: []
+depends_on:
+- map-4e0e33e864
+- map-70d5887864
+impact:
+  edges: 6
+  new_edges: 6
+judgments: []
+trial: null
+decision: null
+signature: c42e4e2086

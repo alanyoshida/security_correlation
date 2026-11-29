@@ -1,0 +1,40 @@
+source: tenable_vm
+index: raw-tenable_vm
+description: Vulnerabilidades de host e de imagem do Tenable Vulnerability Management.
+entities:
+  machine:
+    field: asset.cloud.instance_id
+    type: VirtualMachine
+    normalization:
+      value: identity
+      key: last_segment
+    proposal: null
+  image:
+    field: asset.image.digest
+    type: Image
+    normalization:
+      value: strip_digest_prefix
+      key: id
+    proposal: null
+fact:
+  type: InfraVulnerability
+  id: finding_id
+  target:
+  - machine
+  - image
+  fields:
+    '@timestamp': '@timestamp'
+    event.dataset: event.dataset
+    cloud.provider: cloud.provider
+    cloud.account.id: cloud.account.id
+    title: plugin.name
+    vulnerability.severity: vulnerability.severity
+    vulnerability.id: vulnerability.id
+    context.state:
+      field: state
+      values:
+        open: open
+        fixed: fixed
+  fixed:
+    context.synthetic: true
+relationships: []

@@ -1,0 +1,233 @@
+sources:
+  compute_inventory:
+    adapter: true
+    fields:
+    - field: compute_id
+      class: already_mapped
+      distinct: 14
+      shape: arn_aws
+    - field: principal
+      class: already_mapped
+      distinct: 14
+      shape: arn_aws
+    pairs: []
+    discarded_pairs: []
+  snyk:
+    adapter: true
+    fields:
+    - field: event.dataset
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 63 documents
+    - field: issue.cve
+      class: no_match
+      distinct: 61
+      shape: text
+    - field: issue.fixed_in
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 63 documents
+    - field: issue.id
+      class: no_match
+      distinct: 63
+      shape: text
+    - field: issue.severity
+      class: no_match
+      distinct: 4
+      shape: text
+    - field: issue.status
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 63 documents
+    - field: issue.title
+      class: no_match
+      distinct: 7
+      shape: text
+    - field: org.slug
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 63 documents
+    - field: project.name
+      class: already_mapped
+      distinct: 4
+      shape: repo_path
+    - field: project.origin
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 63 documents
+    pairs: []
+    discarded_pairs: []
+  source_x:
+    adapter: false
+    fields:
+    - field: cnt
+      class: no_match
+      distinct: 35
+      shape: number
+    - field: dbx
+      class: proposal
+      distinct: 3
+      shape: arn_aws
+      type: Database
+      rate: 1.0
+      unique_rate: 1.0
+    - field: hx_ref
+      class: proposal
+      distinct: 6
+      shape: arn_aws
+      type: Compute
+      rate: 1.0
+      unique_rate: 1.0
+    - field: nm
+      class: ambiguous
+      distinct: 5
+      shape: text
+      types:
+      - Compute
+      - Repository
+      - Workload
+    - field: tier
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 36 documents
+    pairs:
+    - from: hx_ref
+      to: dbx
+      support: 36
+      existing_relationship: null
+    discarded_pairs: []
+  tenable_cs:
+    adapter: true
+    fields:
+    - field: cloud.account.id
+      class: proposal
+      distinct: 7
+      shape: number
+      type: Scope
+      rate: 1.0
+      unique_rate: 1.0
+    - field: cloud.provider
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 44 documents
+    - field: event.dataset
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 44 documents
+    - field: finding.id
+      class: no_match
+      distinct: 44
+      shape: text
+    - field: finding.severity
+      class: no_match
+      distinct: 4
+      shape: text
+    - field: finding.status
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 44 documents
+    - field: finding.title
+      class: no_match
+      distinct: 9
+      shape: text
+    - field: resource.id
+      class: already_mapped
+      distinct: 23
+      shape: arn_aws
+    - field: resource.type
+      class: no_match
+      distinct: 6
+      shape: text
+    pairs:
+    - from: resource.id
+      to: cloud.account.id
+      support: 44
+      existing_relationship: LOCATED_IN
+    discarded_pairs: []
+  tenable_vm:
+    adapter: true
+    fields:
+    - field: asset.cloud.instance_id
+      class: already_mapped
+      distinct: 7
+      shape: aws_instance_id
+    - field: asset.image.digest
+      class: already_mapped
+      distinct: 5
+      shape: digest
+    - field: asset.ipv4
+      class: ambiguous_values
+      distinct: 6
+      shape: ipv4
+      type: NetworkAddress
+      rate: 1.0
+      unique_rate: 0.667
+    - field: asset.uuid
+      class: no_match
+      distinct: 12
+      shape: text
+    - field: cloud.account.id
+      class: proposal
+      distinct: 6
+      shape: number
+      type: Scope
+      rate: 1.0
+      unique_rate: 1.0
+    - field: cloud.provider
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 61 documents
+    - field: event.dataset
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 61 documents
+    - field: finding_id
+      class: no_match
+      distinct: 61
+      shape: text
+    - field: plugin.name
+      class: no_match
+      distinct: 4
+      shape: text
+    - field: state
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 61 documents
+    - field: vulnerability.id
+      class: no_match
+      distinct: 61
+      shape: text
+    - field: vulnerability.severity
+      class: no_match
+      distinct: 4
+      shape: text
+    pairs:
+    - from: asset.cloud.instance_id
+      to: cloud.account.id
+      support: 36
+      existing_relationship: LOCATED_IN
+    discarded_pairs:
+    - source: tenable_vm
+      pair:
+      - asset.cloud.instance_id
+      - asset.image.digest
+      reason: support
+      support: 0
+    - source: tenable_vm
+      pair:
+      - asset.image.digest
+      - cloud.account.id
+      reason: support
+      support: 0

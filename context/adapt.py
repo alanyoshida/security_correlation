@@ -1,0 +1,137 @@
+"""Applies a declarative adapter (ontology/adapters/*.yaml) to raw documents.
+
+There is no per-source code: the adapter says which field carries each entity,
+with which normalization, how to build the canonical fact and which entity
+pairs become edges.
+"""
+from ontology import normalizations, validate
+
+
+def get_path(doc, path):
+    """Value of a field by dotted path ("asset.cloud.instance_id"), or None."""
+    if path in doc:
+        return doc[path]
+    current = doc
+    for part in path.split("."):
+        if not isinstance(current, dict) or part not in current:
+            return None
+        current = current[part]
+    return current
+
+
+def set_path(doc, path, value):
+    parts = path.split(".")
+    for part in parts[:-1]:
+        doc = doc.setdefault(part, {})
+    doc[parts[-1]] = value
+
+
+class EntityIndex:
+    """Graph entities indexed by each key function of the closed list.
+
+    nodes: [{"id", "type", "name"}]; model: the resolved ontology (ontology.model)."""
+
+    def __init__(self, nodes, model):
+        self.model = model
+        self.nodes = {n["id"]: n for n in nodes}
+        self.lineage = {n["id"]: set(model.ancestors(n["type"])) for n in nodes if n["type"] in model.types}
+        self.by_key = {c: {} for c in normalizations.KEY}
+        for n in nodes:
+            for name, function in normalizations.KEY.items():
+                key = function(n)
+                if key:
+                    self.by_key[name].setdefault(key, set()).add(n["id"])
+
+    @classmethod
+    def from_file(cls, nodes, model):
+        """From nodes in the graph.json format (`{id, type, props}`)."""
+        return cls([{"id": n["id"], "type": n["type"], "name": (n.get("props") or {}).get("name")}
+                    for n in nodes], model)
+
+    @classmethod
+    def from_graph(cls, graph, model):
+        rows = graph.cypher("MATCH (n:Entity) RETURN n.id AS id, n.type AS type, n.name AS name")
+        return cls(rows, model)
+
+    def candidates(self, raw, value, key, type_=None):
+        """IDs of the entities whose key(entity) equals value(raw), of the type or its subtypes."""
+        v = normalizations.apply_value(value, raw)
+        if v is None:
+            return []
+        ids = self.by_key[key].get(v, ())
+        if type_:
+            ids = [i for i in ids if type_ in self.lineage.get(i, ())]
+        return sorted(ids)
+
+
+def resolve_entities(ad, doc, index):
+    """{local name: id} of the entities that match exactly one entity, and the failures."""
+    resolved, failures = {}, []
+    for local, ent in (ad.get("entities") or {}).items():
+        raw = get_path(doc, ent["field"])
+        if raw is None or isinstance(raw, (dict, list)):
+            continue
+        norm = ent["normalization"]
+        ids = index.candidates(raw, norm["value"], norm["key"], ent["type"])
+        if len(ids) == 1:
+            resolved[local] = ids[0]
+        else:
+            failures.append((ent["field"], "ambiguous" if ids else "unmatched", str(raw)))
+    return resolved, failures
+
+
+def build_fact(ad, doc, resolved, index):
+    fact = ad["fact"]
+    out = {}
+    for destination, origin in (fact.get("fields") or {}).items():
+        if isinstance(origin, dict):
+            raw = get_path(doc, origin["field"])
+            value = (origin.get("values") or {}).get(raw, raw) if raw is not None else None
+        else:
+            value = get_path(doc, origin)
+        if value is not None:
+            set_path(out, destination, value)
+    for destination, value in (fact.get("fixed") or {}).items():
+        set_path(out, destination, value)
+    set_path(out, "context.id", get_path(doc, fact["id"]))
+    set_path(out, "context.type", fact["type"])
+    set_path(out, "context.source", ad["source"])
+    for local in validate.as_list(fact.get("target")):
+        if local in resolved:
+            node = index.nodes[resolved[local]]
+            set_path(out, "context.target", {"id": node["id"], "type": node["type"], "name": node.get("name")})
+            break
+    return out
+
+
+def apply(ad, docs, index, version, mark=None):
+    """Applies the adapter to the raw documents.
+
+    mark: extra properties for the edges and the facts (used for data under trial):
+          load_state and proposal.
+    Returns (facts, edges, pending). The pending items group by field and reason
+    the values that did not match exactly one entity.
+    """
+    mark = mark or {}
+    facts, edges, pending = [], {}, {}
+    for doc in docs:
+        resolved, failures = resolve_entities(ad, doc, index)
+        for field, reason, value in failures:
+            pending.setdefault(f"{ad['source']}:{field}:{reason}", set()).add(value)
+        if ad.get("fact"):
+            fact = build_fact(ad, doc, resolved, index)
+            if mark:
+                fact["context"].update({k: v for k, v in mark.items() if k in ("load_state", "proposal")})
+            facts.append(fact)
+        for rule in ad.get("relationships") or []:
+            if rule["from"] not in resolved or rule["to"] not in resolved:
+                continue
+            key = (resolved[rule["from"]], rule["relationship"], resolved[rule["to"]])
+            since = get_path(doc, rule.get("since") or "@timestamp") or get_path(doc, "@timestamp")
+            props = {"source": ad["source"], "since": since, "until": None, "rule": rule["id"],
+                     "proposal": rule.get("proposal"), "ontology_version": version,
+                     **{k: v for k, v in mark.items() if k in ("load_state", "proposal")}}
+            current = edges.get(key)
+            if current is None or (since and (current["props"]["since"] or "") > since):
+                edges[key] = {"from": key[0], "relationship": key[1], "to": key[2], "props": props}
+    return facts, list(edges.values()), {k: sorted(v) for k, v in sorted(pending.items())}
