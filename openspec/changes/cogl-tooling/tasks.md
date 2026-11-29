@@ -58,6 +58,6 @@
 
 ## 8. Integração
 
-- [ ] 8.1 Rodar a suíte do projeto e a do pacote; verificar que todos os testes passam, sem pulos, e que a contagem do projeto não caiu em relação à linha de base
+- [x] 8.1 Rodar a suíte do projeto e a do pacote; verificar que todos os testes passam, sem pulos, e que a contagem do projeto não caiu em relação à linha de base
 - [x] 8.2 Conferir o grafo carregado com `cogl verify` sobre a exportação e com `python3 -m context.verify`; verificar que os dois não acusam defeitos e dão o mesmo resultado
 - [x] 8.3 Atualizar `docs/descoberta.md`, `docs/spike/ambiente.md` e os artefatos de `ontology-portal` que citam caminhos movidos (`ontology/language.py`, `ontology/model.py`, `context/verify.py`); verificar que os comandos citados rodam
