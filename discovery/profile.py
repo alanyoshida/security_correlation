@@ -4,25 +4,25 @@ from collections import Counter
 
 SHAPES = [
     ("arn_aws", re.compile(r"^arn:aws:", re.I)),
-    ("recurso_gcp", re.compile(r"^//[\w.-]+\.googleapis\.com/", re.I)),
-    ("id_instancia_aws", re.compile(r"^i-[0-9a-f]{8,}$")),
+    ("gcp_resource", re.compile(r"^//[\w.-]+\.googleapis\.com/", re.I)),
+    ("aws_instance_id", re.compile(r"^i-[0-9a-f]{8,}$")),
     ("digest", re.compile(r"sha256:[0-9a-f]{64}$")),
     ("ipv4", re.compile(r"^(\d{1,3}\.){3}\d{1,3}$")),
     ("email", re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]+$", re.I)),
-    ("url_git", re.compile(r"^(git@|https?://)[^/]+[:/][\w.-]+/[\w.-]+")),
-    ("caminho_de_repo", re.compile(r"^[\w.-]+/[\w.-]+$")),
-    ("numero", re.compile(r"^\d+$")),
+    ("git_url", re.compile(r"^(git@|https?://)[^/]+[:/][\w.-]+/[\w.-]+")),
+    ("repo_path", re.compile(r"^[\w.-]+/[\w.-]+$")),
+    ("number", re.compile(r"^\d+$")),
 ]
 
 ACCEPTED_TYPES = {"keyword", "long", "integer", "short"}
-IGNORED_PREFIXES = ("carga.",)  # load metadata, not from the source
+IGNORED_PREFIXES = ("load.",)  # load metadata, not from the source
 
 
 def shape(value):
     for name, pattern in SHAPES:
         if pattern.search(value):
             return name
-    return "texto"
+    return "text"
 
 
 def fields(facts, index):
@@ -73,21 +73,21 @@ def profile_index(facts, index, thresholds):
     profiles = {}
     for field, aggregatable, type_ in candidates:
         resp = facts.call("POST", f"{index}/_search", {"size": 0, "aggs": {
-            "presentes": {"value_count": {"field": aggregatable}}}})
-        present = resp["aggregations"]["presentes"]["value"]
-        values = distinct_values(facts, index, aggregatable, thresholds["max_distintos"])
+            "present": {"value_count": {"field": aggregatable}}}})
+        present = resp["aggregations"]["present"]["value"]
+        values = distinct_values(facts, index, aggregatable, thresholds["max_distinct"])
         shapes = Counter(shape(v) for v in values)
-        main_shape, how_many = (shapes.most_common(1)[0] if shapes else ("vazio", 0))
+        main_shape, how_many = (shapes.most_common(1)[0] if shapes else ("empty", 0))
         profiles[field] = {
-            "campo": field,
-            "tipo_es": type_,
-            "documentos": total,
-            "presentes": present,
-            "ausencia": round(1 - present / total, 3) if total else 1.0,
-            "distintos": len(values),
-            "forma": main_shape,
-            "parcela_da_forma": round(how_many / len(values), 3) if values else 0.0,
-            "amostra": values[: thresholds["amostras"]],
-            "valores": values,
+            "field": field,
+            "es_type": type_,
+            "documents": total,
+            "present": present,
+            "absence": round(1 - present / total, 3) if total else 1.0,
+            "distinct": len(values),
+            "shape": main_shape,
+            "shape_share": round(how_many / len(values), 3) if values else 0.0,
+            "sample": values[: thresholds["samples"]],
+            "values": values,
         }
     return profiles, dates

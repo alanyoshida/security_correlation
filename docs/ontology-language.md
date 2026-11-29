@@ -325,6 +325,7 @@ Escrita pela descoberta e decidida por uma pessoa. A gramática pega um arquivo 
 | `ontology_version` | `decision` | Versão da ontologia depois da aprovação. | própria |
 | `justification` | `decision` | Por que foi aprovada apesar de uma checagem que falhou. | própria |
 | `reason` | `decision` | Por que foi rejeitada. | própria |
+| `errors` | topo | Erros do validador de uma proposta inválida, com o diff aplicado. | própria |
 | `signature` | topo | Resumo do id e dos números da evidência. Uma proposta rejeitada só volta se ele mudar. | própria |
 <!-- /keywords -->
 

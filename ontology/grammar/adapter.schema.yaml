@@ -74,11 +74,11 @@ $defs:
         description: Raw field with the ID of the fact in the source.
         type: string
       target:
-        description: Local name, or list of local names, of the entities the fact is about.
+        description: Local name, or list of local names, of the entities the fact is about (an empty list while none is mapped).
         oneOf:
           - $ref: '#/$defs/local_name'
           - type: array
-            minItems: 1
+            minItems: 0
             items: {$ref: '#/$defs/local_name'}
       fields:
         description: Fields of the fact document, each from a raw field or from a raw field with a value map.

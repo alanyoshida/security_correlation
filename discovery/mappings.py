@@ -1,22 +1,22 @@
 """Decides, for each field of a source, whether it identifies entities of an existing type.
 
 For each normalization combination (value, key) and each graph type, measures
-the share of distinct values that match some entity of the type (taxa) and
-exactly one (taxa_unica). Never proposes a new type.
+the share of distinct values that match some entity of the type (rate) and
+exactly one (unique_rate). Never proposes a new type.
 """
-from ontology import normalizations, validate
+from ontology import normalizations
 
 # Possible classifications of a field.
-PROPOSAL, WEAK, AMBIGUOUS, AMBIGUOUS_VALUES, NO_MATCH, CARDINALITY, ALREADY_MAPPED = (
-    "proposta", "fraco", "ambiguo", "valores_ambiguos", "sem_casamento", "cardinalidade", "ja_mapeado")
+PROPOSAL, WEAK, AMBIGUOUS, AMBIGUOUS_VALUES, NO_MATCH, LOW_CARDINALITY, ALREADY_MAPPED = (
+    "proposal", "weak", "ambiguous", "ambiguous_values", "no_match", "low_cardinality", "already_mapped")
 
 
-def graph_types(types):
-    return sorted(t for t in types if (types[validate.ancestors(types, t)[-1]] or {}).get("armazenamento") == "grafo")
+def graph_types(model):
+    return sorted(t for t in model.types if model.is_graph_entity(t))
 
 
 def measure(values, index, candidate_types):
-    """{type: measure of the best combination} with taxa, taxa_unica, normalization, hits and failures."""
+    """{type: measure of the best combination} with rate, unique_rate, normalization, hits and failures."""
     by_combination = {}
     for value, key in normalizations.COMBINATIONS:
         matched = {}
@@ -35,49 +35,49 @@ def measure(values, index, candidate_types):
             of_type = {v: ids for v, ids in of_type.items() if ids}
             unique = {v: ids[0] for v, ids in of_type.items() if len(ids) == 1}
             m = {
-                "tipo": type_, "valor": value, "chave": key,
-                "taxa": round(len(of_type) / total, 3), "taxa_unica": round(len(unique) / total, 3),
-                "acertos": unique, "ambiguos": sorted(v for v, ids in of_type.items() if len(ids) > 1),
-                "falhas": sorted(v for v in values if v not in of_type),
+                "type": type_, "value": value, "key": key,
+                "rate": round(len(of_type) / total, 3), "unique_rate": round(len(unique) / total, 3),
+                "hits": unique, "ambiguous": sorted(v for v, ids in of_type.items() if len(ids) > 1),
+                "failures": sorted(v for v in values if v not in of_type),
             }
-            sort_key = (m["taxa"], m["taxa_unica"], -order)
+            sort_key = (m["rate"], m["unique_rate"], -order)
             if best is None or sort_key > best[0]:
                 best = (sort_key, m)
-        if best and best[1]["taxa"] > 0:
+        if best and best[1]["rate"] > 0:
             best_by_type[type_] = best[1]
     return best_by_type
 
 
-def representatives(passing, types):
-    """Passing types, without the ancestors that a more specific type already covers with an equal or higher taxa."""
+def representatives(passing, model):
+    """Passing types, without the ancestors that a more specific type already covers with an equal or higher rate."""
     def covered(m):
-        return any(o is not m and m["tipo"] in validate.ancestors(types, o["tipo"]) and o["taxa"] >= m["taxa"]
+        return any(o is not m and m["type"] in model.ancestors(o["type"]) and o["rate"] >= m["rate"]
                    for o in passing)
-    return sorted(m["tipo"] for m in passing if not covered(m))
+    return sorted(m["type"] for m in passing if not covered(m))
 
 
-def classify(profile, index, types, thresholds, already_mapped=()):
+def classify(profile, index, model, thresholds, already_mapped=()):
     """Classification of the field and, when there is one, the chosen measure."""
-    result = {"campo": profile["campo"], "distintos": profile["distintos"], "forma": profile["forma"]}
-    if profile["campo"] in already_mapped:
-        return {**result, "classe": ALREADY_MAPPED}
-    ratio = profile["distintos"] / profile["documentos"] if profile["documentos"] else 0
-    if profile["distintos"] < thresholds["min_distintos"] or ratio < thresholds["min_razao_distintos"]:
-        return {**result, "classe": CARDINALITY,
-                "motivo": f"{profile['distintos']} valores distintos em {profile['documentos']} documentos"}
-    measures = measure(profile["valores"], index, graph_types(types))
-    result["taxas"] = {t: m["taxa"] for t, m in sorted(measures.items(), key=lambda x: (-x[1]["taxa"], x[0]))[:6]}
-    passing = [m for m in measures.values() if m["taxa"] >= thresholds["taxa_proposta"]]
+    result = {"field": profile["field"], "distinct": profile["distinct"], "shape": profile["shape"]}
+    if profile["field"] in already_mapped:
+        return {**result, "class": ALREADY_MAPPED}
+    ratio = profile["distinct"] / profile["documents"] if profile["documents"] else 0
+    if profile["distinct"] < thresholds["min_distinct"] or ratio < thresholds["min_distinct_ratio"]:
+        return {**result, "class": LOW_CARDINALITY,
+                "reason": f"{profile['distinct']} distinct values in {profile['documents']} documents"}
+    measures = measure(profile["values"], index, graph_types(model))
+    result["rates"] = {t: m["rate"] for t, m in sorted(measures.items(), key=lambda x: (-x[1]["rate"], x[0]))[:6]}
+    passing = [m for m in measures.values() if m["rate"] >= thresholds["proposal_rate"]]
     if not passing:
-        best = max(measures.values(), key=lambda m: (m["taxa"], m["tipo"]), default=None)
-        if best and best["taxa"] >= thresholds["taxa_fraca"]:
-            return {**result, "classe": WEAK, "medida": best}
-        return {**result, "classe": NO_MATCH}
+        best = max(measures.values(), key=lambda m: (m["rate"], m["type"]), default=None)
+        if best and best["rate"] >= thresholds["weak_rate"]:
+            return {**result, "class": WEAK, "measure": best}
+        return {**result, "class": NO_MATCH}
     # Passing types that are not of the same lineage: the field is ambiguous, nothing is chosen.
-    if any(not validate.same_lineage(types, a["tipo"], b["tipo"]) for a in passing for b in passing):
-        return {**result, "classe": AMBIGUOUS, "tipos": representatives(passing, types)}
-    # Same lineage: the highest taxa; on a tie, the most specific type.
-    chosen = max(passing, key=lambda m: (m["taxa"], m["taxa_unica"], len(validate.ancestors(types, m["tipo"]))))
-    if chosen["taxa_unica"] < thresholds["taxa_proposta"]:
-        return {**result, "classe": AMBIGUOUS_VALUES, "medida": chosen}
-    return {**result, "classe": PROPOSAL, "medida": chosen}
+    if any(not model.same_lineage(a["type"], b["type"]) for a in passing for b in passing):
+        return {**result, "class": AMBIGUOUS, "types": representatives(passing, model)}
+    # Same lineage: the highest rate; on a tie, the most specific type.
+    chosen = max(passing, key=lambda m: (m["rate"], m["unique_rate"], len(model.ancestors(m["type"]))))
+    if chosen["unique_rate"] < thresholds["proposal_rate"]:
+        return {**result, "class": AMBIGUOUS_VALUES, "measure": chosen}
+    return {**result, "class": PROPOSAL, "measure": chosen}

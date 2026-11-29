@@ -52,18 +52,18 @@ def main(argv=None):
     try:
         if args.command == "discover":
             report, generated = discover(workspace)
-            for source, d in report["fontes"].items():
-                print(f"\n{source}{'' if d['adaptador'] else ' (no adapter)'}")
-                for c in d["campos"]:
-                    extra = f" {c.get('tipo', '')} {c.get('taxa', '')}".rstrip() + (f" {c['tipos']}" if c.get("tipos") else "")
-                    print(f"  {c['campo']:<28} {c['classe']}{extra}")
+            for source, d in report["sources"].items():
+                print(f"\n{source}{'' if d['adapter'] else ' (no adapter)'}")
+                for c in d["fields"]:
+                    extra = f" {c.get('type', '')} {c.get('rate', '')}".rstrip() + (f" {c['types']}" if c.get("types") else "")
+                    print(f"  {c['field']:<28} {c['class']}{extra}")
             print(f"\n{len(generated)} proposal(s) in {workspace.proposals}; "
-                  f"{report['medidas']['segundos']} s, peak of {report['medidas']['memoria_pico_mb']} MB")
+                  f"{report['measures']['seconds']} s, peak of {report['measures']['peak_memory_mb']} MB")
         elif args.command == "list":
             pending = sorted(workspace.all_in("pending"), key=proposals.sort_key)
             for q in pending + workspace.all_in("invalid"):
-                under_trial = " [under trial]" if (q.get("teste") or {}).get("ativo") else ""
-                print(f"{q['id']}  {q['estado']:<9} {q['resumo']}{under_trial}  impact={q.get('impacto')}")
+                under_trial = " [under trial]" if (q.get("trial") or {}).get("active") else ""
+                print(f"{q['id']}  {q['state']:<9} {q['summary']}{under_trial}  impact={q.get('impact')}")
         elif args.command == "show":
             print(yaml.safe_dump(workspace.read(args.id), allow_unicode=True, sort_keys=False))
         elif args.command == "test":

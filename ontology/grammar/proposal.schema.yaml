@@ -139,6 +139,10 @@ properties:
       ontology_version: {description: Ontology version after approval., type: string}
       justification: {description: Why it was approved despite a failing check., type: string}
       reason: {description: Why it was rejected., type: string}
+  errors:
+    description: Validator errors of an invalid proposal, with its diff applied.
+    type: array
+    items: {type: string}
   signature:
     description: Hash of the id and of the evidence numbers. A rejected proposal comes back only if it changes.
     type: string
