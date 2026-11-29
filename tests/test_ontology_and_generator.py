@@ -8,142 +8,142 @@ from pathlib import Path
 from context import adapt
 from context.adapt import EntityIndex
 from ontology import validate
-from synthetic import generate as gerar
+from synthetic import generate
 
 
-class Validador(unittest.TestCase):
+class Validator(unittest.TestCase):
     def setUp(self):
         self.onto = validate.load_ontology()
-        self.padrao = validate.load_pattern("T1071")
+        self.pattern = validate.load_pattern("T1071")
 
-    def erros(self, padrao):
-        return validate.validate_pattern(self.onto, padrao, "teste")
+    def errors(self, pattern):
+        return validate.validate_pattern(self.onto, pattern, "teste")
 
-    def salto(self, padrao, id_):
-        return next(s for s in padrao["saltos"] if s["id"] == id_)
+    def hop(self, pattern, id_):
+        return next(s for s in pattern["saltos"] if s["id"] == id_)
 
-    def test_ontologia_e_padroes_validos(self):
-        _, padroes, erros = validate.validate_all()
-        self.assertEqual(erros, [])
-        self.assertGreaterEqual(len(padroes), 2)
+    def test_valid_ontology_and_patterns(self):
+        _, patterns, errors = validate.validate_all()
+        self.assertEqual(errors, [])
+        self.assertGreaterEqual(len(patterns), 2)
 
-    def test_relacao_inexistente(self):
-        p = copy.deepcopy(self.padrao)
-        self.salto(p, "repo")["relacao"] = "NAO_EXISTE"
-        self.assertIn("unknown relationship", self.erros(p)[0])
+    def test_nonexistent_relationship(self):
+        p = copy.deepcopy(self.pattern)
+        self.hop(p, "repo")["relacao"] = "NAO_EXISTE"
+        self.assertIn("unknown relationship", self.errors(p)[0])
 
-    def test_tipos_que_nao_encadeiam(self):
-        p = copy.deepcopy(self.padrao)
-        self.salto(p, "repo")["a_partir_de"] = "escopo"
-        self.assertIn("starts from Imagem, but 'escopo' arrives at Escopo", self.erros(p)[0])
+    def test_types_that_do_not_chain(self):
+        p = copy.deepcopy(self.pattern)
+        self.hop(p, "repo")["a_partir_de"] = "escopo"
+        self.assertIn("starts from Imagem, but 'escopo' arrives at Escopo", self.errors(p)[0])
 
-    def test_salto_que_aponta_para_frente(self):
-        p = copy.deepcopy(self.padrao)
-        self.salto(p, "escopo")["a_partir_de"] = "alcance"
-        self.assertIn("nonexistent or later", self.erros(p)[0])
+    def test_hop_that_points_forward(self):
+        p = copy.deepcopy(self.pattern)
+        self.hop(p, "escopo")["a_partir_de"] = "alcance"
+        self.assertIn("nonexistent or later", self.errors(p)[0])
 
-    def test_sentido_errado(self):
-        p = copy.deepcopy(self.padrao)
-        self.salto(p, "recurso")["sentido"] = "direto"
-        self.assertTrue(any("'inicio' arrives at EnderecoRede" in e for e in self.erros(p)))
+    def test_wrong_direction(self):
+        p = copy.deepcopy(self.pattern)
+        self.hop(p, "recurso")["sentido"] = "direto"
+        self.assertTrue(any("'inicio' arrives at EnderecoRede" in e for e in self.errors(p)))
 
-    def test_fato_com_alvo_de_tipo_errado(self):
-        p = copy.deepcopy(self.padrao)
+    def test_fact_with_target_of_wrong_type(self):
+        p = copy.deepcopy(self.pattern)
         p["fatos"][0]["alvo"] = "bu"
-        self.assertIn("looks for Recurso, but 'bu' arrives at BU", self.erros(p)[0])
+        self.assertIn("looks for Recurso, but 'bu' arrives at BU", self.errors(p)[0])
 
 
-class Gerador(unittest.TestCase):
+class Generator(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.a, cls.b = Path(cls.tmp.name, "a"), Path(cls.tmp.name, "b")
-        gerar.gerar(cls.a)
-        gerar.gerar(cls.b)
-        cls.grafo = json.loads((cls.a / "grafo.json").read_text(encoding="utf-8"))
+        generate.generate(cls.a)
+        generate.generate(cls.b)
+        cls.graph = json.loads((cls.a / "grafo.json").read_text(encoding="utf-8"))
 
     @classmethod
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def test_deterministico(self):
-        nomes = sorted(str(p.relative_to(self.a)) for p in self.a.rglob("*") if p.is_file())
-        self.assertIn("brutos/fonte_x.json", nomes)
-        _, diferentes, erros = filecmp.cmpfiles(self.a, self.b, nomes, shallow=False)
-        self.assertEqual((diferentes, erros), ([], []))
+    def test_deterministic(self):
+        names = sorted(str(p.relative_to(self.a)) for p in self.a.rglob("*") if p.is_file())
+        self.assertIn("brutos/fonte_x.json", names)
+        _, different, errors = filecmp.cmpfiles(self.a, self.b, names, shallow=False)
+        self.assertEqual((different, errors), ([], []))
 
-    def test_segue_a_ontologia(self):
+    def test_follows_the_ontology(self):
         onto = validate.load_ontology()
-        tipos = onto["tipos"]
-        relacoes = {r["nome"]: r for r in onto["relacoes"]}
-        tipo_do_no = {n["id"]: n["tipo"] for n in self.grafo["nos"]}
-        for no in self.grafo["nos"]:
-            self.assertIn(no["tipo"], tipos)
-            self.assertFalse(tipos[no["tipo"]].get("abstrato"), f"{no['tipo']} é abstrato")
-        for a in self.grafo["arestas"]:
-            rel = relacoes[a["rel"]]
-            self.assertTrue(validate.compatible(tipos, tipo_do_no[a["de"]], rel["de"]), a)
-            self.assertTrue(validate.compatible(tipos, tipo_do_no[a["para"]], rel["para"]), a)
+        types = onto["tipos"]
+        relationships = {r["nome"]: r for r in onto["relacoes"]}
+        type_of_node = {n["id"]: n["tipo"] for n in self.graph["nos"]}
+        for node in self.graph["nos"]:
+            self.assertIn(node["tipo"], types)
+            self.assertFalse(types[node["tipo"]].get("abstrato"), f"{node['tipo']} is abstract")
+        for a in self.graph["arestas"]:
+            rel = relationships[a["rel"]]
+            self.assertTrue(validate.compatible(types, type_of_node[a["de"]], rel["de"]), a)
+            self.assertTrue(validate.compatible(types, type_of_node[a["para"]], rel["para"]), a)
             self.assertIn("fonte", a["props"])
             self.assertIn("desde", a["props"])
 
-    def test_alvos_dos_fatos_existem(self):
-        ids = {n["id"] for n in self.grafo["nos"]}
+    def test_fact_targets_exist(self):
+        ids = {n["id"] for n in self.graph["nos"]}
         for doc in json.loads((self.a / "gabarito_achados.json").read_text(encoding="utf-8")):
             self.assertIn(doc["contexto"]["alvo"]["id"], ids)
 
-    def test_adaptadores_reconstroem_os_achados(self):
-        """As fontes brutas, passadas pelos adaptadores, voltam ao formato canônico sem diferença."""
+    def test_adapters_rebuild_the_findings(self):
+        """The raw sources, passed through the adapters, return to the canonical format with no difference."""
         onto = validate.load_ontology()
-        indice = EntityIndex.from_file(self.grafo["nos"], onto["tipos"])
-        obtidos = {}
-        for fonte, ad in validate.load_adapters().items():
-            brutos = json.loads((self.a / "brutos" / f"{fonte}.json").read_text(encoding="utf-8"))
-            for fato in adapt.apply(ad, brutos, indice, onto["versao"])[0]:
-                self.assertEqual(fato["contexto"].pop("fonte"), fonte)
-                obtidos[fato["contexto"]["id"]] = fato
-        esperados = json.loads((self.a / "gabarito_achados.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(obtidos), len(esperados))
-        for doc in esperados:
-            self.assertEqual(obtidos.get(doc["contexto"]["id"]), doc)
+        index = EntityIndex.from_file(self.graph["nos"], onto["tipos"])
+        obtained = {}
+        for source, ad in validate.load_adapters().items():
+            raw = json.loads((self.a / "brutos" / f"{source}.json").read_text(encoding="utf-8"))
+            for fact in adapt.apply(ad, raw, index, onto["versao"])[0]:
+                self.assertEqual(fact["contexto"].pop("fonte"), source)
+                obtained[fact["contexto"]["id"]] = fact
+        expected = json.loads((self.a / "gabarito_achados.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(obtained), len(expected))
+        for doc in expected:
+            self.assertEqual(obtained.get(doc["contexto"]["id"]), doc)
 
-    def test_usa_identidade_vem_do_inventario(self):
-        self.assertFalse([a for a in self.grafo["arestas"] if a["rel"] == "USA_IDENTIDADE"])
+    def test_usa_identidade_comes_from_the_inventory(self):
+        self.assertFalse([a for a in self.graph["arestas"] if a["rel"] == "USA_IDENTIDADE"])
         onto = validate.load_ontology()
-        indice = EntityIndex.from_file(self.grafo["nos"], onto["tipos"])
-        brutos = json.loads((self.a / "brutos" / "inventario_computacao.json").read_text(encoding="utf-8"))
+        index = EntityIndex.from_file(self.graph["nos"], onto["tipos"])
+        raw = json.loads((self.a / "brutos" / "inventario_computacao.json").read_text(encoding="utf-8"))
         ad = validate.load_adapters()["inventario_computacao"]
-        _, arestas, pendencias = adapt.apply(ad, brutos, indice, onto["versao"])
-        self.assertEqual(len(arestas), len(brutos))
-        self.assertEqual(pendencias, {})
-        self.assertEqual({a["props"]["regra"] for a in arestas}, {"usa_identidade"})
+        _, edges, pending = adapt.apply(ad, raw, index, onto["versao"])
+        self.assertEqual(len(edges), len(raw))
+        self.assertEqual(pending, {})
+        self.assertEqual({a["props"]["regra"] for a in edges}, {"usa_identidade"})
 
-    def test_gabarito_da_descoberta_cita_a_ontologia(self):
+    def test_discovery_answer_key_cites_the_ontology(self):
         onto = validate.load_ontology()
         g = json.loads((self.a / "descoberta_gabarito.json").read_text(encoding="utf-8"))
-        relacoes = {r["nome"] for r in onto["relacoes"]}
+        relationships = {r["nome"] for r in onto["relacoes"]}
         for m in g["mapeamentos"] + g["redescoberta"]["mapeamentos"] + g["aceitaveis"]["mapeamentos"]:
             self.assertIn(m["tipo"], onto["tipos"])
         for r in g["relacoes"] + g["redescoberta"]["relacoes"]:
             self.assertIn(r["de"], onto["tipos"])
             self.assertIn(r["para"], onto["tipos"])
             if r["especie"] == "regra":
-                self.assertIn(r["rel"], relacoes)
-        self.assertIn(g["redescoberta"]["remover"]["relacao"], relacoes)
+                self.assertIn(r["rel"], relationships)
+        self.assertIn(g["redescoberta"]["remover"]["relacao"], relationships)
 
-    def test_defeitos_plantados(self):
-        cenario = json.loads((self.a / "cenario.json").read_text(encoding="utf-8"))
-        enderecos = {n["id"] for n in self.grafo["nos"]
-                     if n["tipo"] == "EnderecoRede" and n["props"]["valor"] == cenario["ip"]}
-        self.assertEqual(len(enderecos), 2)  # o mesmo IP em duas redes são dois endereços
-        donos_do_ip = [a for a in self.grafo["arestas"] if a["rel"] == "TEM_ENDERECO" and a["para"] in enderecos]
-        self.assertEqual(len(donos_do_ip), 4)  # três na mesma rede, um em outra cloud
-        com_imagem = {a["de"] for a in self.grafo["arestas"] if a["rel"] == "EXECUTA"}
-        imagens_com_repo = {a["de"] for a in self.grafo["arestas"] if a["rel"] == "CONSTRUIDA_DE"}
-        imagens = {a["para"] for a in self.grafo["arestas"] if a["rel"] == "EXECUTA"}
-        self.assertTrue(imagens - imagens_com_repo, "deveria haver imagem sem repositório")
-        maquinas = {n["id"] for n in self.grafo["nos"] if n["tipo"] == "MaquinaVirtual"}
-        self.assertFalse(maquinas & com_imagem, "máquina virtual não tem imagem conhecida")
+    def test_planted_defects(self):
+        scenario = json.loads((self.a / "cenario.json").read_text(encoding="utf-8"))
+        addresses = {n["id"] for n in self.graph["nos"]
+                     if n["tipo"] == "EnderecoRede" and n["props"]["valor"] == scenario["ip"]}
+        self.assertEqual(len(addresses), 2)  # the same IP in two networks is two addresses
+        ip_owners = [a for a in self.graph["arestas"] if a["rel"] == "TEM_ENDERECO" and a["para"] in addresses]
+        self.assertEqual(len(ip_owners), 4)  # three in the same network, one in another cloud
+        with_image = {a["de"] for a in self.graph["arestas"] if a["rel"] == "EXECUTA"}
+        images_with_repo = {a["de"] for a in self.graph["arestas"] if a["rel"] == "CONSTRUIDA_DE"}
+        images = {a["para"] for a in self.graph["arestas"] if a["rel"] == "EXECUTA"}
+        self.assertTrue(images - images_with_repo, "there should be an image without a repository")
+        machines = {n["id"] for n in self.graph["nos"] if n["tipo"] == "MaquinaVirtual"}
+        self.assertFalse(machines & with_image, "a virtual machine has no known image")
 
 
 if __name__ == "__main__":

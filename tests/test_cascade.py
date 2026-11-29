@@ -2,7 +2,7 @@ import unittest
 
 from context import cascade
 
-ESCOPOS = {
+SCOPES = {
     "org": {"nome": "org", "nivel": "organizacao", "pai": None},
     "pasta": {"nome": "pasta", "nivel": "agrupador", "pai": "org"},
     "proj-a": {"nome": "proj-a", "nivel": "escopo", "pai": "pasta"},
@@ -11,7 +11,7 @@ ESCOPOS = {
     "org2": {"nome": "org2", "nivel": "organizacao", "pai": None},
     "proj-d": {"nome": "proj-d", "nivel": "escopo", "pai": "org2"},
 }
-RECURSOS = [
+RESOURCES = [
     {"id": "r-direto", "nome": "api", "escopo": "proj-a"},
     {"id": "r-escopo", "nome": "banco", "escopo": "proj-a"},
     {"id": "r-agrupador", "nome": "fila", "escopo": "proj-b"},
@@ -20,121 +20,121 @@ RECURSOS = [
 ]
 
 
-def linha(tipo, escopo, nome="", bu="", dono=""):
-    return {"tipo_alvo": tipo, "escopo": escopo, "nome": nome, "bu": bu, "dono": dono,
+def row(type_, scope, name="", bu="", owner=""):
+    return {"tipo_alvo": type_, "escopo": scope, "nome": name, "bu": bu, "dono": owner,
             "atualizado_em": "2026-01-01"}
 
 
-PLANILHA = [
-    linha("recurso", "proj-a", "api", bu="Direta", dono="dono-direto"),
-    linha("escopo", "proj-a", bu="DoProjeto", dono="dono-projeto"),
-    linha("agrupador", "pasta", bu="DaPasta"),
-    linha("organizacao", "org", bu="DaOrg", dono="dono-org"),
+SPREADSHEET = [
+    row("recurso", "proj-a", "api", bu="Direta", owner="dono-direto"),
+    row("escopo", "proj-a", bu="DoProjeto", owner="dono-projeto"),
+    row("agrupador", "pasta", bu="DaPasta"),
+    row("organizacao", "org", bu="DaOrg", owner="dono-org"),
 ]
 
 
-class Cascata(unittest.TestCase):
+class Cascade(unittest.TestCase):
     def setUp(self):
-        self.resolvidos, self.pendencias = cascade.resolve(RECURSOS, ESCOPOS, PLANILHA)
+        self.resolved, self.pending = cascade.resolve(RESOURCES, SCOPES, SPREADSHEET)
 
-    def nivel(self, recurso, atributo):
-        return self.resolvidos[recurso][atributo]["nivel_de_origem"]
+    def level(self, resource, attribute):
+        return self.resolved[resource][attribute]["nivel_de_origem"]
 
-    def test_o_mais_especifico_vence(self):
-        self.assertEqual(self.resolvidos["r-direto"]["bu"]["valor"], "Direta")
-        self.assertEqual(self.nivel("r-direto", "bu"), "direto")
+    def test_the_most_specific_wins(self):
+        self.assertEqual(self.resolved["r-direto"]["bu"]["valor"], "Direta")
+        self.assertEqual(self.level("r-direto", "bu"), "direto")
 
-    def test_herda_do_escopo(self):
-        self.assertEqual(self.resolvidos["r-escopo"]["bu"]["valor"], "DoProjeto")
-        self.assertEqual(self.nivel("r-escopo", "bu"), "escopo")
+    def test_inherits_from_the_scope(self):
+        self.assertEqual(self.resolved["r-escopo"]["bu"]["valor"], "DoProjeto")
+        self.assertEqual(self.level("r-escopo", "bu"), "escopo")
 
-    def test_herda_do_agrupador(self):
-        self.assertEqual(self.resolvidos["r-agrupador"]["bu"]["valor"], "DaPasta")
-        self.assertEqual(self.nivel("r-agrupador", "bu"), "agrupador")
+    def test_inherits_from_the_grouping(self):
+        self.assertEqual(self.resolved["r-agrupador"]["bu"]["valor"], "DaPasta")
+        self.assertEqual(self.level("r-agrupador", "bu"), "agrupador")
 
-    def test_herda_da_organizacao(self):
-        self.assertEqual(self.resolvidos["r-organizacao"]["bu"]["valor"], "DaOrg")
-        self.assertEqual(self.nivel("r-organizacao", "bu"), "organizacao")
+    def test_inherits_from_the_organization(self):
+        self.assertEqual(self.resolved["r-organizacao"]["bu"]["valor"], "DaOrg")
+        self.assertEqual(self.level("r-organizacao", "bu"), "organizacao")
 
-    def test_cada_atributo_sobe_por_conta_propria(self):
-        # A pasta define a BU mas não o dono, então o dono vem da organização.
-        self.assertEqual(self.nivel("r-agrupador", "bu"), "agrupador")
-        self.assertEqual(self.resolvidos["r-agrupador"]["dono"]["valor"], "dono-org")
-        self.assertEqual(self.nivel("r-agrupador", "dono"), "organizacao")
+    def test_each_attribute_climbs_on_its_own(self):
+        # The folder defines the BU but not the owner, so the owner comes from the organization.
+        self.assertEqual(self.level("r-agrupador", "bu"), "agrupador")
+        self.assertEqual(self.resolved["r-agrupador"]["dono"]["valor"], "dono-org")
+        self.assertEqual(self.level("r-agrupador", "dono"), "organizacao")
 
-    def test_sem_resposta_vira_pendencia(self):
-        self.assertEqual(self.resolvidos["r-orfao"], {})
-        self.assertIn("r-orfao", self.pendencias["sem_bu"])
-        self.assertIn("r-orfao", self.pendencias["sem_dono"])
+    def test_no_answer_becomes_pending(self):
+        self.assertEqual(self.resolved["r-orfao"], {})
+        self.assertIn("r-orfao", self.pending["sem_bu"])
+        self.assertIn("r-orfao", self.pending["sem_dono"])
 
-    def test_linhas_sem_correspondencia(self):
-        planilha = PLANILHA + [linha("recurso", "proj-a", "nao-existe", bu="X"),
-                               linha("escopo", "proj-fantasma", bu="Y")]
-        _, pendencias = cascade.resolve(RECURSOS, ESCOPOS, planilha)
-        motivos = {l["nome"] or l["escopo"]: l["motivo"] for l in pendencias["linhas_sem_correspondencia"]}
-        self.assertEqual(motivos, {"nao-existe": "recurso não encontrado no escopo",
+    def test_unmatched_rows(self):
+        spreadsheet = SPREADSHEET + [row("recurso", "proj-a", "nao-existe", bu="X"),
+                                     row("escopo", "proj-fantasma", bu="Y")]
+        _, pending = cascade.resolve(RESOURCES, SCOPES, spreadsheet)
+        reasons = {l["nome"] or l["escopo"]: l["motivo"] for l in pending["linhas_sem_correspondencia"]}
+        self.assertEqual(reasons, {"nao-existe": "recurso não encontrado no escopo",
                                    "proj-fantasma": "escopo desconhecido"})
 
-    def test_nome_so_casa_dentro_do_escopo(self):
-        # "vm" existe em proj-c e proj-d; a linha de proj-c não pode valer para proj-d.
-        planilha = [linha("recurso", "proj-c", "vm", bu="SoDoC")]
-        resolvidos, _ = cascade.resolve(RECURSOS, ESCOPOS, planilha)
-        self.assertEqual(resolvidos["r-organizacao"]["bu"]["valor"], "SoDoC")
-        self.assertNotIn("bu", resolvidos["r-orfao"])
+    def test_name_only_matches_inside_the_scope(self):
+        # "vm" exists in proj-c and proj-d; the proj-c row must not apply to proj-d.
+        spreadsheet = [row("recurso", "proj-c", "vm", bu="SoDoC")]
+        resolved, _ = cascade.resolve(RESOURCES, SCOPES, spreadsheet)
+        self.assertEqual(resolved["r-organizacao"]["bu"]["valor"], "SoDoC")
+        self.assertNotIn("bu", resolved["r-orfao"])
 
-    def test_resumo_por_nivel(self):
-        self.assertEqual(cascade.summary_by_level(self.resolvidos, "bu"),
+    def test_summary_by_level(self):
+        self.assertEqual(cascade.summary_by_level(self.resolved, "bu"),
                          {"direto": 1, "escopo": 1, "agrupador": 1, "organizacao": 1, "sem_resposta": 1})
 
 
-class DerivacaoPorExecucao(unittest.TestCase):
-    """Imagens e repositórios herdam de quem executa o código."""
+class DerivationFromExecution(unittest.TestCase):
+    """Images and repositories inherit from whoever runs the code."""
 
     def setUp(self):
-        self.resolvidos, _ = cascade.resolve(RECURSOS, ESCOPOS, PLANILHA)
+        self.resolved, _ = cascade.resolve(RESOURCES, SCOPES, SPREADSHEET)
 
-    def derivar(self, executa, construida_de=()):
-        return cascade.derive_from_execution(self.resolvidos, executa, list(construida_de))
+    def derive(self, runs, built_from=()):
+        return cascade.derive_from_execution(self.resolved, runs, list(built_from))
 
-    def test_imagem_herda_de_quem_a_executa(self):
-        derivados, _ = self.derivar([("r-escopo", "img")])
-        bu = derivados["img"]["bu"]
+    def test_image_inherits_from_whoever_runs_it(self):
+        derived, _ = self.derive([("r-escopo", "img")])
+        bu = derived["img"]["bu"]
         self.assertEqual(bu["valores"], ["DoProjeto"])
         self.assertEqual(bu["nivel_de_origem"], "execucao")
         self.assertEqual(bu["origem"], ["r-escopo"])
 
-    def test_repo_herda_pela_imagem(self):
-        derivados, _ = self.derivar([("r-escopo", "img")], [("img", "repo")])
-        self.assertEqual(derivados["repo"]["bu"]["valores"], ["DoProjeto"])
+    def test_repo_inherits_through_the_image(self):
+        derived, _ = self.derive([("r-escopo", "img")], [("img", "repo")])
+        self.assertEqual(derived["repo"]["bu"]["valores"], ["DoProjeto"])
 
-    def test_executores_que_concordam_dao_um_valor(self):
-        derivados, _ = self.derivar([("r-direto", "img"), ("r-direto", "img2")], [("img", "repo"), ("img2", "repo")])
-        self.assertEqual(derivados["repo"]["bu"]["valores"], ["Direta"])
-        self.assertEqual(derivados["repo"]["bu"]["origem"], ["r-direto"])
+    def test_runners_that_agree_give_one_value(self):
+        derived, _ = self.derive([("r-direto", "img"), ("r-direto", "img2")], [("img", "repo"), ("img2", "repo")])
+        self.assertEqual(derived["repo"]["bu"]["valores"], ["Direta"])
+        self.assertEqual(derived["repo"]["bu"]["origem"], ["r-direto"])
 
-    def test_executores_que_divergem_mantem_todos_os_valores(self):
-        derivados, _ = self.derivar([("r-escopo", "img"), ("r-agrupador", "img")])
-        self.assertEqual(derivados["img"]["bu"]["valores"], ["DaPasta", "DoProjeto"])
-        self.assertEqual(derivados["img"]["bu"]["origem"], ["r-agrupador", "r-escopo"])
+    def test_runners_that_disagree_keep_every_value(self):
+        derived, _ = self.derive([("r-escopo", "img"), ("r-agrupador", "img")])
+        self.assertEqual(derived["img"]["bu"]["valores"], ["DaPasta", "DoProjeto"])
+        self.assertEqual(derived["img"]["bu"]["origem"], ["r-agrupador", "r-escopo"])
 
-    def test_executor_sem_valor_e_ignorado(self):
-        derivados, _ = self.derivar([("r-escopo", "img"), ("r-orfao", "img")])
-        self.assertEqual(derivados["img"]["bu"]["origem"], ["r-escopo"])
+    def test_runner_without_value_is_ignored(self):
+        derived, _ = self.derive([("r-escopo", "img"), ("r-orfao", "img")])
+        self.assertEqual(derived["img"]["bu"]["origem"], ["r-escopo"])
 
-    def test_codigo_sem_execucao_vira_pendencia(self):
-        derivados, pendencias = self.derivar([], [("img-parada", "repo-parado")])
-        self.assertEqual(derivados["repo-parado"], {})
-        self.assertEqual(pendencias["codigo_sem_bu"], ["img-parada", "repo-parado"])
+    def test_code_without_execution_becomes_pending(self):
+        derived, pending = self.derive([], [("img-parada", "repo-parado")])
+        self.assertEqual(derived["repo-parado"], {})
+        self.assertEqual(pending["codigo_sem_bu"], ["img-parada", "repo-parado"])
 
-    def test_codigo_executado_so_por_orfaos_vira_pendencia(self):
-        _, pendencias = self.derivar([("r-orfao", "img")])
-        self.assertEqual(pendencias["codigo_sem_bu"], ["img"])
-        self.assertEqual(pendencias["codigo_sem_dono"], ["img"])
+    def test_code_run_only_by_orphans_becomes_pending(self):
+        _, pending = self.derive([("r-orfao", "img")])
+        self.assertEqual(pending["codigo_sem_bu"], ["img"])
+        self.assertEqual(pending["codigo_sem_dono"], ["img"])
 
-    def test_valores_de_entrada_direta_e_derivada(self):
-        self.assertEqual(cascade.values(self.resolvidos["r-direto"]["bu"]), ["Direta"])
-        derivados, _ = self.derivar([("r-escopo", "img"), ("r-agrupador", "img")])
-        self.assertEqual(cascade.values(derivados["img"]["bu"]), ["DaPasta", "DoProjeto"])
+    def test_values_of_direct_and_derived_entries(self):
+        self.assertEqual(cascade.values(self.resolved["r-direto"]["bu"]), ["Direta"])
+        derived, _ = self.derive([("r-escopo", "img"), ("r-agrupador", "img")])
+        self.assertEqual(cascade.values(derived["img"]["bu"]), ["DaPasta", "DoProjeto"])
 
 
 if __name__ == "__main__":

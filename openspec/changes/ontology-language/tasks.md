@@ -19,7 +19,7 @@
 - [x] 3.1 Traduzir identificadores, comentários, docstrings e mensagens do pacote `ontology/`, sem mexer nas chaves lidas dos arquivos de dados; verificar que os testes do pacote passam e listar as asserções de texto de mensagem que mudaram
 - [x] 3.2 Traduzir o pacote `context/` do mesmo jeito; verificar que os testes de adaptadores, cascata, carga por fonte e cenário passam
 - [x] 3.3 Traduzir o pacote `discovery/` do mesmo jeito, incluindo os subcomandos e as mensagens da linha de comando; verificar que os testes de unidade da descoberta passam e que `python3 -m discovery --help` mostra os comandos em inglês
-- [ ] 3.4 Traduzir `synthetic/` e o código dos testes do mesmo jeito; verificar que a suíte completa passa com 94 testes
+- [x] 3.4 Traduzir `synthetic/` e o código dos testes do mesmo jeito; verificar que a suíte completa passa com 94 testes
 - [ ] 3.5 Procurar identificadores, comentários e docstrings em português que sobraram no código Python fora de `experiments/`, com um teste que lê os tokens de nome, os comentários e as docstrings e procura acentos e uma lista de palavras portuguesas comuns (literais de texto ficam fora, porque misturam mensagens com chaves de dados); revisar as mensagens à mão; verificar que o teste passa
 
 ## 4. Tabela de correspondência e gramática da ontologia

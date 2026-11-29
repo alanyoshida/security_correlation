@@ -1,8 +1,8 @@
-"""Descoberta, teste isolado e aprovação contra os armazenamentos locais.
+"""Discovery, isolated trial and approval against the local stores.
 
-Precisa do Neo4j e do Elasticsearch carregados (python3 -m context.load); é pulado sem eles.
-A classe CicloNaCopia recarrega os bancos com uma cópia da ontologia e restaura o estado
-normal no fim.
+Needs Neo4j and Elasticsearch loaded (python3 -m context.load); skipped without them.
+The CycleOnCopy class reloads the databases with a copy of the ontology and restores the
+normal state at the end.
 """
 import filecmp
 import json
@@ -23,82 +23,82 @@ from discovery.discover import discover
 from discovery.workspace import Workspace, thresholds
 from ontology import validate
 
-RAIZ = Path(__file__).resolve().parent.parent
-ORIGEM = RAIZ / "data" / "synthetic"
-REVISOR = "Ana Revisora <ana@exemplo.test>"
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE_DIR = ROOT / "data" / "synthetic"
+REVIEWER = "Ana Revisora <ana@exemplo.test>"
 
 
-def armazenamentos():
-    grafo, fatos = Graph(), Facts()
+def connect_stores():
+    graph, facts = Graph(), Facts()
     try:
-        grafo.cypher("RETURN 1")
-        fatos.call("GET", "bruto-fonte_x/_count")
-    except StoreError as erro:
-        raise unittest.SkipTest(f"armazenamentos indisponíveis ou sem fontes brutas: {erro}")
-    if not (ORIGEM / "descoberta_gabarito.json").exists():
-        raise unittest.SkipTest("dados sintéticos não gerados")
-    return grafo, fatos
+        graph.cypher("RETURN 1")
+        facts.call("GET", "bruto-fonte_x/_count")
+    except StoreError as error:
+        raise unittest.SkipTest(f"stores unavailable or without raw sources: {error}")
+    if not (SOURCE_DIR / "descoberta_gabarito.json").exists():
+        raise unittest.SkipTest("synthetic data not generated")
+    return graph, facts
 
 
-def contagem(grafo, fatos):
-    g = grafo.cypher("MATCH (n:Entidade) WITH count(n) AS n MATCH ()-[r]->() RETURN n, count(r) AS r")[0]
-    return g, {i: fatos.call("GET", f"{i}/_count")["count"] for i in ("achados", "incidentes", "riscos")}
+def count(graph, facts):
+    g = graph.cypher("MATCH (n:Entidade) WITH count(n) AS n MATCH ()-[r]->() RETURN n, count(r) AS r")[0]
+    return g, {i: facts.call("GET", f"{i}/_count")["count"] for i in ("achados", "incidentes", "riscos")}
 
 
-def ids(linhas):
-    return sorted(l["no"]["id"] for l in linhas)
+def ids(rows):
+    return sorted(l["no"]["id"] for l in rows)
 
 
-class Descoberta(unittest.TestCase):
-    """Sobre o estado normal dos bancos, sem alterá-lo."""
+class Discovery(unittest.TestCase):
+    """On the normal state of the databases, without changing it."""
 
     @classmethod
     def setUpClass(cls):
-        cls.grafo, cls.fatos = armazenamentos()
+        cls.graph, cls.facts = connect_stores()
         cls.onto = validate.load_ontology()
-        cls.limites = thresholds()
-        cls.indice = EntityIndex.from_graph(cls.grafo, cls.onto["tipos"])
-        cls.perfis = {f: profile.profile_index(cls.fatos, f"bruto-{f}", cls.limites)[0] for f in ("tenable_vm", "fonte_x")}
+        cls.thresholds = thresholds()
+        cls.index = EntityIndex.from_graph(cls.graph, cls.onto["tipos"])
+        cls.profiles = {f: profile.profile_index(cls.facts, f"bruto-{f}", cls.thresholds)[0] for f in ("tenable_vm", "fonte_x")}
 
-    def classe(self, fonte, campo, ja=()):
-        return mappings.classify(self.perfis[fonte][campo], self.indice, self.onto["tipos"], self.limites, ja)
+    def classify_field(self, source, field, already=()):
+        return mappings.classify(self.profiles[source][field], self.index, self.onto["tipos"], self.thresholds, already)
 
-    def test_perfil(self):
-        self.assertEqual(self.perfis["tenable_vm"]["asset.cloud.instance_id"]["forma"], "id_instancia_aws")
-        self.assertEqual(self.perfis["fonte_x"]["tier"]["distintos"], 2)
-        self.assertEqual(profile.profile_index(self.fatos, "bruto-fonte_x", self.limites)[0], self.perfis["fonte_x"])
+    def test_profile(self):
+        self.assertEqual(self.profiles["tenable_vm"]["asset.cloud.instance_id"]["forma"], "id_instancia_aws")
+        self.assertEqual(self.profiles["fonte_x"]["tier"]["distintos"], 2)
+        self.assertEqual(profile.profile_index(self.facts, "bruto-fonte_x", self.thresholds)[0], self.profiles["fonte_x"])
 
-    def test_baixa_cardinalidade_e_descartada(self):
-        r = self.classe("fonte_x", "tier")
+    def test_low_cardinality_is_discarded(self):
+        r = self.classify_field("fonte_x", "tier")
         self.assertEqual(r["classe"], mappings.CARDINALITY)
         self.assertIn("2 valores distintos", r["motivo"])
 
-    def test_casamento_por_normalizacao(self):
-        r = self.classe("tenable_vm", "asset.cloud.instance_id")
+    def test_match_through_normalization(self):
+        r = self.classify_field("tenable_vm", "asset.cloud.instance_id")
         self.assertEqual((r["classe"], r["medida"]["tipo"], r["medida"]["chave"]),
                          (mappings.PROPOSAL, "MaquinaVirtual", "ultimo_segmento"))
-        amostra = self.perfis["tenable_vm"]["asset.cloud.instance_id"]["valores"][0]
-        self.assertEqual(self.indice.candidates(amostra, "identidade", "id", "MaquinaVirtual"), [])
-        self.assertEqual(self.classe("tenable_vm", "asset.ipv4")["classe"], mappings.AMBIGUOUS_VALUES)
+        sample = self.profiles["tenable_vm"]["asset.cloud.instance_id"]["valores"][0]
+        self.assertEqual(self.index.candidates(sample, "identidade", "id", "MaquinaVirtual"), [])
+        self.assertEqual(self.classify_field("tenable_vm", "asset.ipv4")["classe"], mappings.AMBIGUOUS_VALUES)
 
-    def test_decisao_de_mapeamento(self):
-        r = self.classe("fonte_x", "hx_ref")
+    def test_mapping_decision(self):
+        r = self.classify_field("fonte_x", "hx_ref")
         self.assertEqual((r["classe"], r["medida"]["tipo"], r["medida"]["valor"]),
                          (mappings.PROPOSAL, "Computacao", "minusculas"))
-        r = self.classe("fonte_x", "nm")
+        r = self.classify_field("fonte_x", "nm")
         self.assertEqual(r["classe"], mappings.AMBIGUOUS)
         self.assertTrue({"Repo", "Workload"} <= set(r["tipos"]))
-        self.assertEqual(self.classe("tenable_vm", "asset.uuid")["classe"], mappings.NO_MATCH)
-        self.assertEqual(self.classe("tenable_vm", "asset.cloud.instance_id", {"asset.cloud.instance_id"})["classe"],
+        self.assertEqual(self.classify_field("tenable_vm", "asset.uuid")["classe"], mappings.NO_MATCH)
+        self.assertEqual(self.classify_field("tenable_vm", "asset.cloud.instance_id", {"asset.cloud.instance_id"})["classe"],
                          mappings.ALREADY_MAPPED)
 
-    def test_relacao_nova_da_fonte_x_e_nao_escreve(self):
-        antes = contagem(self.grafo, self.fatos)
+    def test_new_relationship_of_fonte_x_and_no_writes(self):
+        before = count(self.graph, self.facts)
         with tempfile.TemporaryDirectory() as tmp:
-            shutil.copytree(RAIZ / "ontology", Path(tmp) / "ontology")
-            relatorio, geradas = discover(Workspace(tmp), self.grafo, self.fatos, write=False)
-        self.assertEqual(contagem(self.grafo, self.fatos), antes)
-        rel = next(p for p in geradas if p["fonte"] == "fonte_x" and p["especie"] == "relacao_nova")
+            shutil.copytree(ROOT / "ontology", Path(tmp) / "ontology")
+            report, generated = discover(Workspace(tmp), self.graph, self.facts, write=False)
+        self.assertEqual(count(self.graph, self.facts), before)
+        rel = next(p for p in generated if p["fonte"] == "fonte_x" and p["especie"] == "relacao_nova")
         self.assertEqual((rel["de"]["tipo"], rel["para"]["tipo"]), ("Computacao", "Banco"))
         self.assertEqual(rel["evidencia"]["tipos_observados"]["de"], ["Funcao", "Workload"])
         self.assertEqual(rel["evidencia"]["suporte"], 36)
@@ -106,124 +106,124 @@ class Descoberta(unittest.TestCase):
         self.assertEqual(len(rel["depende_de"]), 2)
         self.assertTrue(rel["nome_provisorio"])
 
-    def test_duas_descobertas_gravam_arquivos_identicos(self):
+    def test_two_discoveries_write_identical_files(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             for d in (a, b):
-                shutil.copytree(RAIZ / "ontology", Path(d) / "ontology")
-                discover(Workspace(d), self.grafo, self.fatos)
-            nomes = sorted(str(p.relative_to(Path(a) / "proposals")) for p in (Path(a) / "proposals").rglob("*.yaml"))
-            self.assertTrue(nomes)
-            _, dif, erro = filecmp.cmpfiles(Path(a) / "proposals", Path(b) / "proposals", nomes, shallow=False)
-            self.assertEqual((dif, erro), ([], []))
+                shutil.copytree(ROOT / "ontology", Path(d) / "ontology")
+                discover(Workspace(d), self.graph, self.facts)
+            names = sorted(str(p.relative_to(Path(a) / "proposals")) for p in (Path(a) / "proposals").rglob("*.yaml"))
+            self.assertTrue(names)
+            _, diff, error = filecmp.cmpfiles(Path(a) / "proposals", Path(b) / "proposals", names, shallow=False)
+            self.assertEqual((diff, error), ([], []))
 
 
-class CicloNaCopia(unittest.TestCase):
-    """Na cópia da avaliação: USA_IDENTIDADE e o mapeamento do Snyk removidos."""
+class CycleOnCopy(unittest.TestCase):
+    """On the evaluation copy: USA_IDENTIDADE and the Snyk mapping removed."""
 
     @classmethod
     def setUpClass(cls):
-        cls.grafo, cls.fatos = armazenamentos()
-        cls.gabarito = json.loads((ORIGEM / "descoberta_gabarito.json").read_text(encoding="utf-8"))
-        cls.cenario = json.loads((ORIGEM / "cenario.json").read_text(encoding="utf-8"))
+        cls.graph, cls.facts = connect_stores()
+        cls.answer_key = json.loads((SOURCE_DIR / "descoberta_gabarito.json").read_text(encoding="utf-8"))
+        cls.scenario = json.loads((SOURCE_DIR / "cenario.json").read_text(encoding="utf-8"))
 
     @classmethod
     def tearDownClass(cls):
-        assert load(ORIGEM, cls.grafo, cls.fatos)["consistent"]
+        assert load(SOURCE_DIR, cls.graph, cls.facts)["consistent"]
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.espaco = prepare_copy(Path(self.tmp.name) / "espaco", self.gabarito)
-        self.assertTrue(load(ORIGEM, self.grafo, self.fatos, self.espaco.ontology)["consistent"])
-        _, self.geradas = discover(self.espaco, self.grafo, self.fatos)
+        self.workspace = prepare_copy(Path(self.tmp.name) / "espaco", self.answer_key)
+        self.assertTrue(load(SOURCE_DIR, self.graph, self.facts, self.workspace.ontology)["consistent"])
+        _, self.generated = discover(self.workspace, self.graph, self.facts)
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def achar(self, fonte, especie, campo=None):
-        return next(p for p in self.geradas if p["fonte"] == fonte and p["especie"] == especie
-                    and (campo is None or p.get("campo") == campo))
+    def find_proposal(self, source, kind, field=None):
+        return next(p for p in self.generated if p["fonte"] == source and p["especie"] == kind
+                    and (field is None or p.get("campo") == field))
 
-    def investigate(self, proposta=None):
-        return investigate(self.cenario["ip"], self.cenario["quando"], network="vpc-pagamentos-prod",
-                          graph=self.grafo, facts=self.fatos, proposal=proposta)
+    def investigate(self, proposal=None):
+        return investigate(self.scenario["ip"], self.scenario["quando"], network="vpc-pagamentos-prod",
+                          graph=self.graph, facts=self.facts, proposal=proposal)
 
-    def test_ordem_por_impacto(self):
-        primeira = self.geradas[0]
-        self.assertEqual((primeira["fonte"], primeira["campo"]), ("snyk", "project.name"))
-        self.assertGreater(primeira["impacto"]["achados_que_ganham_bu"], 0)
+    def test_order_by_impact(self):
+        first = self.generated[0]
+        self.assertEqual((first["fonte"], first["campo"]), ("snyk", "project.name"))
+        self.assertGreater(first["impacto"]["achados_que_ganham_bu"], 0)
 
-    def test_teste_isolado(self):
-        inv = self.achar("inventario_computacao", "relacao_nova")
-        fx = self.achar("fonte_x", "relacao_nova")
-        trial.prepare(inv["id"], self.espaco, self.grafo, self.fatos, relationship_name="USA_IDENTIDADE")
-        trial.prepare(fx["id"], self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
-        e = self.cenario["esperado"]
+    def test_isolated_trial(self):
+        inv = self.find_proposal("inventario_computacao", "relacao_nova")
+        fx = self.find_proposal("fonte_x", "relacao_nova")
+        trial.prepare(inv["id"], self.workspace, self.graph, self.facts, relationship_name="USA_IDENTIDADE")
+        trial.prepare(fx["id"], self.workspace, self.graph, self.facts, relationship_name="CONECTA_A")
+        e = self.scenario["esperado"]
         self.assertEqual(self.investigate()["traversal"]["identidade"], [])
-        com = self.investigate(inv["id"])["traversal"]
-        self.assertEqual(ids(com["identidade"]), [e["identidade"]])
-        self.assertEqual(ids(com["alcance"]), e["alcance"])
-        self.assertEqual(self.investigate(fx["id"])["traversal"]["identidade"], [])  # só os dados dela
-        self.assertEqual(trial.discard(inv["id"], self.espaco, self.grafo, self.fatos)["edges"], 14)
-        trial.discard(fx["id"], self.espaco, self.grafo, self.fatos)
-        resto = self.grafo.cypher("MATCH ()-[r {estado: 'em_teste'}]->() RETURN count(r) AS n")[0]["n"]
-        self.assertEqual(resto, 0)
+        with_trial = self.investigate(inv["id"])["traversal"]
+        self.assertEqual(ids(with_trial["identidade"]), [e["identidade"]])
+        self.assertEqual(ids(with_trial["alcance"]), e["alcance"])
+        self.assertEqual(self.investigate(fx["id"])["traversal"]["identidade"], [])  # only its own data
+        self.assertEqual(trial.discard(inv["id"], self.workspace, self.graph, self.facts)["edges"], 14)
+        trial.discard(fx["id"], self.workspace, self.graph, self.facts)
+        remaining = self.graph.cypher("MATCH ()-[r {estado: 'em_teste'}]->() RETURN count(r) AS n")[0]["n"]
+        self.assertEqual(remaining, 0)
 
-    def test_fatos_em_teste(self):
-        snyk = self.achar("snyk", "mapeamento", "project.name")
-        onto, padrao = validate.load_ontology(), validate.load_pattern("T1071")
-        travessia = traverse(self.grafo, padrao, [self.cenario["esperado"]["endereco"]], self.cenario["quando"])
-        self.assertEqual(search_facts(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
-        resumo = trial.prepare(snyk["id"], self.espaco, self.grafo, self.fatos)
-        self.assertEqual(resumo["fatos"], 63)
-        com = search_facts(self.fatos, onto, padrao, travessia, proposal=snyk["id"])
-        self.assertEqual(sorted(d["contexto"]["id"] for d in com["achados_do_repo"]),
-                         self.cenario["esperado"]["fatos"]["achados_do_repo"])
-        self.assertEqual(com["achados_do_repo"][0]["contexto"]["nivel_de_origem_bu"], "execucao")
-        self.assertEqual(search_facts(self.fatos, onto, padrao, travessia)["achados_do_repo"], [])
+    def test_facts_under_trial(self):
+        snyk = self.find_proposal("snyk", "mapeamento", "project.name")
+        onto, pattern = validate.load_ontology(), validate.load_pattern("T1071")
+        traversal = traverse(self.graph, pattern, [self.scenario["esperado"]["endereco"]], self.scenario["quando"])
+        self.assertEqual(search_facts(self.facts, onto, pattern, traversal)["achados_do_repo"], [])
+        summary = trial.prepare(snyk["id"], self.workspace, self.graph, self.facts)
+        self.assertEqual(summary["fatos"], 63)
+        with_trial = search_facts(self.facts, onto, pattern, traversal, proposal=snyk["id"])
+        self.assertEqual(sorted(d["contexto"]["id"] for d in with_trial["achados_do_repo"]),
+                         self.scenario["esperado"]["fatos"]["achados_do_repo"])
+        self.assertEqual(with_trial["achados_do_repo"][0]["contexto"]["nivel_de_origem_bu"], "execucao")
+        self.assertEqual(search_facts(self.facts, onto, pattern, traversal)["achados_do_repo"], [])
 
-    def test_ciclo_da_fonte_nova(self):
-        antes = contagem(self.grafo, self.fatos)[1]
-        m1 = self.achar("fonte_x", "mapeamento", "hx_ref")
-        m2 = self.achar("fonte_x", "mapeamento", "dbx")
-        rel = self.achar("fonte_x", "relacao_nova")
-        trial.prepare(rel["id"], self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
+    def test_new_source_cycle(self):
+        before = count(self.graph, self.facts)[1]
+        m1 = self.find_proposal("fonte_x", "mapeamento", "hx_ref")
+        m2 = self.find_proposal("fonte_x", "mapeamento", "dbx")
+        rel = self.find_proposal("fonte_x", "relacao_nova")
+        trial.prepare(rel["id"], self.workspace, self.graph, self.facts, relationship_name="CONECTA_A")
         with self.assertRaises(decision.Refusal):
-            decision.approve(rel["id"], REVISOR, self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
-        decision.approve(m1["id"], REVISOR, self.espaco, self.grafo, self.fatos)
-        decision.approve(m2["id"], REVISOR, self.espaco, self.grafo, self.fatos)
-        r = decision.approve(rel["id"], REVISOR, self.espaco, self.grafo, self.fatos, relationship_name="CONECTA_A")
+            decision.approve(rel["id"], REVIEWER, self.workspace, self.graph, self.facts, relationship_name="CONECTA_A")
+        decision.approve(m1["id"], REVIEWER, self.workspace, self.graph, self.facts)
+        decision.approve(m2["id"], REVIEWER, self.workspace, self.graph, self.facts)
+        r = decision.approve(rel["id"], REVIEWER, self.workspace, self.graph, self.facts, relationship_name="CONECTA_A")
         self.assertEqual(r["ontology_version"], "0.2.0")
-        arestas = self.grafo.cypher("MATCH ()-[r:CONECTA_A]->() RETURN r.estado AS estado, r.proposta AS p, "
+        edges = self.graph.cypher("MATCH ()-[r:CONECTA_A]->() RETURN r.estado AS estado, r.proposta AS p, "
                                     "r.ontologia_versao AS v")
-        self.assertEqual(len(arestas), 6)
-        self.assertEqual({(a["estado"], a["p"], a["v"]) for a in arestas}, {(None, rel["id"], "0.2.0")})
-        padrao = {"parte_de": "Computacao", "saltos": [
+        self.assertEqual(len(edges), 6)
+        self.assertEqual({(a["estado"], a["p"], a["v"]) for a in edges}, {(None, rel["id"], "0.2.0")})
+        pattern = {"parte_de": "Computacao", "saltos": [
             {"id": "banco", "a_partir_de": "inicio", "de": "Computacao", "relacao": "CONECTA_A", "para": "Banco"}]}
-        t = traverse(self.grafo, padrao, [self.cenario["esperado"]["recurso"]], self.cenario["quando"])
+        t = traverse(self.graph, pattern, [self.scenario["esperado"]["recurso"]], self.scenario["quando"])
         self.assertEqual([l["no"]["nome"] for l in t["banco"]], ["db-pagamentos"])
-        self.assertEqual(contagem(self.grafo, self.fatos)[1], antes)
+        self.assertEqual(count(self.graph, self.facts)[1], before)
 
-    def test_aprovar_relacao_redescoberta_vale_sem_proposta(self):
-        inv = self.achar("inventario_computacao", "relacao_nova")
-        trial.prepare(inv["id"], self.espaco, self.grafo, self.fatos, relationship_name="USA_IDENTIDADE")
-        codigo = cli.main(["--workspace", str(self.espaco.root), "approve", inv["id"], "--reviewer", REVISOR,
+    def test_approved_rediscovered_relationship_holds_without_proposal(self):
+        inv = self.find_proposal("inventario_computacao", "relacao_nova")
+        trial.prepare(inv["id"], self.workspace, self.graph, self.facts, relationship_name="USA_IDENTIDADE")
+        exit_code = cli.main(["--workspace", str(self.workspace.root), "approve", inv["id"], "--reviewer", REVIEWER,
                            "--relationship-name", "USA_IDENTIDADE"])
-        self.assertEqual(codigo, 0)
-        e = self.cenario["esperado"]
+        self.assertEqual(exit_code, 0)
+        e = self.scenario["esperado"]
         t = self.investigate()["traversal"]
         self.assertEqual(ids(t["identidade"]), [e["identidade"]])
         self.assertEqual(ids(t["alcance"]), e["alcance"])
-        n = self.grafo.cypher("MATCH ()-[r:USA_IDENTIDADE {estado: 'em_teste'}]->() RETURN count(r) AS n")[0]["n"]
+        n = self.graph.cypher("MATCH ()-[r:USA_IDENTIDADE {estado: 'em_teste'}]->() RETURN count(r) AS n")[0]["n"]
         self.assertEqual(n, 0)
 
-    def test_rejeitar_descarta_o_teste(self):
-        regra = self.achar("tenable_cs", "regra")
-        trial.prepare(regra["id"], self.espaco, self.grafo, self.fatos)
-        decision.reject(regra["id"], REVISOR, "a conta já vem do inventário", self.espaco, self.grafo, self.fatos)
-        n = self.grafo.cypher("MATCH ()-[r {proposta: $p}]->() RETURN count(r) AS n", p=regra["id"])[0]["n"]
+    def test_reject_discards_the_trial(self):
+        rule = self.find_proposal("tenable_cs", "regra")
+        trial.prepare(rule["id"], self.workspace, self.graph, self.facts)
+        decision.reject(rule["id"], REVIEWER, "a conta já vem do inventário", self.workspace, self.graph, self.facts)
+        n = self.graph.cypher("MATCH ()-[r {proposta: $p}]->() RETURN count(r) AS n", p=rule["id"])[0]["n"]
         self.assertEqual(n, 0)
-        _, de_novo = discover(self.espaco, self.grafo, self.fatos)
-        self.assertNotIn(regra["id"], [p["id"] for p in de_novo])
+        _, again = discover(self.workspace, self.graph, self.facts)
+        self.assertNotIn(rule["id"], [p["id"] for p in again])
 
 
 if __name__ == "__main__":

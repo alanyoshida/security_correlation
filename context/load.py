@@ -87,7 +87,7 @@ def apply_cascade(graph_data, spreadsheet, types):
     derived, code_pending = cascade.derive_from_execution(resolved, runs, built_from)
     pending.update(code_pending)
 
-    from synthetic.generate import id_bu  # same id rule used in the risks
+    from synthetic.generate import bu_id  # same id rule used in the risks
     nodes, edges = {}, []
     for entity_id, result in {**resolved, **derived}.items():
         for attribute, rel, type_ in (("bu", "PERTENCE_A", "BU"), ("dono", "TEM_DONO", "Responsavel")):
@@ -96,7 +96,7 @@ def apply_cascade(graph_data, spreadsheet, types):
                 continue
             is_derived = entry["nivel_de_origem"] == "execucao"
             for value in cascade.values(entry):
-                target = id_bu(value) if attribute == "bu" else value
+                target = bu_id(value) if attribute == "bu" else value
                 nodes[target] = {"id": target, "tipo": type_, "props": {"nome": value}}
                 edges.append({"de": entity_id, "rel": rel, "para": target, "props": {
                     "fonte": "derivado_da_execucao" if is_derived else "planilha",

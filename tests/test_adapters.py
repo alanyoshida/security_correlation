@@ -1,4 +1,4 @@
-"""Normalizações, validação de adaptadores e aplicação de adaptadores (sem armazenamentos)."""
+"""Normalizations, adapter validation and adapter application (without stores)."""
 import copy
 import unittest
 
@@ -8,27 +8,27 @@ from ontology import normalizations as n
 from ontology import validate
 
 
-class Normalizacoes(unittest.TestCase):
-    def test_url_repo_nos_tres_formatos(self):
-        esperado = "https://github.com/org-sintetica/api-checkout"
-        for bruto in ("org-sintetica/api-checkout", "git@github.com:org-sintetica/api-checkout.git",
+class Normalizations(unittest.TestCase):
+    def test_repo_url_in_the_three_formats(self):
+        expected = "https://github.com/org-sintetica/api-checkout"
+        for raw in ("org-sintetica/api-checkout", "git@github.com:org-sintetica/api-checkout.git",
                       "https://github.com/org-sintetica/api-checkout.git", "https://github.com/org-sintetica/api-checkout"):
-            self.assertEqual(n.repo_url(bruto), esperado, bruto)
+            self.assertEqual(n.repo_url(raw), expected, raw)
         self.assertIsNone(n.repo_url("api-checkout"))
 
-    def test_digest_sem_prefixo(self):
+    def test_digest_without_prefix(self):
         d = "sha256:" + "a" * 64
         self.assertEqual(n.strip_digest_prefix(f"registro.exemplo.test/x@{d}"), d)
         self.assertEqual(n.strip_digest_prefix(d), d)
         self.assertIsNone(n.strip_digest_prefix("x:1.0"))
 
-    def test_minusculas_e_identidade(self):
+    def test_lowercase_and_identity(self):
         self.assertEqual(n.lowercase("ARN:AWS:X"), "arn:aws:x")
         self.assertEqual(n.identity("Ab"), "Ab")
         self.assertEqual(n.apply_value("identidade", 222222222201), "222222222201")
         self.assertIsNone(n.apply_value("identidade", None))
 
-    def test_chaves(self):
+    def test_keys(self):
         e = {"id": "arn:aws:ec2:sa-east-1:1:instance/i-0Abc", "nome": "bastion"}
         self.assertEqual(n.key_id(e), e["id"])
         self.assertEqual(n.key_id_lowercase(e), e["id"].lower())
@@ -36,49 +36,49 @@ class Normalizacoes(unittest.TestCase):
         self.assertEqual(n.key_last_segment({"id": "//x.googleapis.com/projects/p1"}), "p1")
         self.assertEqual(n.key_name(e), "bastion")
 
-    def test_combinacoes_comecam_pela_mais_simples(self):
+    def test_combinations_start_with_the_simplest(self):
         self.assertEqual(n.COMBINATIONS[0], ("identidade", "id"))
         self.assertEqual(len(n.COMBINATIONS), len(n.VALUE) * len(n.KEY))
 
 
-class ValidacaoDeAdaptador(unittest.TestCase):
+class AdapterValidation(unittest.TestCase):
     def setUp(self):
         self.onto = validate.load_ontology()
         self.ad = copy.deepcopy(validate.load_adapters()["inventario_computacao"])
 
-    def erros(self):
+    def errors(self):
         return validate.validate_adapter(self.onto, self.ad, "adapters/teste.yaml")
 
-    def test_adaptadores_do_projeto_sao_validos(self):
-        for fonte, ad in validate.load_adapters().items():
-            self.assertEqual(validate.validate_adapter(self.onto, ad, fonte), [], fonte)
+    def test_project_adapters_are_valid(self):
+        for source, ad in validate.load_adapters().items():
+            self.assertEqual(validate.validate_adapter(self.onto, ad, source), [], source)
 
-    def test_tipo_inexistente(self):
+    def test_nonexistent_type(self):
         self.ad["entidades"]["computacao"]["tipo"] = "Maquina"
-        e = self.erros()
+        e = self.errors()
         self.assertTrue(any("adapters/teste.yaml" in x and "compute_id" in x and "Maquina" in x for x in e), e)
 
-    def test_relacao_incompativel(self):
-        self.ad["relacoes"][0]["rel"] = "RODA_EM"   # RODA_EM vai de Workload para Cluster
-        e = self.erros()
+    def test_incompatible_relationship(self):
+        self.ad["relacoes"][0]["rel"] = "RODA_EM"   # RODA_EM goes from Workload to Cluster
+        e = self.errors()
         self.assertTrue(any("usa_identidade" in x and "RODA_EM" in x for x in e), e)
 
-    def test_normalizacao_desconhecida(self):
+    def test_unknown_normalization(self):
         self.ad["entidades"]["identidade"]["normalizacao"]["valor"] = "regex_livre"
-        e = self.erros()
+        e = self.errors()
         self.assertTrue(any("principal" in x and "regex_livre" in x for x in e), e)
 
-    def test_entidade_local_inexistente(self):
+    def test_nonexistent_local_entity(self):
         self.ad["relacoes"][0]["para"] = "pessoa"
-        self.assertTrue(any("pessoa" in x for x in self.erros()))
+        self.assertTrue(any("pessoa" in x for x in self.errors()))
 
-    def test_relacao_de_fatos_nao_vira_aresta(self):
+    def test_facts_relationship_does_not_become_an_edge(self):
         self.ad["relacoes"][0]["rel"] = "AFETA"
-        self.assertTrue(any("facts relationship" in x for x in self.erros()))
+        self.assertTrue(any("facts relationship" in x for x in self.errors()))
 
 
-class Aplicacao(unittest.TestCase):
-    NOS = [
+class Application(unittest.TestCase):
+    NODES = [
         {"id": "arn:aws:ec2:r:1:instance/i-01", "tipo": "MaquinaVirtual", "nome": "vm-a"},
         {"id": "arn:aws:iam::1:role/vm-a-role", "tipo": "IdentidadeDeWorkload", "nome": "vm-a-role"},
         {"id": "https://github.com/org/app", "tipo": "Repo", "nome": "app"},
@@ -88,7 +88,7 @@ class Aplicacao(unittest.TestCase):
 
     def setUp(self):
         self.onto = validate.load_ontology()
-        self.indice = EntityIndex(self.NOS, self.onto["tipos"])
+        self.index = EntityIndex(self.NODES, self.onto["tipos"])
         self.ad = {
             "fonte": "teste", "indice": "bruto-teste",
             "entidades": {
@@ -102,43 +102,43 @@ class Aplicacao(unittest.TestCase):
             "relacoes": [{"id": "r1", "de": "vm", "rel": "USA_IDENTIDADE", "para": "papel", "desde": "visto"}],
         }
 
-    def test_fato_e_aresta(self):
+    def test_fact_and_edge(self):
         docs = [{"fid": "F1", "t": "x", "s": "open", "visto": "2026-01-02T00:00:00Z",
                  "host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}]
-        fatos, arestas, pend = adapt.apply(self.ad, docs, self.indice, "0.1.0")
-        self.assertEqual(fatos[0]["contexto"]["alvo"], {"id": self.NOS[0]["id"], "tipo": "MaquinaVirtual", "nome": "vm-a"})
-        self.assertEqual(fatos[0]["contexto"]["estado"], "aberto")
-        self.assertEqual(fatos[0]["contexto"]["fonte"], "teste")
-        self.assertEqual(len(arestas), 1)
-        props = arestas[0]["props"]
+        facts, edges, pending = adapt.apply(self.ad, docs, self.index, "0.1.0")
+        self.assertEqual(facts[0]["contexto"]["alvo"], {"id": self.NODES[0]["id"], "tipo": "MaquinaVirtual", "nome": "vm-a"})
+        self.assertEqual(facts[0]["contexto"]["estado"], "aberto")
+        self.assertEqual(facts[0]["contexto"]["fonte"], "teste")
+        self.assertEqual(len(edges), 1)
+        props = edges[0]["props"]
         self.assertEqual((props["fonte"], props["regra"], props["ontologia_versao"], props["desde"]),
                          ("teste", "r1", "0.1.0", "2026-01-02T00:00:00Z"))
-        self.assertEqual(pend, {})
+        self.assertEqual(pending, {})
 
-    def test_valor_sem_correspondencia_vira_pendencia(self):
+    def test_unmatched_value_becomes_pending(self):
         docs = [{"fid": "F2", "host": {"id": "i-99"}}]
-        fatos, arestas, pend = adapt.apply(self.ad, docs, self.indice, "0.1.0")
-        self.assertNotIn("alvo", fatos[0]["contexto"])
-        self.assertEqual(pend, {"teste:host.id:sem_correspondencia": ["i-99"]})
+        facts, edges, pending = adapt.apply(self.ad, docs, self.index, "0.1.0")
+        self.assertNotIn("alvo", facts[0]["contexto"])
+        self.assertEqual(pending, {"teste:host.id:sem_correspondencia": ["i-99"]})
 
-    def test_valor_ambiguo_nao_e_escolhido(self):
+    def test_ambiguous_value_is_not_chosen(self):
         docs = [{"fid": "F3", "host": {"name": "dup"}}]
-        fatos, _, pend = adapt.apply(self.ad, docs, self.indice, "0.1.0")
-        self.assertNotIn("alvo", fatos[0]["contexto"])
-        self.assertEqual(pend, {"teste:host.name:ambiguo": ["dup"]})
+        facts, _, pending = adapt.apply(self.ad, docs, self.index, "0.1.0")
+        self.assertNotIn("alvo", facts[0]["contexto"])
+        self.assertEqual(pending, {"teste:host.name:ambiguo": ["dup"]})
 
-    def test_aresta_repetida_fica_com_o_inicio_mais_antigo(self):
+    def test_repeated_edge_keeps_the_earliest_start(self):
         base = {"host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}
         docs = [{**base, "fid": "a", "visto": "2026-03-01T00:00:00Z"}, {**base, "fid": "b", "visto": "2026-02-01T00:00:00Z"}]
-        _, arestas, _ = adapt.apply(self.ad, docs, self.indice, "0.1.0")
-        self.assertEqual([a["props"]["desde"] for a in arestas], ["2026-02-01T00:00:00Z"])
+        _, edges, _ = adapt.apply(self.ad, docs, self.index, "0.1.0")
+        self.assertEqual([a["props"]["desde"] for a in edges], ["2026-02-01T00:00:00Z"])
 
-    def test_marca_de_teste(self):
+    def test_trial_mark(self):
         docs = [{"fid": "F1", "host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}}]
-        fatos, arestas, _ = adapt.apply(self.ad, docs, self.indice, "0.1.0",
+        facts, edges, _ = adapt.apply(self.ad, docs, self.index, "0.1.0",
                                             {"estado": "em_teste", "estado_carga": "em_teste", "proposta": "p1"})
-        self.assertEqual((arestas[0]["props"]["estado"], arestas[0]["props"]["proposta"]), ("em_teste", "p1"))
-        self.assertEqual((fatos[0]["contexto"]["estado_carga"], fatos[0]["contexto"]["proposta"]), ("em_teste", "p1"))
+        self.assertEqual((edges[0]["props"]["estado"], edges[0]["props"]["proposta"]), ("em_teste", "p1"))
+        self.assertEqual((facts[0]["contexto"]["estado_carga"], facts[0]["contexto"]["proposta"]), ("em_teste", "p1"))
 
 
 if __name__ == "__main__":

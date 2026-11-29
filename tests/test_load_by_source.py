@@ -1,4 +1,4 @@
-"""Reprocessamento de uma fonte só. Precisa dos armazenamentos carregados; é pulado sem eles."""
+"""Reprocessing of a single source. Needs the stores loaded; skipped without them."""
 import shutil
 import tempfile
 import unittest
@@ -9,59 +9,59 @@ import yaml
 from context.stores import StoreError, Facts, Graph
 from context.load import reload_source
 
-ONTOLOGIA = Path(__file__).resolve().parent.parent / "ontology"
+ONTOLOGY_DIR = Path(__file__).resolve().parent.parent / "ontology"
 
 
-def contagens(grafo, fatos):
-    por_fonte = {l["fonte"]: l["n"] for l in grafo.cypher(
+def counts(graph, facts):
+    by_source = {l["fonte"]: l["n"] for l in graph.cypher(
         "MATCH ()-[r]->() RETURN coalesce(r.fonte, '-') AS fonte, count(r) AS n")}
-    achados = fatos.call("POST", "achados/_search", {"size": 0, "aggs": {
+    findings = facts.call("POST", "achados/_search", {"size": 0, "aggs": {
         "f": {"terms": {"field": "contexto.fonte", "size": 50}}}})["aggregations"]["f"]["buckets"]
-    return por_fonte, {b["key"]: b["doc_count"] for b in achados}
+    return by_source, {b["key"]: b["doc_count"] for b in findings}
 
 
-class RecarregarFonte(unittest.TestCase):
+class ReloadSource(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.grafo, cls.fatos = Graph(), Facts()
+        cls.graph, cls.facts = Graph(), Facts()
         try:
-            n = cls.grafo.cypher("MATCH ()-[r {regra: 'usa_identidade'}]->() RETURN count(r) AS n")[0]["n"]
-            cls.fatos.call("GET", "bruto-inventario_computacao/_count")
-        except StoreError as erro:
-            raise unittest.SkipTest(f"armazenamentos indisponíveis: {erro}")
+            n = cls.graph.cypher("MATCH ()-[r {regra: 'usa_identidade'}]->() RETURN count(r) AS n")[0]["n"]
+            cls.facts.call("GET", "bruto-inventario_computacao/_count")
+        except StoreError as error:
+            raise unittest.SkipTest(f"stores unavailable: {error}")
         if not n:
-            raise unittest.SkipTest("grafo sem arestas de adaptador; rode python3 -m context.load")
+            raise unittest.SkipTest("graph without adapter edges; run python3 -m context.load")
 
-    def test_retirar_regra_e_reprocessar(self):
-        antes_grafo, antes_fatos = contagens(self.grafo, self.fatos)
+    def test_remove_rule_and_reprocess(self):
+        graph_before, facts_before = counts(self.graph, self.facts)
         with tempfile.TemporaryDirectory() as tmp:
-            copia = Path(tmp) / "ontology"
-            shutil.copytree(ONTOLOGIA, copia)
-            caminho = copia / "adapters" / "inventario_computacao.yaml"
-            ad = yaml.safe_load(caminho.read_text(encoding="utf-8"))
+            copy_dir = Path(tmp) / "ontology"
+            shutil.copytree(ONTOLOGY_DIR, copy_dir)
+            path = copy_dir / "adapters" / "inventario_computacao.yaml"
+            ad = yaml.safe_load(path.read_text(encoding="utf-8"))
             ad["relacoes"] = []
-            caminho.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
+            path.write_text(yaml.safe_dump(ad, allow_unicode=True, sort_keys=False), encoding="utf-8")
             try:
-                resumo = reload_source("inventario_computacao", self.grafo, self.fatos, copia)
-                self.assertEqual(resumo["edges"], 0)
-                n = self.grafo.cypher("MATCH ()-[r {regra: 'usa_identidade'}]->() RETURN count(r) AS n")[0]["n"]
+                summary = reload_source("inventario_computacao", self.graph, self.facts, copy_dir)
+                self.assertEqual(summary["edges"], 0)
+                n = self.graph.cypher("MATCH ()-[r {regra: 'usa_identidade'}]->() RETURN count(r) AS n")[0]["n"]
                 self.assertEqual(n, 0)
-                depois_grafo, depois_fatos = contagens(self.grafo, self.fatos)
-                self.assertEqual({k: v for k, v in depois_grafo.items() if k != "inventario_computacao"},
-                                 {k: v for k, v in antes_grafo.items() if k != "inventario_computacao"})
-                self.assertEqual(depois_fatos, antes_fatos)
+                graph_after, facts_after = counts(self.graph, self.facts)
+                self.assertEqual({k: v for k, v in graph_after.items() if k != "inventario_computacao"},
+                                 {k: v for k, v in graph_before.items() if k != "inventario_computacao"})
+                self.assertEqual(facts_after, facts_before)
             finally:
-                reload_source("inventario_computacao", self.grafo, self.fatos)
-        self.assertEqual(contagens(self.grafo, self.fatos), (antes_grafo, antes_fatos))
+                reload_source("inventario_computacao", self.graph, self.facts)
+        self.assertEqual(counts(self.graph, self.facts), (graph_before, facts_before))
 
-    def test_reprocessar_fonte_de_fatos_mantem_contagem_e_bu(self):
-        antes = contagens(self.grafo, self.fatos)
-        resumo = reload_source("snyk", self.grafo, self.fatos)
-        self.assertEqual(resumo["facts"], antes[1]["snyk"])
-        self.assertEqual(contagens(self.grafo, self.fatos), antes)
-        doc = self.fatos.search("achados", {"size": 1, "query": {"term": {"contexto.id": "ACH-SYNT-00001"}}})
-        contexto = doc["hits"]["hits"][0]["_source"]["contexto"]
-        self.assertEqual((contexto["bu"], contexto["nivel_de_origem_bu"]), ("Pagamentos", "execucao"))
+    def test_reprocessing_facts_source_keeps_count_and_bu(self):
+        before = counts(self.graph, self.facts)
+        summary = reload_source("snyk", self.graph, self.facts)
+        self.assertEqual(summary["facts"], before[1]["snyk"])
+        self.assertEqual(counts(self.graph, self.facts), before)
+        doc = self.facts.search("achados", {"size": 1, "query": {"term": {"contexto.id": "ACH-SYNT-00001"}}})
+        ctx = doc["hits"]["hits"][0]["_source"]["contexto"]
+        self.assertEqual((ctx["bu"], ctx["nivel_de_origem_bu"]), ("Pagamentos", "execucao"))
 
 
 if __name__ == "__main__":
