@@ -14,10 +14,10 @@ As descobertas são registradas em `docs/spike/descobertas.md`, com as perguntas
 
 ## 2. Ontologia e padrões de investigação
 
-- [x] 2.1 Escrever `ontologia/ontologia.yaml` com os tipos abstratos, a chave canônica de cada tipo, as relações e os atributos herdáveis de `design.md` (D2 a D4); verificar que o arquivo carrega como YAML válido
-- [x] 2.2 Escrever em `ontologia/padroes/T1078.004.yaml` o padrão de investigação de chave comprometida (entidade de partida e saltos); verificar que cada salto corresponde a uma relação existente na ontologia
-- [x] 2.3 Acrescentar à ontologia as relações que o cenário do IP exige (cluster do workload, identidade usada pela computação) e ao validador o encadeamento e o sentido dos saltos; verificar que `python3 ontologia/validar.py` passa e acusa um encadeamento inválido
-- [x] 2.4 Escrever `ontologia/padroes/T1071.yaml`, que parte de um endereço de rede com horário; verificar com o validador que cada salto existe na ontologia
+- [x] 2.1 Escrever `ontology/ontology.yaml` com os tipos abstratos, a chave canônica de cada tipo, as relações e os atributos herdáveis de `design.md` (D2 a D4); verificar que o arquivo carrega como YAML válido
+- [x] 2.2 Escrever em `ontology/patterns/T1078.004.yaml` o padrão de investigação de chave comprometida (entidade de partida e saltos); verificar que cada salto corresponde a uma relação existente na ontologia
+- [x] 2.3 Acrescentar à ontologia as relações que o cenário do IP exige (cluster do workload, identidade usada pela computação) e ao validador o encadeamento e o sentido dos saltos; verificar que `python3 ontology/validate.py` passa e acusa um encadeamento inválido
+- [x] 2.4 Escrever `ontology/patterns/T1071.yaml`, que parte de um endereço de rede com horário; verificar com o validador que cada salto existe na ontologia
 
 ## 3. Dados sintéticos
 
@@ -32,17 +32,17 @@ As descobertas são registradas em `docs/spike/descobertas.md`, com as perguntas
 
 ## 5. Ferramentas e cenário ponta a ponta
 
-- [x] 5.1 Implementar `resolver_observavel` para endereço de rede com horário; verificar com teste que um IP reatribuído resolve para o recurso certo em cada horário e que um IP desconhecido devolve vazio
-- [x] 5.2 Implementar `percorrer`, que executa qualquer padrão de `ontologia/padroes/` no grafo sem código específico por cenário; verificar com teste que os saltos do T1071 devolvem os IDs do gabarito
-- [x] 5.3 Implementar `buscar_fatos`, que filtra o Elasticsearch pelos IDs vindos da travessia; verificar com teste que os achados, riscos e incidentes devolvidos são os do gabarito
+- [x] 5.1 Implementar `resolve_observable` para endereço de rede com horário; verificar com teste que um IP reatribuído resolve para o recurso certo em cada horário e que um IP desconhecido devolve vazio
+- [x] 5.2 Implementar `traverse`, que executa qualquer padrão de `ontology/patterns/` no grafo sem código específico por cenário; verificar com teste que os saltos do T1071 devolvem os IDs do gabarito
+- [x] 5.3 Implementar `search_facts`, que filtra o Elasticsearch pelos IDs vindos da travessia; verificar com teste que os achados, riscos e incidentes devolvidos são os do gabarito
 - [x] 5.4 Implementar o comando de investigação que recebe IP e horário e produz o relatório com a fonte e o nível de origem de cada fato; verificar que o relatório do cenário contém máquina, ambiente, cloud, código, identidade, achados e riscos do gabarito
 - [x] 5.5 Documentar em `docs/spike/ambiente.md` os comandos para subir o ambiente, gerar, carregar, investigar e testar; verificar que os comandos funcionam como escritos
 
 ## 6. Conclusão da etapa 1
 
 - [x] 6.1 Registrar em `docs/spike/descobertas.md` a resposta às cinco perguntas da etapa 1 e o que precisa mudar no desenho; verificar que cada pergunta tem resposta ou está marcada como não respondida, com o motivo
-- [x] 6.2 Incluir a rede na chave de `EnderecoRede` e aceitar a rede no resolver e no comando de investigação; verificar com teste que o mesmo IP em duas redes vira dois endereços e que, com a rede ou o escopo informado, a travessia parte do endereço sem precisar fixar o recurso
-- [x] 6.3 Derivar BU e dono de repositórios e imagens a partir dos recursos que executam o código, com nível de origem `execucao` e todos os valores quando divergem; verificar com testes unitários (concordância, divergência, código sem execução) e que nenhum achado aberto de repositório ou imagem fica sem BU nos dados sintéticos
+- [x] 6.2 Incluir a rede na chave de `NetworkAddress` e aceitar a rede no resolver e no comando de investigação; verificar com teste que o mesmo IP em duas redes vira dois endereços e que, com a rede ou o escopo informado, a travessia parte do endereço sem precisar fixar o recurso
+- [x] 6.3 Derivar BU e dono de repositórios e imagens a partir dos recursos que executam o código, com nível de origem `execution` e todos os valores quando divergem; verificar com testes unitários (concordância, divergência, código sem execução) e que nenhum achado aberto de repositório ou imagem fica sem BU nos dados sintéticos
 
 # Etapa 2: dados reais (depende de uma conta de cloud)
 
@@ -55,16 +55,16 @@ As descobertas são registradas em `docs/spike/descobertas.md`, com as perguntas
 
 ## 8. Grafo de inventário com Cartography
 
-- [x] 8.1 Escrever `ontologia/mapeamento-cartography.md` ligando cada rótulo e relação do Cartography usados no experimento a um tipo da ontologia; verificar que todo tipo usado no cenário tem mapeamento ou está marcado como lacuna
+- [x] 8.1 Escrever `ontology/cartography-mapping.md` ligando cada rótulo e relação do Cartography usados no experimento a um tipo da ontologia; verificar que todo tipo usado no cenário tem mapeamento ou está marcado como lacuna
 - [ ] 8.2 Executar o Cartography contra a conta AWS e verificar que a sincronização termina sem erro e que `MATCH (n) RETURN labels(n), count(*)` devolve nós
 - [ ] 8.3 Comparar a contagem de recursos por tipo no grafo com a do console ou do AWS Config (EC2, IAM, S3, RDS, Lambda, EKS) e registrar a tabela de cobertura em `docs/spike/descobertas.md`
 - [ ] 8.4 Executar os módulos de Kubernetes e GitHub do Cartography para um cluster e uma organização e verificar que pods, imagens e repositórios aparecem no grafo
 - [ ] 8.5 Testar o módulo Tenable do Cartography e registrar a qual produto ele atende e quais dados traz
-- [ ] 8.6 Conferir os pontos marcados em `ontologia/mapeamento-cartography.md` contra o grafo real e corrigir o arquivo; verificar que nenhuma linha continua marcada como a conferir
+- [ ] 8.6 Conferir os pontos marcados em `ontology/cartography-mapping.md` contra o grafo real e corrigir o arquivo; verificar que nenhuma linha continua marcada como a conferir
 
 ## 9. Planilha real e cascata
 
-- [ ] 9.1 Carregar a planilha real de BUs no grafo com `fonte` e data; verificar com uma consulta que as linhas de projeto ou conta viraram arestas e que as linhas sem correspondência foram listadas como pendências
+- [ ] 9.1 Carregar a planilha real de BUs no grafo com `source` e data; verificar com uma consulta que as linhas de projeto ou conta viraram arestas e que as linhas sem correspondência foram listadas como pendências
 - [ ] 9.2 Medir a parcela de recursos reais resolvida em cada nível da cascata e registrar o resultado em `docs/spike/descobertas.md`
 
 ## 10. Fatos reais e teste do ID canônico

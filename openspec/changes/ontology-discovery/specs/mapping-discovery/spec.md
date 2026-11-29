@@ -35,8 +35,8 @@ Para cada campo candidato, a descoberta SHALL medir a parcela de valores distint
 A descoberta SHALL propor o mapeamento de um campo para um tipo existente quando a melhor taxa de casamento atinge o limite configurado e só um tipo atinge esse limite. A descoberta MUST NOT propor tipos novos.
 
 #### Scenario: Mapeamento forte
-- **WHEN** 95% dos valores distintos de um campo casam com IDs de `MaquinaVirtual`
-- **THEN** a descoberta gera uma proposta de mapeamento do campo para `MaquinaVirtual`, com a taxa, a normalização, amostras de casamento e os valores que não casaram
+- **WHEN** 95% dos valores distintos de um campo casam com IDs de `VirtualMachine`
+- **THEN** a descoberta gera uma proposta de mapeamento do campo para `VirtualMachine`, com a taxa, a normalização, amostras de casamento e os valores que não casaram
 
 #### Scenario: Taxa abaixo do limite
 - **WHEN** a melhor taxa de um campo fica entre o limite fraco e o limite de proposta
@@ -46,12 +46,12 @@ A descoberta SHALL propor o mapeamento de um campo para um tipo existente quando
 Quando mais de um tipo atinge o limite de casamento para o mesmo campo, a descoberta SHALL marcar o campo como ambíguo, listando os tipos e as taxas, e MUST NOT escolher um deles.
 
 #### Scenario: Nome curto que casa com vários tipos
-- **WHEN** os valores de um campo casam com nomes de `Repo` e de `Workload` em taxas parecidas
+- **WHEN** os valores de um campo casam com nomes de `Repository` e de `Workload` em taxas parecidas
 - **THEN** a descoberta registra o campo como ambíguo entre os dois tipos e não gera proposta de mapeamento
 
 ### Requirement: Campo já mapeado não é reproposto
 A descoberta SHALL ignorar os campos que o adaptador da fonte já mapeia e os que têm proposta rejeitada com o mesmo conteúdo.
 
 #### Scenario: Campo coberto pelo adaptador
-- **WHEN** o adaptador do Snyk já mapeia `project.name` para `Repo`
+- **WHEN** o adaptador do Snyk já mapeia `project.name` para `Repository`
 - **THEN** a descoberta não gera proposta para esse campo

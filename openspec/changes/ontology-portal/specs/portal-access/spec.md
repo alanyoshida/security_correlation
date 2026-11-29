@@ -40,7 +40,7 @@ Toda ação que altera estado (pôr em teste, descartar teste, aprovar, rejeitar
 
 #### Scenario: Aprovação auditada
 - **WHEN** uma proposta é aprovada pelo portal
-- **THEN** existe um registro com a pessoa, a ação `aprovar`, o ID da proposta, o horário, o resultado e o commit gerado
+- **THEN** existe um registro com a pessoa, a ação `approve`, o ID da proposta, o horário, o resultado e o commit gerado
 
 #### Scenario: Ação recusada também é registrada
 - **WHEN** uma ação é recusada por falta de papel

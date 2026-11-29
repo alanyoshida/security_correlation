@@ -32,10 +32,10 @@ Uma proposta SHALL ser marcada como inválida, e não pode ser aprovada, se a on
 - **THEN** a proposta fica marcada como inválida, com o erro do validador, e a aprovação é recusada
 
 ### Requirement: Teste isolado de proposta
-Uma proposta válida SHALL poder ser posta em teste: as arestas e os fatos que ela criaria são gravados marcados como `em_teste` e com o ID da proposta. As ferramentas de investigação MUST ignorar esses dados por padrão e enxergá-los só quando recebem o ID daquela proposta.
+Uma proposta válida SHALL poder ser posta em teste: as arestas e os fatos que ela criaria são gravados marcados como `in_trial` e com o ID da proposta. As ferramentas de investigação MUST ignorar esses dados por padrão e enxergá-los só quando recebem o ID daquela proposta.
 
 #### Scenario: Investigação com a proposta
-- **WHEN** a proposta que recria `USA_IDENTIDADE` está em teste e a investigação do cenário do IP recebe o ID dela
+- **WHEN** a proposta que recria `USES_IDENTITY` está em teste e a investigação do cenário do IP recebe o ID dela
 - **THEN** a investigação encontra a identidade e o alcance do gabarito
 
 #### Scenario: Duas propostas em teste ao mesmo tempo
@@ -44,7 +44,7 @@ Uma proposta válida SHALL poder ser posta em teste: as arestas e os fatos que e
 
 #### Scenario: Teste encerrado
 - **WHEN** uma proposta em teste é rejeitada ou o teste é descartado
-- **THEN** nenhum dado `em_teste` daquela proposta fica no grafo nem nos índices
+- **THEN** nenhum dado `in_trial` daquela proposta fica no grafo nem nos índices
 
 ### Requirement: Aprovação humana explícita
 Só uma pessoa SHALL aprovar ou rejeitar uma proposta, por uma função de biblioteca que exige a identidade de quem decide e que é usada pelo comando e pelo portal. Na aprovação de relação nova, a pessoa MUST informar o nome final da relação. A descoberta MUST NOT aprovar propostas sozinha.
@@ -66,7 +66,7 @@ Só uma pessoa SHALL aprovar ou rejeitar uma proposta, por uma função de bibli
 - **THEN** a proposta fica registrada como rejeitada, com o motivo, e não volta nas próximas descobertas enquanto os dados que a geraram não mudarem
 
 ### Requirement: Versão da ontologia
-Toda aprovação que altere `ontologia.yaml` SHALL subir a versão da ontologia e registrar no histórico a versão, a proposta e quem aprovou.
+Toda aprovação que altere `ontology.yaml` SHALL subir a versão da ontologia e registrar no histórico a versão, a proposta e quem aprovou.
 
 #### Scenario: Relação nova aprovada
 - **WHEN** uma relação nova é aprovada sobre a versão 0.1.0
@@ -92,10 +92,10 @@ Toda aprovação ou rejeição SHALL gerar um commit no repositório com só os 
 - **THEN** a ontologia, o adaptador e a proposta ficam como estavam antes e a aprovação é informada como recusada
 
 ### Requirement: Mudança aprovada vale na hora
-A aprovação SHALL reprocessar só a fonte afetada no grafo e nos índices, transformando os dados `em_teste` da proposta em definitivos e sem apagar as outras fontes. Depois disso, as ferramentas de investigação MUST enxergar a mudança sem alteração de código.
+A aprovação SHALL reprocessar só a fonte afetada no grafo e nos índices, transformando os dados `in_trial` da proposta em definitivos e sem apagar as outras fontes. Depois disso, as ferramentas de investigação MUST enxergar a mudança sem alteração de código.
 
 #### Scenario: Relação redescoberta entra na travessia
-- **WHEN** a proposta que recria `USA_IDENTIDADE` é aprovada
+- **WHEN** a proposta que recria `USES_IDENTITY` é aprovada
 - **THEN** a investigação do cenário do IP, sem informar proposta, volta a encontrar a identidade e o alcance do gabarito
 
 #### Scenario: Fonte nova entra nos fatos
@@ -103,14 +103,14 @@ A aprovação SHALL reprocessar só a fonte afetada no grafo e nos índices, tra
 - **THEN** a busca de fatos do cenário inclui os documentos dessa fonte ligados ao recurso
 
 #### Scenario: Outras fontes não são tocadas
-- **WHEN** uma proposta da fonte `fonte_x` é aprovada
+- **WHEN** uma proposta da fonte `source_x` é aprovada
 - **THEN** as arestas e os fatos das outras fontes continuam com as mesmas contagens
 
 ### Requirement: Avaliação contra gabarito
 A descoberta SHALL ter um comando de avaliação que, nos dados sintéticos, compara as propostas geradas com o gabarito e informa acertos, propostas falsas e propostas que faltaram.
 
 #### Scenario: Tirar e redescobrir
-- **WHEN** a avaliação roda com `USA_IDENTIDADE` e o mapeamento de `project.name` removidos
+- **WHEN** a avaliação roda com `USES_IDENTITY` e o mapeamento de `project.name` removidos
 - **THEN** as duas mudanças removidas aparecem entre as propostas e o relatório informa o número de propostas falsas
 
 #### Scenario: Armadilhas não viram proposta

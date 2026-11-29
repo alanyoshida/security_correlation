@@ -45,12 +45,12 @@ Um arquivo versionado em git declara tipos, chave canônica de cada tipo, relaç
 
 Tipos abstratos na linha de cima, provedores embaixo:
 
-- `Recurso` → `Computacao` (VM, Workload, Funcao), `Dados` (Banco, Bucket), `Rede`
-- `Identidade` → `Humana`, `DeWorkload` (role, service account, service principal), `Credencial`
-- `Escopo` (organização, pasta/OU, conta/projeto/assinatura), com pai e filho
-- `Repo`, `Imagem`, `Servico`, `BU`
-- `Achado` → `AchadoDeCodigo`, `AchadoDePostura`, `VulnDeInfra`
-- `Incidente`, `Risco`
+- `Resource` → `Compute` (VM, Workload, Funcao), `DataStore` (Banco, Bucket), `Network`
+- `Identity` → `Humana`, `DeWorkload` (role, service account, service principal), `Credential`
+- `Scope` (organização, pasta/OU, conta/projeto/assinatura), com pai e filho
+- `Repository`, `Image`, `Service`, `BusinessUnit`
+- `Finding` → `CodeFinding`, `PostureFinding`, `InfraVulnerability`
+- `Incident`, `Risk`
 
 *Por quê*: o agente e os padrões de investigação falam com os tipos abstratos; se é RDS ou Cloud SQL, quem sabe é o adaptador. Trocar um fornecedor vira trocar um adaptador.
 
@@ -66,7 +66,7 @@ Endereços de rede são identificados por rede e valor (`vpc-x/10.0.0.1`), porqu
 
 ### D4. Arestas com atributos, proveniência e validade
 
-Toda relação guarda `fonte`, `desde`, `ate` e, quando inferida, `confianca`. Fatos não são apagados; ganham data de fim.
+Toda relação guarda `source`, `since`, `until` e, quando inferida, `confidence`. Fatos não são apagados; ganham data de fim.
 
 *Por quê*: IP de pod dura minutos, vulnerabilidades são corrigidas, e incidentes passados precisam ser reconstituídos. Por isso o modelo é grafo de propriedades, e não triplas puras.
 
@@ -97,7 +97,7 @@ Procura-se o dono no recurso; se não houver, no escopo (projeto/conta/assinatur
 
 O resultado é calculado na ingestão e gravado também nos achados do Elastic, para permitir agregação por BU.
 
-Repositórios e imagens não estão na hierarquia de escopos. Eles herdam dono e BU dos recursos que executam o código, com nível de origem `execucao`. Quando recursos de BUs diferentes executam o mesmo código, todos os valores são mantidos e o achado conta para cada uma dessas BUs. Sem isso, os achados de código ficam fora da agregação por BU. O dono herdado assim indica quem opera o código, que pode não ser quem o mantém.
+Repositórios e imagens não estão na hierarquia de escopos. Eles herdam dono e BU dos recursos que executam o código, com nível de origem `execution`. Quando recursos de BUs diferentes executam o mesmo código, todos os valores são mantidos e o achado conta para cada uma dessas BUs. Sem isso, os achados de código ficam fora da agregação por BU. O dono herdado assim indica quem opera o código, que pode não ser quem o mantém.
 
 *Por quê*: sem tags, a planilha é a única fonte, e ela é mais confiável no nível de projeto. Registrar o nível evita que a herança esconda a falta de dado.
 
@@ -117,7 +117,7 @@ Ligação inferida entra como aresta `fonte: inferido` com pontuação, e o agen
 
 Fluxo: ontologia (quais caminhos existem) → grafo (percorre e devolve IDs) → Elastic (busca fatos filtrando por esses IDs) → SecOps (atividade) → plano com a fonte de cada fato.
 
-Ferramentas previstas: `resolver_observavel`, `percorrer`, `buscar_fatos`, `incidentes_parecidos`, `atividade` (SecOps). Cada técnica ATT&CK aponta para um padrão de investigação declarado como dado: entidade de partida e saltos relevantes.
+Ferramentas previstas: `resolve_observable`, `traverse`, `search_facts`, `incidentes_parecidos`, `atividade` (SecOps). Cada técnica ATT&CK aponta para um padrão de investigação declarado como dado: entidade de partida e saltos relevantes.
 
 *Por quê*: o agente não monta joins; a correlação acontece no grafo e o Elastic recebe filtros simples. E como ele nunca fala direto com o armazenamento, trocar o que está por baixo não muda o agente.
 
@@ -132,7 +132,7 @@ Sem conta de cloud disponível, a primeira etapa roda sobre dados gerados por um
 Na etapa 1:
 
 - O gerador faz o papel dos adaptadores: já entrega os dados no modelo canônico. O mapeamento de fontes reais não é testado.
-- O histórico de endereços (`TEM_ENDERECO` com `desde` e `ate`) fica no grafo e substitui a consulta ao SecOps. Com dados reais, a resolução de IP por horário deve vir dos logs.
+- O histórico de endereços (`HAS_ADDRESS` com `since` e `until`) fica no grafo e substitui a consulta ao SecOps. Com dados reais, a resolução de IP por horário deve vir dos logs.
 - O Elasticsearch roda local, sem Kibana e sem as integrações prontas.
 - As ferramentas são funções Python chamadas por um comando de terminal. O relatório é montado por código, sem modelo de linguagem, para que o resultado seja comparável com um gabarito.
 

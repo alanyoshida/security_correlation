@@ -13,7 +13,7 @@ Esta change é um experimento (spike) em duas etapas. Ela não entrega a platafo
 - Declarar a primeira versão da ontologia e dos padrões de investigação em arquivos versionados.
 - Gerar dados sintéticos que seguem a ontologia: recursos em duas clouds, identidades, imagens, repositórios, histórico de IPs, achados, incidentes, riscos e uma planilha de BUs com as mesmas falhas da real (linhas sem correspondência, recursos sem dono).
 - Subir Neo4j e Elasticsearch locais e carregar os dados, aplicando a cascata de dono e BU na carga.
-- Implementar as três ferramentas centrais (`resolver_observavel`, `percorrer`, `buscar_fatos`) e percorrer **um cenário ponta a ponta**: a partir de um IP e de um horário, chegar em máquina, ambiente, cloud, código, identidade, achados e riscos (ATT&CK T1071).
+- Implementar as três ferramentas centrais (`resolve_observable`, `traverse`, `search_facts`) e percorrer **um cenário ponta a ponta**: a partir de um IP e de um horário, chegar em máquina, ambiente, cloud, código, identidade, achados e riscos (ATT&CK T1071).
 
 **Etapa 2: dados reais.** Fica para quando houver uma conta de cloud.
 

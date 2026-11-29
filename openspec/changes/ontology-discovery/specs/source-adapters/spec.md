@@ -36,20 +36,20 @@ As normalizações que um adaptador pode usar SHALL vir de uma lista fechada e d
 A carga SHALL ler os documentos brutos de cada fonte com adaptador e produzir o alvo canônico de cada fato e as arestas declaradas, sem código específico de fonte.
 
 #### Scenario: Fato bruto ganha alvo canônico
-- **WHEN** um achado bruto do Snyk traz `project.name` igual a `org-sintetica/api-checkout` e o adaptador mapeia esse campo para `Repo`
-- **THEN** o fato carregado tem `contexto.alvo.id` igual à URL canônica do repositório e herda a BU dele
+- **WHEN** um achado bruto do Snyk traz `project.name` igual a `org-sintetica/api-checkout` e o adaptador mapeia esse campo para `Repository`
+- **THEN** o fato carregado tem `context.target.id` igual à URL canônica do repositório e herda a BU dele
 
 #### Scenario: Valor sem correspondência
 - **WHEN** o valor normalizado de um campo mapeado não corresponde a nenhuma entidade do grafo
 - **THEN** o documento é carregado sem alvo e o caso entra na lista de pendências com a fonte, o campo e o valor
 
 ### Requirement: Arestas de adaptador são rastreáveis
-Toda aresta criada por regra de adaptador SHALL levar `fonte`, `desde`, a identificação da regra que a criou e a versão da ontologia em vigor na carga.
+Toda aresta criada por regra de adaptador SHALL levar `source`, `since`, a identificação da regra que a criou e a versão da ontologia em vigor na carga.
 
 #### Scenario: Aresta com origem
 - **WHEN** a carga cria uma aresta a partir de uma regra de adaptador
-- **THEN** a aresta tem `fonte` igual à fonte do adaptador, `regra` igual ao identificador da regra e `ontologia_versao` igual à versão carregada
+- **THEN** a aresta tem `source` igual à fonte do adaptador, `rule` igual ao identificador da regra e `ontology_version` igual à versão carregada
 
 #### Scenario: Desfazer uma regra
 - **WHEN** uma regra é retirada do adaptador e a carga roda de novo
-- **THEN** nenhuma aresta com aquela `regra` continua no grafo
+- **THEN** nenhuma aresta com aquela `rule` continua no grafo

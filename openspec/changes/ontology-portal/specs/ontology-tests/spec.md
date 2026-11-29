@@ -11,7 +11,7 @@ Depois de rodar e conferir uma investigação, quem tem o papel testador SHALL p
 
 #### Scenario: Salvar o cenário do IP
 - **WHEN** a pessoa roda o padrão T1071 para o cenário do IP e salva como caso
-- **THEN** existe um arquivo novo em `casos/` com os IDs de cada salto e dos fatos, e um commit com ela como autora
+- **THEN** existe um arquivo novo em `cases/` com os IDs de cada salto e dos fatos, e um commit com ela como autora
 
 #### Scenario: Ajustar o esperado antes de salvar
 - **WHEN** a pessoa retira um nó do resultado antes de salvar, porque ele não deveria aparecer
@@ -32,7 +32,7 @@ O portal SHALL rodar um caso contra a ontologia vigente e, se uma proposta em te
 Para uma investigação rodada com e sem proposta, o portal SHALL mostrar lado a lado, por salto, os nós sem a proposta, os nós com a proposta e a diferença, e também os fatos encontrados e o número de consultas de cada execução.
 
 #### Scenario: Relação redescoberta
-- **WHEN** a pessoa compara o cenário do IP com e sem a proposta que recria `USA_IDENTIDADE`
+- **WHEN** a pessoa compara o cenário do IP com e sem a proposta que recria `USES_IDENTITY`
 - **THEN** os saltos de identidade e alcance aparecem vazios sem a proposta e preenchidos com ela, com a diferença destacada
 
 ### Requirement: Julgamento humano
@@ -46,7 +46,7 @@ Quem tem o papel testador SHALL poder registrar, numa comparação, o julgamento
 Quem tem o papel testador SHALL poder rodar o agente sobre um caso. O agente recebe a pergunta do caso e só pode usar as ferramentas de investigação, com e sem a proposta. O portal MUST mostrar os dois planos lado a lado, com as chamadas de ferramenta de cada um.
 
 #### Scenario: Agente com e sem proposta
-- **WHEN** a pessoa roda o agente para o cenário do IP com a proposta que recria `USA_IDENTIDADE`
+- **WHEN** a pessoa roda o agente para o cenário do IP com a proposta que recria `USES_IDENTITY`
 - **THEN** o portal mostra as duas respostas e as chamadas de ferramenta, e só a execução com a proposta cita a identidade e o alcance
 
 #### Scenario: Agente sem chave configurada

@@ -42,13 +42,13 @@ Nenhuma. As capacidades da change `ontology-discovery` são usadas como estão.
 ## Impact
 
 - **Código novo:**
-  - `portal/api/` (FastAPI), que reaproveita `contexto/` e `descoberta/`;
+  - `portal/api/` (FastAPI), que reaproveita `context/` e `discovery/`;
   - `portal/web/` (React com Cytoscape.js);
-  - `casos/`, com os casos de teste em YAML versionados no git;
+  - `cases/`, com os casos de teste em YAML versionados no git;
   - a configuração do realm do Keycloak.
 - **Ambiente:** o `docker-compose.yml` ganha o Keycloak, acessível só em `127.0.0.1`. O `.env` ganha as variáveis do Keycloak, das contas de teste geradas e da chave da API da Anthropic.
 - **Dependências novas:**
   - em Python: FastAPI, Uvicorn, uma biblioteca de validação de JWT e o SDK da Anthropic;
   - no front: Node para o build, React, Cytoscape.js e uma biblioteca cliente OIDC.
 - **Dados enviados para fora:** o teste com agente envia à API da Anthropic o resultado das ferramentas. No spike os dados são sintéticos. Com dados reais, isso exige aval de segurança antes de ser ligado.
-- **Depende de** `ontology-discovery` implementada: as funções de decisão, o teste isolado e o parâmetro `proposta` nas ferramentas.
+- **Depende de** `ontology-discovery` implementada: as funções de decisão, o teste isolado e o parâmetro `proposal` nas ferramentas.

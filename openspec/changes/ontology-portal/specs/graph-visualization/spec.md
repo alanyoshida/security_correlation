@@ -18,7 +18,7 @@ O portal SHALL buscar uma entidade pelo ID ou pelo nome e mostrar os vizinhos di
 - **THEN** o portal mostra até o limite, informa o total e permite filtrar por tipo de relação
 
 ### Requirement: Dados em teste só aparecem quando pedidos
-A visualização SHALL esconder arestas e fatos `em_teste` por padrão e MUST mostrá-los, destacados, só quando a pessoa escolhe uma proposta em teste.
+A visualização SHALL esconder arestas e fatos `in_trial` por padrão e MUST mostrá-los, destacados, só quando a pessoa escolhe uma proposta em teste.
 
 #### Scenario: Com proposta escolhida
 - **WHEN** a pessoa escolhe uma proposta em teste e expande um nó afetado por ela
