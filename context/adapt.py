@@ -4,7 +4,8 @@ There is no per-source code: the adapter says which field carries each entity,
 with which normalization, how to build the canonical fact and which entity
 pairs become edges.
 """
-from ontology import normalizations, validate
+from cogl import normalizations
+from ontology import validate
 
 
 def get_path(doc, path):

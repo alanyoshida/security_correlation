@@ -1,0 +1,66 @@
+# Keywords of the format used before COGL 1.0, in Portuguese, with the 1.0 keyword.
+# The reader uses them to say "keyword of the old format; use X".
+ontology:
+  versao: version
+  armazenamentos: stores
+  propriedades_de_aresta: edge_properties
+  escada_de_correlacao: correlation_ladder
+  tipos: types
+  pai: is_a
+  abstrato: abstract
+  armazenamento: storage
+  chave: key
+  indice: index
+  descricao: description
+  relacoes: relationships
+  nome: name
+  de: from
+  para: to
+  atributos: attributes
+  transitiva: transitive
+  proposta: proposal
+  atributos_herdaveis: inheritable_attributes
+  niveis_de_origem: origin_levels
+  regras: notes
+  definicoes: definitions
+adapter:
+  fonte: source
+  indice: index
+  descricao: description
+  entidades: entities
+  campo: field
+  tipo: type
+  normalizacao: normalization
+  valor: value
+  chave: key
+  proposta: proposal
+  fato: fact
+  id: id
+  alvo: target
+  campos: fields
+  valores: values
+  fixos: fixed
+  relacoes: relationships
+  de: from
+  rel: relationship
+  para: to
+  desde: since
+pattern:
+  tecnica: technique
+  nome: name
+  cenario: scenario
+  parte_de: start_type
+  observaveis_aceitos: accepted_observables
+  saltos: hops
+  id: id
+  a_partir_de: starts_from
+  de: from
+  relacao: relationship
+  para: to
+  sentido: direction
+  ate: max_depth
+  pergunta: question
+  fatos: facts
+  alvo: target
+  atividade: activity
+  saida_esperada: expected_output

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from ontology import language
+from cogl import language
 
 FILES = Path(__file__).resolve().parent / "data" / "files"
 KINDS = {"adapters": "adapter", "patterns": "pattern", "proposals": "proposal"}

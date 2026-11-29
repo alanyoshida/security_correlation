@@ -10,7 +10,8 @@ from pathlib import Path
 import yaml
 
 from context import verify
-from ontology import language, model, migrate
+from cogl import language, model
+from ontology import migrate
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = (ROOT / "docs" / "ontology-language.md").read_text(encoding="utf-8")

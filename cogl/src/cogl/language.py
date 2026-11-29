@@ -2,7 +2,8 @@
 
 Every file goes through two layers, and all errors of a layer come out together:
 
-1. Shape: YAML without duplicate keys, then the grammar in ontology/grammar/.
+1. Shape: YAML without duplicate keys, then the grammar of the kind of file
+   (cogl/grammar/ for the ontology, adapters and patterns; others can be registered).
 2. Meaning (ontology file only): what a grammar cannot say, such as references
    to types that do not exist, cycles in the hierarchy and inherited storage.
 
@@ -18,7 +19,8 @@ import yaml
 SUPPORTED_LANGUAGE = "1.0"
 GRAMMAR_DIR = Path(__file__).resolve().parent / "grammar"
 BUILTIN_RANGES = {"string", "integer", "float", "boolean", "datetime"}
-KINDS = ("ontology", "adapter", "pattern", "proposal")
+KINDS = ("ontology", "adapter", "pattern")  # the grammars of the language itself
+_REGISTERED = {}  # kind -> path of grammars registered by users of the package
 
 
 class LanguageError(ValueError):
@@ -59,20 +61,29 @@ def load_yaml(text):
 
 
 # --- Shape --------------------------------------------------------------------------
+def register_grammar(kind, path):
+    """Adds the grammar of another kind of file (for example a project's own files)."""
+    _REGISTERED[kind] = Path(path)
+    grammar.cache_clear()
+
+
+def kinds():
+    """Every kind of file with a grammar: the language's own and the registered ones."""
+    return KINDS + tuple(k for k in _REGISTERED if k not in KINDS)
+
+
 @lru_cache(maxsize=None)
 def grammar(kind):
-    schema = yaml.safe_load((GRAMMAR_DIR / f"{kind}.schema.yaml").read_text(encoding="utf-8"))
+    path = _REGISTERED.get(kind) or GRAMMAR_DIR / f"{kind}.schema.yaml"
+    schema = yaml.safe_load(path.read_text(encoding="utf-8"))
     jsonschema.Draft202012Validator.check_schema(schema)
     return schema
 
 
 @lru_cache(maxsize=None)
 def _old_keywords():
-    """Portuguese keywords of the previous format, by kind of file, with the English one."""
-    path = GRAMMAR_DIR / "name_map.yaml"
-    if not path.exists():
-        return {}
-    return yaml.safe_load(path.read_text(encoding="utf-8")).get("keys", {})
+    """Keywords of the format before COGL 1.0 (in Portuguese), by kind of file, with the 1.0 one."""
+    return yaml.safe_load((GRAMMAR_DIR / "legacy_keywords.yaml").read_text(encoding="utf-8"))
 
 
 def _element(kind, path, data):

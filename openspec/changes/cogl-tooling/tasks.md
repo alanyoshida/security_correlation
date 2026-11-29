@@ -8,12 +8,12 @@
 
 ## 2. Mudança de lugar (só renome)
 
-- [ ] 2.1 Mover com `git mv` `language.py`, `model.py`, `normalizations.py` e as gramáticas de ontologia, adaptador e padrão para `cogl/src/cogl/`, e as checagens de adaptadores e padrões de `ontology/validate.py` para `cogl/src/cogl/checks.py`; verificar que `.venv/bin/python -c "from cogl import language, model, checks"` funciona
-- [ ] 2.2 Mover o núcleo de `context/verify.py` para `cogl/src/cogl/verify.py`, deixando no projeto a leitura do Neo4j e o comando `python3 -m context.verify`; verificar que o comando dá o mesmo resultado sobre o grafo carregado
-- [ ] 2.3 Mover a gramática das propostas para `discovery/grammar/proposal.schema.yaml`, implementar `language.register_grammar` e registrar a das propostas em `discovery/__init__.py`; verificar com o teste de gramática das propostas
-- [ ] 2.4 Mover a tabela de nomes para `ontology/name_map.yaml` e as palavras do formato antigo para `cogl/src/cogl/grammar/legacy_keywords.yaml`; verificar que o conversor e a dica "palavra do formato antigo" continuam passando nos testes
-- [ ] 2.5 Atualizar os imports de `context/`, `discovery/`, `synthetic/`, `ontology/validate.py` e `tests/`; verificar que a suíte inteira passa com as mesmas asserções e a mesma contagem da linha de base
-- [ ] 2.6 Escrever em `cogl/tests/` o teste de fronteira (nenhum import de `context`, `discovery`, `synthetic` ou `ontology`) e mover para lá os testes que só usam a linguagem; verificar com `.venv/bin/python -m unittest discover -s cogl/tests` e com a suíte do projeto
+- [x] 2.1 Mover com `git mv` `language.py`, `model.py`, `normalizations.py` e as gramáticas de ontologia, adaptador e padrão para `cogl/src/cogl/`, e as checagens de adaptadores e padrões de `ontology/validate.py` para `cogl/src/cogl/checks.py`; verificar que `.venv/bin/python -c "from cogl import language, model, checks"` funciona
+- [x] 2.2 Mover o núcleo de `context/verify.py` para `cogl/src/cogl/verify.py`, deixando no projeto a leitura do Neo4j e o comando `python3 -m context.verify`; verificar que o comando dá o mesmo resultado sobre o grafo carregado
+- [x] 2.3 Mover a gramática das propostas para `discovery/grammar/proposal.schema.yaml`, implementar `language.register_grammar` e registrar a das propostas em `discovery/__init__.py`; verificar com o teste de gramática das propostas
+- [x] 2.4 Mover a tabela de nomes para `ontology/name_map.yaml` e as palavras do formato antigo para `cogl/src/cogl/grammar/legacy_keywords.yaml`; verificar que o conversor e a dica "palavra do formato antigo" continuam passando nos testes
+- [x] 2.5 Atualizar os imports de `context/`, `discovery/`, `synthetic/`, `ontology/validate.py` e `tests/`; verificar que a suíte inteira passa com as mesmas asserções e a mesma contagem da linha de base
+- [x] 2.6 Escrever em `cogl/tests/` o teste de fronteira (nenhum import de `context`, `discovery`, `synthetic` ou `ontology`) e mover para lá os testes que só usam a linguagem; verificar com `.venv/bin/python -m unittest discover -s cogl/tests` e com a suíte do projeto
 
 ## 3. Erros estruturados e linha de comando
 

@@ -4,7 +4,7 @@ For each normalization combination (value, key) and each graph type, measures
 the share of distinct values that match some entity of the type (rate) and
 exactly one (unique_rate). Never proposes a new type.
 """
-from ontology import normalizations
+from cogl import normalizations
 
 # Possible classifications of a field.
 PROPOSAL, WEAK, AMBIGUOUS, AMBIGUOUS_VALUES, NO_MATCH, LOW_CARDINALITY, ALREADY_MAPPED = (

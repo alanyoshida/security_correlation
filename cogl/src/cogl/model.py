@@ -8,9 +8,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-from ontology import language
+from cogl import language
 
-ONTOLOGY_DIR = Path(__file__).resolve().parent
 
 
 @dataclass(frozen=True)
@@ -163,13 +162,13 @@ def build(data):
     return model
 
 
-def load(directory=None):
-    """Read, check and resolve ontology.yaml. Raises language.LanguageError."""
-    path = Path(directory or ONTOLOGY_DIR) / "ontology.yaml"
+def load(directory):
+    """Read, check and resolve <directory>/ontology.yaml. Raises language.LanguageError."""
+    path = Path(directory) / "ontology.yaml"
     return build(language.read(path, "ontology"))
 
 
 @lru_cache(maxsize=4)
-def cached(directory=None):
+def cached(directory):
     """Model for read-only use; reload with load() after the file changes."""
     return load(directory)

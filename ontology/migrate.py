@@ -2,7 +2,7 @@
 
 Converts ontology/ontology.yaml, ontology/adapters/*.yaml, ontology/patterns/*.yaml,
 proposals/*/*.yaml and discovery/thresholds.yaml in place, using
-ontology/grammar/name_map.yaml. Free text (descriptions, questions, summaries)
+ontology/name_map.yaml. Free text (descriptions, questions, summaries)
 is kept as written. Comment blocks above top-level keys, types and
 relationships are carried over; comments at the end of a line are not.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME_MAP = Path(__file__).resolve().parent / "grammar" / "name_map.yaml"
+NAME_MAP = Path(__file__).resolve().parent / "name_map.yaml"
 LANGUAGE = "1.0"
 STATE_FOLDERS = ("pending", "approved", "rejected", "invalid")
 MARKER = "# --- Approved by proposal ---"  # discovery adds approved relationships below it
