@@ -47,7 +47,7 @@ def bump_version(version):
 
 
 def edit_ontology(text, relationship, proposal_id):
-    """Adds the relationship, in language 1.0, right below the marker and bumps the minor of version,
+    """Adds the relationship, in COGL 1.0, right below the marker and bumps the minor of version,
     without touching the comments. Returns (text, new version); the caller checks the text."""
     if MARKER not in text:
         raise Refusal(f"ontology.yaml does not have the marker '{MARKER.strip()}'")

@@ -1,8 +1,8 @@
-# Linguagem da ontologia, versão 1.0
+# COGL, versão 1.0
 
-Este documento descreve a linguagem em que são escritos os quatro tipos de arquivo que definem o grafo de contexto: a ontologia, os adaptadores de fonte, os padrões de investigação e as propostas da descoberta. As palavras são em inglês. Onde o conceito é o mesmo do [LinkML](https://linkml.io), a palavra é a do LinkML, com o mesmo sentido; a coluna "Origem" das tabelas diz quais.
+A **COGL** (Context Ontology Graph Language) é a linguagem em que são escritos os quatro tipos de arquivo que definem o grafo de contexto: a ontologia, os adaptadores de fonte, os padrões de investigação e as propostas da descoberta. As palavras são em inglês. Onde o conceito é o mesmo do [LinkML](https://linkml.io), a palavra é a do LinkML, com o mesmo sentido; a coluna "Origem" das tabelas diz quais.
 
-A linguagem não é LinkML. As ferramentas do LinkML não leem estes arquivos, e a relação continua sendo um elemento próprio, escrito em 4 linhas. A escolha está registrada em `experiments/semantic-standards/RELATORIO.pdf` e em `openspec/changes/ontology-language/design.md`.
+A COGL não é LinkML. As ferramentas do LinkML não leem estes arquivos, e a relação continua sendo um elemento próprio, escrito em 4 linhas. A escolha está registrada em `experiments/semantic-standards/RELATORIO.pdf` e em `openspec/changes/ontology-language/design.md`.
 
 ## Onde está cada coisa
 

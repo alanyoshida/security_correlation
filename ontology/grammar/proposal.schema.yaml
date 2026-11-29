@@ -1,4 +1,4 @@
-# Grammar of a discovery proposal (proposals/<state>/<id>.yaml), language 1.0.
+# Grammar of a discovery proposal (proposals/<state>/<id>.yaml), COGL 1.0 (Context Ontology Graph Language).
 # Proposals are written by discovery and decided by a person; this grammar
 # catches a file edited by hand or a change in discovery that breaks the format.
 $schema: https://json-schema.org/draft/2020-12/schema

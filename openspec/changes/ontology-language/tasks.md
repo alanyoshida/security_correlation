@@ -35,7 +35,7 @@
 - [x] 5.3 Implementar a camada de significado: referências inexistentes, ciclo com e sem raiz, raiz sem `storage` ou `key`, fatos sem `index`, subtipo que redeclara, mixin com `storage`, nomes repetidos; verificar com um teste por cenário de `specs/ontology-validation/spec.md`
 - [x] 5.4 Implementar `ontology/model.py`, que devolve o modelo resolvido (ancestrais, mixins, propriedades herdadas, lados de relação expandidos, enums, regras e restrições); verificar com testes de herança de armazenamento, propriedade herdada e mixin como lado de relação
 - [x] 5.5 Portar as 10 classes de defeito do terceiro experimento (M01 a M10) mais o ciclo entre tipos filhos como teste; verificar que todas são acusadas, que os quatro controles passam e que todos os erros de um arquivo saem numa execução só
-- [x] 5.6 Escrever `docs/linguagem-da-ontologia.md` (cada palavra, onde aparece, significado, origem no LinkML ou própria, exemplo, os três desvios do LinkML, a correspondência com o STIX e a tabela de pastas, módulos e comandos antigos e novos) e o teste que compara as palavras do documento com as chaves da gramática nos dois sentidos; verificar que o teste passa
+- [x] 5.6 Escrever `docs/ontology-language.md` (cada palavra, onde aparece, significado, origem no LinkML ou própria, exemplo, os três desvios do LinkML, a correspondência com o STIX e a tabela de pastas, módulos e comandos antigos e novos) e o teste que compara as palavras do documento com as chaves da gramática nos dois sentidos; verificar que o teste passa
 
 ## 6. Verificador do grafo
 

@@ -1,7 +1,7 @@
-# Grammar of the ontology file (ontology/ontology.yaml), language 1.0.
+# Grammar of the ontology file (ontology/ontology.yaml), COGL 1.0 (Context Ontology Graph Language).
 # JSON Schema written in YAML. Every object is closed: an unknown key is an error.
 # What a grammar cannot express (references, cycles, inheritance) is checked by
-# ontology/validate.py after this. Reference: docs/linguagem-da-ontologia.md.
+# ontology/validate.py after this. Reference: docs/ontology-language.md.
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://example.org/security/grammar/ontology.schema.yaml
 title: Ontology file

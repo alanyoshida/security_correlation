@@ -192,7 +192,7 @@ A função de edição da ontologia (hoje `editar_ontologia`) continua editando 
 
 ### 10. Documento de referência conferido por teste
 
-`docs/linguagem-da-ontologia.md` tem, para cada palavra, onde aparece, o que significa, se vem do LinkML e um exemplo. Um teste extrai as chaves das quatro gramáticas e compara com as palavras documentadas, nos dois sentidos. Isso impede que a linguagem cresça sem documento.
+`docs/ontology-language.md` tem, para cada palavra, onde aparece, o que significa, se vem do LinkML e um exemplo. Um teste extrai as chaves das quatro gramáticas e compara com as palavras documentadas, nos dois sentidos. Isso impede que a linguagem cresça sem documento.
 
 ## Risks / Trade-offs
 

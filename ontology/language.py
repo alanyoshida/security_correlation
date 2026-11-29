@@ -1,4 +1,4 @@
-"""Reading and checking files written in the ontology language.
+"""Reading and checking files written in COGL (Context Ontology Graph Language).
 
 Every file goes through two layers, and all errors of a layer come out together:
 
@@ -22,7 +22,7 @@ KINDS = ("ontology", "adapter", "pattern", "proposal")
 
 
 class LanguageError(ValueError):
-    """The file cannot be read as the ontology language. The message lists every error."""
+    """The file cannot be read as COGL. The message lists every error."""
 
     def __init__(self, errors):
         self.errors = list(errors)

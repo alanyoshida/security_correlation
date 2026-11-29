@@ -1,4 +1,4 @@
-# Grammar of a source adapter (ontology/adapters/<source>.yaml), language 1.0.
+# Grammar of a source adapter (ontology/adapters/<source>.yaml), COGL 1.0 (Context Ontology Graph Language).
 # Which raw field holds the ID of which type, how it is normalized, which fact the
 # document becomes and which pairs of entities become graph edges.
 # Types, relationships and normalizations are checked against the ontology after this.

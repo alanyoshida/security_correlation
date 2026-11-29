@@ -1,4 +1,4 @@
-# Grammar of an investigation pattern (ontology/patterns/<technique>.yaml), language 1.0.
+# Grammar of an investigation pattern (ontology/patterns/<technique>.yaml), COGL 1.0 (Context Ontology Graph Language).
 # Where an investigation starts and which hops it walks. Each hop must exist as a
 # relationship of the ontology; that is checked against the ontology after this.
 $schema: https://json-schema.org/draft/2020-12/schema

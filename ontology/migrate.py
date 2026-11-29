@@ -1,4 +1,4 @@
-"""Convert the data files from the Portuguese format to ontology language 1.0.
+"""Convert the data files from the Portuguese format to COGL 1.0.
 
 Converts ontology/ontology.yaml, ontology/adapters/*.yaml, ontology/patterns/*.yaml,
 proposals/*/*.yaml and discovery/thresholds.yaml in place, using

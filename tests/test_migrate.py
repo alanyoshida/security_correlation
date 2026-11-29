@@ -1,4 +1,4 @@
-"""Conversion of the Portuguese data files to language 1.0, and equivalence of the content.
+"""Conversion of the Portuguese data files to COGL 1.0, and equivalence of the content.
 
 tests/data/old_format holds a copy of the project's files before the conversion.
 """

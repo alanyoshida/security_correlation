@@ -244,15 +244,15 @@ footer { font-size: .85rem; color: var(--muted); border-top: 1px solid var(--lin
 
 <section>
   <h2>As linguagens da ontologia</h2>
-  <p>A ontologia não é um banco nem uma pilha de padrões semânticos. São arquivos YAML versionados em git, escritos numa linguagem própria e especificada, a <strong>linguagem da ontologia 1.0</strong>. As palavras são em inglês, e onde o conceito é o mesmo do <a href="https://linkml.io">LinkML</a> a palavra é a dele: <code>is_a</code>, <code>abstract</code>, <code>attributes</code>, <code>enums</code>, <code>rules</code>, <code>mixins</code>. Na hora da consulta, os arquivos viram Cypher no Neo4j e filtros do Elasticsearch.</p>
+  <p>A ontologia não é um banco nem uma pilha de padrões semânticos. São arquivos YAML versionados em git, escritos numa linguagem própria e especificada, a <strong>COGL 1.0</strong> (Context Ontology Graph Language). As palavras são em inglês, e onde o conceito é o mesmo do <a href="https://linkml.io">LinkML</a> a palavra é a dele: <code>is_a</code>, <code>abstract</code>, <code>attributes</code>, <code>enums</code>, <code>rules</code>, <code>mixins</code>. Na hora da consulta, os arquivos viram Cypher no Neo4j e filtros do Elasticsearch.</p>
   <div class="scroll">
   <table>
     <thead><tr><th>Camada</th><th>Linguagem</th><th>Quem escreve</th><th>Para quê</th></tr></thead>
     <tbody>
-      <tr><td>Ontologia</td><td>YAML, linguagem 1.0</td><td>Arquitetura de segurança</td><td>Tipos, herança, propriedades, listas de valores, relações permitidas e regras sobre os dados.</td></tr>
-      <tr><td>Padrões de investigação</td><td>YAML, linguagem 1.0</td><td>Resposta a incidentes</td><td>Por técnica ATT&amp;CK: de onde partir, quais saltos dar e quais fatos buscar.</td></tr>
-      <tr><td>Adaptadores de fonte</td><td>YAML, linguagem 1.0</td><td>Quem integra a fonte, ou a descoberta</td><td>Quais campos de cada fonte são IDs, de que tipo, e que relações eles criam.</td></tr>
-      <tr><td>Propostas</td><td>YAML, linguagem 1.0</td><td>A descoberta automática</td><td>O diff no adaptador ou na ontologia, com a evidência para quem revisa.</td></tr>
+      <tr><td>Ontologia</td><td>YAML, COGL 1.0</td><td>Arquitetura de segurança</td><td>Tipos, herança, propriedades, listas de valores, relações permitidas e regras sobre os dados.</td></tr>
+      <tr><td>Padrões de investigação</td><td>YAML, COGL 1.0</td><td>Resposta a incidentes</td><td>Por técnica ATT&amp;CK: de onde partir, quais saltos dar e quais fatos buscar.</td></tr>
+      <tr><td>Adaptadores de fonte</td><td>YAML, COGL 1.0</td><td>Quem integra a fonte, ou a descoberta</td><td>Quais campos de cada fonte são IDs, de que tipo, e que relações eles criam.</td></tr>
+      <tr><td>Propostas</td><td>YAML, COGL 1.0</td><td>A descoberta automática</td><td>O diff no adaptador ou na ontologia, com a evidência para quem revisa.</td></tr>
       <tr><td>Gramáticas</td><td>JSON Schema</td><td>Quem mantém a linguagem</td><td>Dizem quais palavras existem em cada arquivo. Uma chave digitada errado é recusada, com a palavra certa sugerida.</td></tr>
       <tr><td>Travessia</td><td>Cypher</td><td>Gerado pelas ferramentas</td><td>Percorre o grafo no Neo4j, salto a salto, respeitando o horário do incidente.</td></tr>
       <tr><td>Fatos</td><td>Query DSL do Elasticsearch</td><td>Gerado pelas ferramentas</td><td>Filtros simples por ID nos achados, incidentes e riscos.</td></tr>

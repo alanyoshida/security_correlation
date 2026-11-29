@@ -8,7 +8,7 @@ Esta change transforma o formato numa linguagem especificada, que as pessoas con
 
 ## What Changes
 
-- **Linguagem da ontologia especificada.** Um documento de referência e uma gramática legível por máquina dizem quais palavras existem, onde podem aparecer e o que significam. A linguagem ganha um número de versão próprio, separado da versão da ontologia.
+- **Linguagem da ontologia especificada, com o nome COGL (Context Ontology Graph Language).** Um documento de referência e uma gramática legível por máquina dizem quais palavras existem, onde podem aparecer e o que significam. A linguagem ganha um número de versão próprio, separado da versão da ontologia.
 - **BREAKING: palavras em inglês, alinhadas ao LinkML.** `pai` vira `is_a`, `abstrato` vira `abstract`, e passam a existir `enums`, `mixins`, `attributes` e `rules` com o sentido que têm no LinkML. A relação continua sendo elemento próprio (`name`, `from`, `to`), e os conceitos de grafo (`storage`, `index`, `transitive`) são palavras da linguagem.
 - **BREAKING: conteúdo em inglês.** Nomes de tipos e de relações, propriedades de nós e de arestas, valores de listas, chaves dos adaptadores, dos padrões e das propostas, campos `contexto.*` dos fatos e nomes dos índices passam para inglês. Os dados sintéticos são recarregados; não há dado real a migrar.
 - **BREAKING: código Python em inglês.** Nomes de pacotes, módulos, funções, classes e variáveis, comentários, docstrings e mensagens de erro, de log e de linha de comando passam para inglês. Os comandos mudam de nome (`python3 -m contexto.carga` vira `python3 -m context.load`).
@@ -51,7 +51,7 @@ Nenhuma. O projeto ainda não tem specs publicadas em `openspec/specs/`. As capa
 - **Pastas renomeadas:** todas as pastas do projeto com nome em português, listadas em What Changes, e as pastas de change e de capacidade em `openspec/changes/`.
 - **Arquivos de dados reescritos:** a ontologia, os padrões, os adaptadores, as propostas e o histórico de versões, quando existir.
 - **Código reescrito em inglês:** os pacotes de contexto, descoberta, ontologia e sintético, e os 94 testes em `tests/`, com nomes de arquivo em inglês (`carga.py` vira `load.py`, `test_cenario.py` vira `test_scenario.py`).
-- **Código novo:** verificador dos dados do grafo, gramáticas em `ontology/grammar/`, comando de migração e `docs/linguagem-da-ontologia.md`.
+- **Código novo:** verificador dos dados do grafo, gramáticas em `ontology/grammar/`, comando de migração e `docs/ontology-language.md`.
 - **Dependência nova:** `jsonschema`, para conferir os arquivos contra as gramáticas. É a primeira dependência além do PyYAML.
 - **Bancos locais:** Neo4j e Elasticsearch são recarregados com os dados sintéticos, porque rótulos, tipos de relação, propriedades, campos e índices mudam de nome. Os nomes dos contêineres em `docker-compose.yml` não mudam.
 - **Comandos e documentação:** todo comando citado em `docs/` e nos artefatos do OpenSpec muda de nome.

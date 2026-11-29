@@ -1,4 +1,4 @@
-"""Ontology language 1.0: grammar, reader, checks and resolved model.
+"""COGL 1.0 (Context Ontology Graph Language): grammar, reader, checks and resolved model.
 
 Self-contained: uses tests/data/full_ontology.yaml, not the project ontology.
 """

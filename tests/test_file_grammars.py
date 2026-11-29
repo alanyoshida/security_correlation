@@ -1,6 +1,6 @@
 """Grammars of the adapter, pattern and proposal files.
 
-The examples in tests/data/files are the project's files converted to language 1.0.
+The examples in tests/data/files are the project's files converted to COGL 1.0.
 """
 import copy
 import unittest

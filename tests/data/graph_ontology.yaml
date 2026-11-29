@@ -1,8 +1,8 @@
 # Security Context Graph ontology
 #
 # Single contract between source adapters, stores and the agent. It talks about
-# concepts, not vendors. Written in ontology language 1.0, described in
-# docs/linguagem-da-ontologia.md. Decisions: openspec/changes/context-graph-spike/design.md
+# concepts, not vendors. Written in COGL 1.0 (Context Ontology Graph Language), described in
+# docs/ontology-language.md. Decisions: openspec/changes/context-graph-spike/design.md
 #
 # Check with:  python3 ontology/validate.py
 

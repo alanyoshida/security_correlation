@@ -1,7 +1,7 @@
-# Small ontology that uses every keyword of language 1.0. Used by the tests.
+# Small ontology that uses every keyword of COGL 1.0. Used by the tests.
 language: "1.0"
 version: 1.4.0
-description: Example used by the tests of the ontology language.
+description: Example used by the tests of COGL.
 
 stores:
   graph: Neo4j.
