@@ -2,9 +2,9 @@
 
 ## 1. Preparação
 
-- [ ] 1.1 Fazer o primeiro commit do repositório no estado atual, incluindo as pastas de configuração de agentes (`.agents`, `.claude`, `.hermes`, `.kimi-code`, `.omp`, `.opencode`, `.zcode`); verificar com `git status` e `git ls-files` que `.env` e `dados/` não foram incluídos
-- [ ] 1.2 Criar `requirements.txt` com PyYAML e `jsonschema` e verificar que `python3 -c "import yaml, jsonschema"` roda no ambiente do projeto
-- [ ] 1.3 Rodar a suíte atual e registrar a contagem de testes que passam (esperado: 94), para servir de linha de base
+- [x] 1.1 Fazer o primeiro commit do repositório no estado atual, incluindo as pastas de configuração de agentes (`.agents`, `.claude`, `.hermes`, `.kimi-code`, `.omp`, `.opencode`, `.zcode`); verificar com `git status` e `git ls-files` que `.env` e `dados/` não foram incluídos
+- [x] 1.2 Criar `requirements.txt` com PyYAML e `jsonschema` e verificar que `python3 -c "import yaml, jsonschema"` roda no ambiente do projeto
+- [x] 1.3 Rodar a suíte atual e registrar a contagem de testes que passam (esperado: 94), para servir de linha de base
 
 ## 2. Pastas e módulos em inglês (só renome)
 
