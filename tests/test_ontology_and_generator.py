@@ -1,6 +1,7 @@
 import copy
 import filecmp
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,47 +11,87 @@ from context.adapt import EntityIndex
 from ontology import validate
 from synthetic import generate
 
+ONTOLOGY = Path(__file__).resolve().parent.parent / "ontology"
+
 
 class Validator(unittest.TestCase):
     def setUp(self):
-        self.onto = validate.load_ontology()
+        self.model = validate.load_model()
         self.pattern = validate.load_pattern("T1071")
+        self.adapter = validate.load_adapters()["compute_inventory"]
 
     def errors(self, pattern):
-        return validate.validate_pattern(self.onto, pattern, "teste")
+        return validate.validate_pattern(self.model, pattern, "test")
 
     def hop(self, pattern, id_):
-        return next(s for s in pattern["saltos"] if s["id"] == id_)
+        return next(s for s in pattern["hops"] if s["id"] == id_)
 
-    def test_valid_ontology_and_patterns(self):
+    def test_valid_ontology_patterns_adapters_and_proposals(self):
         _, patterns, errors = validate.validate_all()
         self.assertEqual(errors, [])
         self.assertGreaterEqual(len(patterns), 2)
 
     def test_nonexistent_relationship(self):
         p = copy.deepcopy(self.pattern)
-        self.hop(p, "repo")["relacao"] = "NAO_EXISTE"
-        self.assertIn("unknown relationship", self.errors(p)[0])
+        self.hop(p, "repository")["relationship"] = "DOES_NOT_EXIST"
+        self.assertEqual(self.errors(p)[0], "test: hops.repository: unknown relationship DOES_NOT_EXIST")
 
     def test_types_that_do_not_chain(self):
         p = copy.deepcopy(self.pattern)
-        self.hop(p, "repo")["a_partir_de"] = "escopo"
-        self.assertIn("starts from Imagem, but 'escopo' arrives at Escopo", self.errors(p)[0])
+        self.hop(p, "repository")["starts_from"] = "scope"
+        self.assertIn("starts from Image, but 'scope' arrives at Scope", self.errors(p)[0])
 
     def test_hop_that_points_forward(self):
         p = copy.deepcopy(self.pattern)
-        self.hop(p, "escopo")["a_partir_de"] = "alcance"
+        self.hop(p, "scope")["starts_from"] = "reach"
         self.assertIn("nonexistent or later", self.errors(p)[0])
 
     def test_wrong_direction(self):
         p = copy.deepcopy(self.pattern)
-        self.hop(p, "recurso")["sentido"] = "direto"
-        self.assertTrue(any("'inicio' arrives at EnderecoRede" in e for e in self.errors(p)))
+        self.hop(p, "resource")["direction"] = "forward"
+        self.assertTrue(any("'start' arrives at NetworkAddress" in e for e in self.errors(p)))
 
     def test_fact_with_target_of_wrong_type(self):
         p = copy.deepcopy(self.pattern)
-        p["fatos"][0]["alvo"] = "bu"
-        self.assertIn("looks for Recurso, but 'bu' arrives at BU", self.errors(p)[0])
+        p["facts"][0]["target"] = "business_unit"
+        self.assertIn("looks for Resource, but 'business_unit' arrives at BusinessUnit", self.errors(p)[0])
+
+    # --- grammar before meaning -----------------------------------------
+    def test_wrong_key_in_a_hop(self):
+        p = copy.deepcopy(self.pattern)
+        self.hop(p, "scope")["relationshp"] = self.hop(p, "scope").pop("relationship")
+        errors = self.errors(p)
+        self.assertTrue(any("hops.2.relationshp: unknown key; did you mean 'relationship'?" in e for e in errors), errors)
+
+    def test_missing_required_key(self):
+        p = copy.deepcopy(self.pattern)
+        del self.hop(p, "scope")["relationship"]
+        self.assertEqual(self.errors(p), ["test: pattern: hops.2.relationship: missing"])
+
+    def test_value_outside_the_list(self):
+        p = copy.deepcopy(self.pattern)
+        self.hop(p, "resource")["direction"] = "inverse"
+        errors = self.errors(p)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("'inverse' is not accepted; accepted: forward, reverse", errors[0])
+
+    def test_wrong_key_in_an_adapter(self):
+        ad = copy.deepcopy(self.adapter)
+        ad["entities"]["compute"]["normalizaton"] = ad["entities"]["compute"].pop("normalization")
+        errors = validate.validate_adapter(self.model, ad, "adapters/test.yaml")
+        self.assertTrue(any(e.startswith("adapters/test.yaml: adapter: entities.compute.normalizaton: unknown key")
+                            for e in errors), errors)
+
+    def test_invalid_proposal_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(ONTOLOGY, Path(tmp) / "ontology")
+            folder = Path(tmp) / "proposals" / "pending"
+            folder.mkdir(parents=True)
+            (folder / "map-0000000000.yaml").write_text("id: map-0000000000\nkind: guess\n", encoding="utf-8")
+            errors = validate.validate_all(Path(tmp) / "ontology")[2]
+        self.assertTrue(any("proposals/pending/map-0000000000.yaml: proposal: kind: 'guess' is not accepted" in e
+                            for e in errors), errors)
+        self.assertTrue(any("proposal: summary: missing" in e for e in errors), errors)
 
 
 class Generator(unittest.TestCase):

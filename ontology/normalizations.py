@@ -56,21 +56,21 @@ def key_last_segment(entity):
 
 
 def key_name(entity):
-    return entity.get("nome")
+    return entity.get("name")
 
 
 VALUE = {
-    "identidade": identity,
-    "minusculas": lowercase,
-    "url_repo": repo_url,
-    "sem_prefixo_digest": strip_digest_prefix,
+    "identity": identity,
+    "lowercase": lowercase,
+    "repo_url": repo_url,
+    "strip_digest_prefix": strip_digest_prefix,
 }
 
 KEY = {
     "id": key_id,
-    "id_minusculo": key_id_lowercase,
-    "ultimo_segmento": key_last_segment,
-    "nome": key_name,
+    "lowercase_id": key_id_lowercase,
+    "last_segment": key_last_segment,
+    "name": key_name,
 }
 
 # Order of preference when two combinations match equally well: the simplest first.

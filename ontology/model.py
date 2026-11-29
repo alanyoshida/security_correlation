@@ -100,6 +100,14 @@ class Model:
         """True if a node of type_name is accepted by a list of types or mixins."""
         return type_name in self.types and bool(self.types[type_name].accepted_as & set(side))
 
+    def compatible(self, type_name, side):
+        """True if type_name is accepted by the side, or is more general than something it accepts.
+
+        Used for declarations (pattern hops, adapter rules) that may name a parent type."""
+        return type_name in self.types and (
+            self.accepts(side, type_name)
+            or any(p in self.types and type_name in self.types[p].accepted_as for p in side))
+
     def accepted_types(self, side):
         """Every non-mixin type accepted by a list of types or mixins."""
         return sorted({t for name in side for t in self.descendants(name)})
