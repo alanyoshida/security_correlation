@@ -128,7 +128,7 @@ Cada sugestão leva a descrição como documentação. As sugestões de tipo mos
 - Configurações: `cogl.pythonPath` (padrão `${workspaceFolder}/.venv/bin/python`), `cogl.filePatterns`, `cogl.docsUrl`.
 - Ao iniciar, a extensão roda `python -c "import cogl.lsp"`; se falhar, mostra a mensagem com `pip install -e ./cogl[lsp]` e não inicia o cliente.
 - Empacotamento: `npm run package` em `cogl/vscode/`, com `@vscode/vsce`, gera `cogl-<versão>.vsix`, que fica fora do git.
-- **Teste:** os testes automáticos ficam no núcleo do servidor e num cliente LSP de teste em Python, que fala o protocolo de verdade. A extensão em si tem uma verificação manual roteirizada (instalar o `.vsix`, abrir a ontologia, conferir os quatro recursos). Rodar o VS Code em modo de teste automatizado foi descartado: o custo é alto para uma camada que só liga o servidor.
+- **Teste:** os testes automáticos ficam no núcleo do servidor e num cliente LSP de teste em Python, que fala o protocolo de verdade. A extensão tem um roteiro de 12 passos, que `npm test` executa numa cópia do VS Code baixada com `@vscode/test-electron`, pela API do editor. A ideia inicial era só um roteiro manual; a automação entrou na implementação porque a conferência pela tela não estava disponível, e ela pode ser repetida a cada mudança.
 
 ### 9. Ambiente virtual do projeto
 

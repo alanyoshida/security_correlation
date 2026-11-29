@@ -26,10 +26,20 @@ of `mkdocs serve` run in `cogl/`).
 The extension does not register the COGL grammars in Red Hat's YAML extension,
 so an error is never reported twice.
 
+## Automated check
+
+`npm test` (in `cogl/vscode/`, with the project's `.venv` created) downloads a copy
+of VS Code into `.vscode-test/` (out of git) and runs the steps below through the
+editor API, in three runs: the repository with the project's interpreter; the
+repository again with Red Hat's YAML extension installed in that test copy only
+(step 9); and a copy of the ontology folder with an interpreter that lacks cogl
+(step 12). Edits are made in memory and reverted, nothing is saved. Step 11 only
+checks that the command exists, since running it would open a browser. A VS Code
+window opens for a few seconds in each run.
+
 ## Manual check
 
-Run after any change to the extension or the server, with the extension
-installed and the repository open in VS Code. Record the result of each step.
+The same steps by hand, for when the automated check cannot run.
 
 1. Open `ontology/ontology.yaml`. The Problems panel shows no error, and the
    COGL output channel shows the server started.

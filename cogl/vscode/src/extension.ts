@@ -9,6 +9,12 @@ import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } from "vscode-languageclient/node";
 
 let client: LanguageClient | undefined;
+
+// What the extension exposes to other extensions and to its integration test.
+export interface CoglApi {
+  serverStarted: boolean;
+}
+const api: CoglApi = { serverStarted: false };
 let output: vscode.LogOutputChannel;
 
 function settings() {
@@ -66,9 +72,10 @@ async function startClient(context: vscode.ExtensionContext) {
   client = new LanguageClient("cogl", "COGL language server", serverOptions, clientOptions);
   context.subscriptions.push(client);
   await client.start();
+  api.serverStarted = true;
 }
 
-async function validateFolder() {
+async function validateFolder(): Promise<{ code: number; output: string } | undefined> {
   const root = workspaceFolder();
   if (!root) {
     vscode.window.showErrorMessage("COGL: open the project folder first.");
@@ -99,6 +106,7 @@ async function validateFolder() {
   } else {
     vscode.window.showErrorMessage("COGL: the ontology folder has errors; see the COGL output and the Problems panel.");
   }
+  return { code: result.code, output: result.stdout + result.stderr };
 }
 
 async function openDocs() {
@@ -106,7 +114,7 @@ async function openDocs() {
   await vscode.env.openExternal(vscode.Uri.parse(url));
 }
 
-export async function activate(context: vscode.ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext): Promise<CoglApi> {
   output = vscode.window.createOutputChannel("COGL", { log: true });
   context.subscriptions.push(
     output,
@@ -114,6 +122,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("cogl.openDocs", openDocs)
   );
   await startClient(context);
+  return api;
 }
 
 export async function deactivate() {

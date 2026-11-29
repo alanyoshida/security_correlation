@@ -44,8 +44,8 @@
 ## 6. Extensão do VS Code
 
 - [x] 6.1 Criar `cogl/vscode/` (package.json, TypeScript, `vscode-languageclient`, configurações `cogl.pythonPath`, `cogl.filePatterns` e `cogl.docsUrl`) e o script `npm run package`; verificar que gera o `.vsix` e que `cogl/vscode/*.vsix` e `node_modules/` ficam fora do git
-- [ ] 6.2 Implementar a checagem do pacote ausente, com a mensagem de instalação, e os comandos "COGL: validar pasta da ontologia" e "COGL: abrir documentação"; verificar compilando sem erro e com o roteiro da 6.3
-- [ ] 6.3 Escrever o roteiro de verificação manual em `cogl/vscode/README.md` (instalar o `.vsix`, abrir a ontologia, conferir diagnóstico, autocomplete, documentação, definição e os dois comandos, e conferir que o erro não aparece duas vezes com a extensão de YAML) e executá-lo; verificar registrando o resultado de cada passo no PR
+- [x] 6.2 Implementar a checagem do pacote ausente, com a mensagem de instalação, e os comandos "COGL: validar pasta da ontologia" e "COGL: abrir documentação"; verificar compilando sem erro e com o roteiro da 6.3
+- [x] 6.3 Escrever o roteiro de verificação em `cogl/vscode/README.md` (abrir a ontologia, conferir diagnóstico, autocomplete, documentação, definição e os dois comandos, conferir que o erro não aparece duas vezes com a extensão de YAML e o aviso de pacote ausente) e executá-lo; verificar com `npm test`, que roda o roteiro numa cópia do VS Code pela API do editor, com os 12 passos passando
 
 ## 7. Site de documentação
 
