@@ -1,0 +1,19 @@
+# Ensaio da etapa 2 sem cloud: AWS simulada (Moto em modo servidor) e um Neo4j só para o Cartography.
+# Tudo em 127.0.0.1. O Neo4j do ensaio é descartável e separado do grafo do projeto.
+# O LocalStack foi descartado: a versão 2026 exige token de licença até para os serviços gratuitos.
+name: aws-rehearsal
+services:
+  moto:
+    image: motoserver/moto:5.2.5
+    container_name: rehearsal-moto
+    ports:
+      - "127.0.0.1:5000:5000"
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: rehearsal-neo4j
+    ports:
+      - "127.0.0.1:7475:7474"
+      - "127.0.0.1:7688:7687"
+    environment:
+      # Sem senha: o banco é descartável e só escuta em 127.0.0.1.
+      NEO4J_AUTH: none

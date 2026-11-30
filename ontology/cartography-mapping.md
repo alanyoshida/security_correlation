@@ -2,22 +2,24 @@
 
 Liga os rótulos e relações que o Cartography grava no Neo4j aos tipos e relações de `ontology.yaml`. Cobre o que o cenário T1078.004 usa, na AWS, mais Kubernetes e GitHub.
 
-**Origem deste mapeamento**: documentação do esquema do Cartography (docs.cartography.dev), lida em 28/11/2026. Ainda não foi conferido contra um grafo real. A coluna "Conferir" marca o que a documentação não deixou claro e precisa ser verificado depois da primeira sincronização (tarefa 2.2).
+**Origem deste mapeamento**: documentação do esquema do Cartography (docs.cartography.dev), lida em 28/11/2026.
+
+**Ensaio de 29/11/2026**: o Cartography 0.144.0 rodou contra uma AWS simulada (Moto). Os pontos marcados "confirmado no ensaio" foram vistos no grafo que ele gravou (ver `experiments/aws-rehearsal/RELATORIO.md`). Ainda falta conferir contra uma conta real (tarefa 8.6).
 
 ## Tipos
 
 | Tipo da ontologia | Rótulo no Cartography | Chave | Conferir |
 |---|---|---|---|
 | Credential | `AWSAccountAccessKey` | `accesskeyid` | |
-| HumanIdentity | `AWSUser` | ARN | nome da propriedade do ARN |
-| WorkloadIdentity | `AWSRole` | ARN | nome da propriedade do ARN |
-| Identity (genérico) | `AWSPrincipal` | ARN | `AWSUser` e `AWSRole` também carregam este rótulo? |
+| HumanIdentity | `AWSUser` | `arn` (o `id` é igual) | confirmado no ensaio |
+| WorkloadIdentity | `AWSRole` | `arn` (o `id` é igual) | confirmado no ensaio |
+| Identity (genérico) | `AWSPrincipal` | `arn` | confirmado no ensaio: `AWSUser` e `AWSRole` também carregam este rótulo |
 | Scope, nível `scope` | `AWSAccount` | `id` (número da conta) | |
 | Scope, nível `group` | `AWSOrganizationalUnit`, `AWSOrganizationRoot` | | |
 | Scope, nível `organization` | `AWSOrganization` | | |
-| Bucket | `AWSS3Bucket` | | propriedade-chave não confirmada |
+| Bucket | `AWSS3Bucket` | `arn` | confirmado no ensaio: o `id` é o **nome** do bucket, não o ARN |
 | Database | `AWSRDSInstance` | `id` (igual ao ARN) | |
-| VirtualMachine | `AWSEC2Instance` | `instanceid`; também tem `arn` | usar `arn` como chave canônica |
+| VirtualMachine | `AWSEC2Instance` | `arn` (`id` e `instanceid` são o ID da instância) | confirmado no ensaio |
 | Function | `AWSLambda` | `id` (igual ao ARN) | |
 | Cluster | `AWSEKSCluster`, `KubernetesCluster` | `arn`; no Kubernetes, `external_id` guarda o ARN do EKS | |
 | Workload | `KubernetesPod`, `KubernetesContainer` | | **lacuna parcial**, ver abaixo |
@@ -34,9 +36,10 @@ Liga os rótulos e relações que o Cartography grava no Neo4j aos tipos e rela�
 |---|---|---|
 | AUTHENTICATES_AS | `(:AWSAccountAccessKey)-[:OWNED_BY]->(:AWSUser)` | Também existe o inverso `AWS_ACCESS_KEY`. |
 | CAN_ASSUME | `(:AWSPrincipal)-[:STS_ASSUMEROLE_ALLOW]->(:AWSRole)` | |
-| ACCESSES | `(:AWSPrincipal)-[:CAN_READ \| CAN_WRITE \| CAN_QUERY \| CAN_ADMINISTER \| …]->(recurso)` | **Cobertura limitada**, ver abaixo. O nome da relação vira o atributo `nivel`. |
-| LOCATED_IN | `(:AWSAccount)-[:RESOURCE]->(recurso ou identidade)` | Sentido invertido: no Cartography a aresta sai da conta. |
-| CHILD_OF | `(:AWSAccount \| :AWSOrganizationalUnit)-[:PARENT]->(:AWSOrganizationalUnit \| :AWSOrganizationRoot)` | |
+| ACCESSES | `(:AWSPrincipal)-[:CAN_READ \| CAN_WRITE \| CAN_QUERY \| CAN_ADMINISTER \| …]->(recurso)` | **Cobertura limitada**, ver abaixo. O nome da relação **não cabe** em `AccessLevel` (read, write, admin) e precisa de conversão; ver abaixo. |
+| LOCATED_IN | `(:AWSAccount)-[:RESOURCE]->(recurso ou identidade)` | Sentido invertido: no Cartography a aresta sai da conta. Confirmado no ensaio, com um cuidado: `RESOURCE` é contenção genérica e também liga organização, raiz, OU e conta. Só o que sai de `AWSAccount` vira `LOCATED_IN`. |
+| CHILD_OF | `(:AWSAccount \| :AWSOrganizationalUnit \| :AWSOrganizationRoot)-[:PARENT]->(:AWSOrganizationalUnit \| :AWSOrganizationRoot \| :AWSOrganization)` | Confirmado no ensaio: a cadeia vai até `AWSOrganization`. |
+| USES_IDENTITY | `(:AWSEC2Instance \| :AWSLambda)-[:ASSUMES]->(:AWSRole)` | Descoberto no ensaio: vem do instance profile e da role de execução da Lambda. Também existe `STS_ASSUMEROLE_ALLOW` da computação para a role, que não deve virar `CAN_ASSUME`. |
 | RUNS_IMAGE | `(:KubernetesContainer)-[:HAS_IMAGE]->(:AWSECRImage)` | Só para imagens no ECR. |
 | BUILT_FROM | não existe | **lacuna**, ver abaixo |
 | BELONGS_TO | não existe | **lacuna**: planilha |
@@ -46,6 +49,10 @@ Liga os rótulos e relações que o Cartography grava no Neo4j aos tipos e rela�
 Relações auxiliares úteis para a travessia: `(:AWSEKSCluster)-[:MAPS_TO]->(:KubernetesCluster)`, `(:KubernetesNamespace)-[:CONTAINS]->(:KubernetesPod)`, `(:KubernetesPod)-[:CONTAINS]->(:KubernetesContainer)`, `(:GitHubRepository)-[:OWNER]->(:GitHubOrganization)`, `(:AWSEC2Instance)-[:STS_ASSUMEROLE_ALLOW]->(:AWSRole)`.
 
 ## Lacunas e o que fazer com cada uma
+
+**O arquivo de permissões precisa de caminho absoluto.** O padrão de `--permission-relationships-file` é relativo à pasta de onde o Cartography roda. Fora dela, o Cartography só avisa e não cria nenhuma aresta de permissão (visto no ensaio).
+
+**Os níveis não cabem em `AccessLevel`.** O Cartography usa `CAN_READ`, `CAN_WRITE`, `CAN_QUERY`, `CAN_ADMINISTER`, `GET_SECRET`, `CAN_PASS_ROLE`, `CAN_EXECUTE_COMMAND` e `CAN_START_SESSION`. A ontologia aceita só read, write e admin. **Decidido em 29/11/2026: manter `AccessLevel` como está e converter.** `CAN_READ`, `CAN_QUERY` e `GET_SECRET` viram read; `CAN_WRITE` vira write; `CAN_ADMINISTER`, `CAN_PASS_ROLE`, `CAN_EXECUTE_COMMAND`, `CAN_START_SESSION`, `CAN_EXEC` e qualquer outro viram admin. O nome original fica no atributo `rule` da aresta (`cartography:CAN_QUERY`), então o detalhe não se perde.
 
 **ACCESSES cobre pouco por padrão.** O Cartography só cria relações de permissão para o que está no arquivo `permission_relationships.yaml`. O padrão inclui leitura de S3 e mais alguns casos (escrita em S3 e DynamoDB, consulta e administração de RDS, sessão em EC2, leitura de segredos). Para o cenário, o raio de impacto de uma chave fica incompleto sem ampliar esse arquivo (opção `--permission-relationships-file`). É o ponto da tarefa 6.4: comparar com as permissões efetivas do Tenable Cloud Security.
 
@@ -57,7 +64,7 @@ Relações auxiliares úteis para a travessia: `(:AWSEKSCluster)-[:MAPS_TO]->(:K
 
 **RUNS_IMAGE só cobre ECR.** Imagens em outros registries não são ligadas ao container. A propriedade `status_image_sha` do container guarda o digest e permite casar por valor.
 
-**HAS_ADDRESS não é temporal.** O Cartography guarda o IP atual da instância como propriedade, sem `since` e `until`, e não guarda IP de pod. Para um IP em um horário passado, a resolução precisa vir dos logs do SecOps.
+**HAS_ADDRESS não é temporal.** O Cartography guarda o IP atual da instância como propriedade (`privateipaddress`, e no `AWSNetworkInterface` ligado por `NETWORK_INTERFACE`), sem `since` e `until`, e não guarda IP de pod. No ensaio, os nós `AWSEC2PrivateIp` não se ligaram à instância. O nome da VPC só vem com a sincronização de tags (`resourcegroupstaggingapi`). Para um IP em um horário passado, a resolução precisa vir dos logs do SecOps.
 
 **BusinessUnit, Owner, BELONGS_TO e OWNED_BY** vêm da planilha, pela carga da tarefa 3.3.
 
