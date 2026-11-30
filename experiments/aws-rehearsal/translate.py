@@ -9,7 +9,19 @@ Follows ontology/cartography-mapping.md, with what the rehearsal found (see RELA
   - the CAN_* names do not fit the ontology's AccessLevel (read, write, admin): LEVELS_OF
     converts them and the original name goes to the edge's `rule`;
   - the instance's current private IP becomes a NetworkAddress (network = VPC id, through
-    the subnet) with HAS_ADDRESS since the first time Cartography saw it: not temporal.
+    the subnet) with HAS_ADDRESS since the first time Cartography saw it: not temporal;
+  - Kubernetes (when the kubernetes module ran): each KubernetesDeployment becomes a Workload
+    whose key is "<EKS cluster ARN>/namespaces/<ns>/deployments/<name>" (Cartography's id is
+    the Kubernetes UID); RUNS_ON the cluster; USES_IDENTITY through the service account's IRSA
+    role, (:KubernetesServiceAccount)-[:ASSUMES_ROLE]->(:AWSRole); RUNS_IMAGE the container's
+    digest (status_image_id); LOCATED_IN the account of the EKS cluster;
+  - Cartography stores no pod IP at all. HAS_ADDRESS for pods comes from data/pods.json, a
+    snapshot of the Kubernetes API (kubectl get pods -A -o json) standing in for the source
+    that would bring pod IPs in production (SecOps or flow logs), with since and until.
+
+Rehearsal-only shortcut: a kind cluster has no ARN, so it is matched to the simulated EKS
+cluster by name ("kind-eks-pagamentos" -> "eks-pagamentos"). On EKS, Cartography's
+--managed-kubernetes eks links them (external_id holds the ARN).
 
 Then it
   1. checks the translated graph with the graph verifier of cogl (the same checks as `cogl verify`);
@@ -111,7 +123,82 @@ def read():
                           "props": {"name": row["ip"], "value": row["ip"], "network": row["vpc"], "source": SOURCE}}
         edges.append({"from": row["instance"], "relationship": "HAS_ADDRESS", "to": address,
                       "props": {"source": SOURCE, "since": iso(row["since"])}})
+    kubernetes(nodes, edges)
     return list(nodes.values()), edges
+
+
+SYSTEM_NAMESPACES = ("kube-system", "kube-public", "kube-node-lease", "local-path-storage")
+
+
+def kubernetes(nodes, edges):
+    clusters = REHEARSAL.cypher(
+        "MATCH (k:KubernetesCluster) OPTIONAL MATCH (e:AWSEKSCluster) WHERE e.arn = k.external_id "
+        "OR 'kind-' + e.name = k.name OPTIONAL MATCH (a:AWSAccount)-[:RESOURCE]->(e) "
+        "RETURN k.id AS k8s, k.name AS name, e.arn AS arn, a.id AS account, k.firstseen AS since")
+    for c in clusters:
+        if not c["arn"]:
+            continue
+        workloads = {}
+        rows = REHEARSAL.cypher(
+            "MATCH (k:KubernetesCluster {id: $k8s})-[:RESOURCE]->(d:KubernetesDeployment) "
+            "WHERE NOT d.namespace IN $system RETURN d.name AS name, d.namespace AS ns, d.firstseen AS since",
+            k8s=c["k8s"], system=list(SYSTEM_NAMESPACES))
+        for d in rows:
+            wid = f"{c['arn']}/namespaces/{d['ns']}/deployments/{d['name']}"
+            workloads[(d["ns"], d["name"])] = wid
+            nodes[wid] = {"id": wid, "type": "Workload", "props": {"name": d["name"], "cloud_provider": "aws",
+                                                                   "source": SOURCE}}
+            since = iso(d["since"])
+            edges.append({"from": wid, "relationship": "RUNS_ON", "to": c["arn"], "props": {"source": SOURCE, "since": since}})
+            if c["account"]:
+                edges.append({"from": wid, "relationship": "LOCATED_IN", "to": c["account"],
+                              "props": {"source": SOURCE, "since": since}})
+        for row in REHEARSAL.cypher(
+                "MATCH (d:KubernetesDeployment)<-[:WORKLOAD_PARENT]-(p:KubernetesPod)-[:USES_SERVICE_ACCOUNT]->"
+                "(:KubernetesServiceAccount)-[r:ASSUMES_ROLE]->(role:AWSRole) WHERE d.cluster_name = $name "
+                "RETURN DISTINCT d.namespace AS ns, d.name AS name, role.arn AS role, r.firstseen AS since",
+                name=c["name"]):
+            if (row["ns"], row["name"]) in workloads:
+                edges.append({"from": workloads[(row["ns"], row["name"])], "relationship": "USES_IDENTITY",
+                              "to": row["role"], "props": {"source": SOURCE, "since": iso(row["since"])}})
+        for row in REHEARSAL.cypher(
+                "MATCH (d:KubernetesDeployment)<-[:WORKLOAD_PARENT]-(p:KubernetesPod)-[:CONTAINS]->(x:KubernetesContainer) "
+                "WHERE d.cluster_name = $name AND x.status_image_id IS NOT NULL "
+                "RETURN DISTINCT d.namespace AS ns, d.name AS name, x.status_image_id AS digest, x.image AS image, "
+                "x.firstseen AS since", name=c["name"]):
+            if (row["ns"], row["name"]) not in workloads:
+                continue
+            digest = row["digest"].split("@")[-1]
+            nodes.setdefault(digest, {"id": digest, "type": "Image", "props": {
+                "name": row["image"].rsplit(":", 1)[0], "digest": digest, "tag": row["image"].rsplit(":", 1)[-1],
+                "source": SOURCE}})
+            edges.append({"from": workloads[(row["ns"], row["name"])], "relationship": "RUNS_IMAGE", "to": digest,
+                          "props": {"source": SOURCE, "since": iso(row["since"])}})
+        snapshot = HERE / "data" / "pods.json"
+        if snapshot.exists():
+            pod_addresses(json.loads(snapshot.read_text(encoding="utf-8")), c["name"], workloads, nodes, edges)
+
+
+def pod_addresses(pods, cluster, workloads, nodes, edges):
+    """HAS_ADDRESS from a Kubernetes API snapshot: deployment of each pod by its ReplicaSet (name-hash)."""
+    network = f"{cluster}-pods"
+    for p in pods["items"]:
+        meta, status = p["metadata"], p["status"]
+        owners = [o["name"] for o in meta.get("ownerReferences", []) if o["kind"] == "ReplicaSet"]
+        if not status.get("podIP") or not owners:
+            continue
+        deployment = owners[0].rsplit("-", 1)[0]
+        wid = workloads.get((meta["namespace"], deployment))
+        if not wid:
+            continue
+        address = f"{network}/{status['podIP']}"
+        nodes[address] = {"id": address, "type": "NetworkAddress",
+                          "props": {"name": status["podIP"], "value": status["podIP"], "network": network,
+                                    "source": "kubernetes_api"}}
+        props = {"source": "kubernetes_api", "since": meta["creationTimestamp"], "pod": meta["name"]}
+        if meta.get("deletionTimestamp"):
+            props["until"] = meta["deletionTimestamp"]
+        edges.append({"from": wid, "relationship": "HAS_ADDRESS", "to": address, "props": props})
 
 
 def write(model, nodes, edges):
@@ -156,15 +243,18 @@ def main():
                           for r in rows})
         print(f"  {hop['id']:<22} {hop['relationship']:<16} {len(reached)}  {reached}")
 
-    address = next(n["id"] for n in nodes if n["type"] == "NetworkAddress")
     pattern = validate.load_pattern("T1071")
-    result = traverse(REHEARSAL, pattern, [address], at)
-    print(f"\nT1071 from the address {address}:")
-    for hop in pattern["hops"]:
-        rows = result.get(hop["id"], [])
-        reached = sorted({f"{r['node']['id']}" + (f" ({r['edge'].get('level')})" if r["edge"].get("level") else "")
-                          for r in rows})
-        print(f"  {hop['id']:<22} {hop['relationship']:<16} {len(reached)}  {reached}")
+    starts = [n["id"] for n in nodes if n["type"] == "NetworkAddress" and n["props"]["source"] == SOURCE][:1]
+    starts += sorted(e["to"] for e in edges if e["relationship"] == "HAS_ADDRESS"
+                     and "/deployments/api-checkout" in e["from"])[:1]
+    for address in starts:
+        result = traverse(REHEARSAL, pattern, [address], at)
+        print(f"\nT1071 from the address {address}:")
+        for hop in pattern["hops"]:
+            rows = result.get(hop["id"], [])
+            reached = sorted({f"{r['node']['id']}" + (f" ({r['edge'].get('level')})" if r["edge"].get("level") else "")
+                              for r in rows})
+            print(f"  {hop['id']:<22} {hop['relationship']:<16} {len(reached)}  {reached}")
     return 0
 
 

@@ -1,0 +1,54 @@
+# Workloads of the rehearsal cluster, shaped like the synthetic scenario:
+# the api-checkout deployment (3 pods) and a worker, in the namespace apps.
+# The image has an ECR-style name and is loaded into the node by kind (no registry).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apps
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api-checkout
+  namespace: apps
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/api-checkout-role
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-checkout
+  namespace: apps
+  labels: {app: api-checkout}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: api-checkout}}
+  template:
+    metadata:
+      labels: {app: api-checkout}
+    spec:
+      serviceAccountName: api-checkout
+      containers:
+        - name: api
+          image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/api-checkout:1.8.2
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "infinity"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-conciliacao
+  namespace: apps
+  labels: {app: worker-conciliacao}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: worker-conciliacao}}
+  template:
+    metadata:
+      labels: {app: worker-conciliacao}
+    spec:
+      containers:
+        - name: worker
+          image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/worker-conciliacao:2.0.0
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "infinity"]

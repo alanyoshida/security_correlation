@@ -21,8 +21,8 @@ Liga os rótulos e relações que o Cartography grava no Neo4j aos tipos e rela�
 | Database | `AWSRDSInstance` | `id` (igual ao ARN) | |
 | VirtualMachine | `AWSEC2Instance` | `arn` (`id` e `instanceid` são o ID da instância) | confirmado no ensaio |
 | Function | `AWSLambda` | `id` (igual ao ARN) | |
-| Cluster | `AWSEKSCluster`, `KubernetesCluster` | `arn`; no Kubernetes, `external_id` guarda o ARN do EKS | |
-| Workload | `KubernetesPod`, `KubernetesContainer` | | **lacuna parcial**, ver abaixo |
+| Cluster | `AWSEKSCluster`, `KubernetesCluster` | `arn`; no Kubernetes, `external_id` guarda o ARN do EKS | no ensaio com `kind`, `external_id` é o nome do contexto (`kind-eks-pagamentos`); no EKS, a ligação vem com `--managed-kubernetes eks` |
+| Workload | `KubernetesDeployment` (pods ligados por `WORKLOAD_PARENT`, e `KubernetesReplicaSet` por `OWNED_BY`) | composta: `<ARN do cluster EKS>/namespaces/<ns>/deployments/<nome>`; o `id` do Cartography é o UID do Kubernetes | confirmado no ensaio com `kind` |
 | Image | `AWSECRImage` | `digest` | |
 | Repository | `GitHubRepository` | `id` (URL do repositório) | |
 | NetworkAddress | propriedades `privateipaddress` e `publicipaddress` em `AWSEC2Instance`; nós `AWSEC2PrivateIp`, `AWSElasticIPAddress` | | **lacuna**, ver abaixo |
@@ -39,8 +39,9 @@ Liga os rótulos e relações que o Cartography grava no Neo4j aos tipos e rela�
 | ACCESSES | `(:AWSPrincipal)-[:CAN_READ \| CAN_WRITE \| CAN_QUERY \| CAN_ADMINISTER \| …]->(recurso)` | **Cobertura limitada**, ver abaixo. O nome da relação **não cabe** em `AccessLevel` (read, write, admin) e precisa de conversão; ver abaixo. |
 | LOCATED_IN | `(:AWSAccount)-[:RESOURCE]->(recurso ou identidade)` | Sentido invertido: no Cartography a aresta sai da conta. Confirmado no ensaio, com um cuidado: `RESOURCE` é contenção genérica e também liga organização, raiz, OU e conta. Só o que sai de `AWSAccount` vira `LOCATED_IN`. |
 | CHILD_OF | `(:AWSAccount \| :AWSOrganizationalUnit \| :AWSOrganizationRoot)-[:PARENT]->(:AWSOrganizationalUnit \| :AWSOrganizationRoot \| :AWSOrganization)` | Confirmado no ensaio: a cadeia vai até `AWSOrganization`. |
-| USES_IDENTITY | `(:AWSEC2Instance \| :AWSLambda)-[:ASSUMES]->(:AWSRole)` | Descoberto no ensaio: vem do instance profile e da role de execução da Lambda. Também existe `STS_ASSUMEROLE_ALLOW` da computação para a role, que não deve virar `CAN_ASSUME`. |
-| RUNS_IMAGE | `(:KubernetesContainer)-[:HAS_IMAGE]->(:AWSECRImage)` | Só para imagens no ECR. |
+| USES_IDENTITY | `(:AWSEC2Instance \| :AWSLambda)-[:ASSUMES]->(:AWSRole)`; para workload, `(:KubernetesPod)-[:USES_SERVICE_ACCOUNT]->(:KubernetesServiceAccount)-[:ASSUMES_ROLE]->(:AWSRole)` | Descoberto no ensaio: vem do instance profile, da role de execução da Lambda e da anotação IRSA da service account. Também existe `STS_ASSUMEROLE_ALLOW` da computação para a role, que não deve virar `CAN_ASSUME`. |
+| RUNS_IMAGE | `(:KubernetesContainer)-[:HAS_IMAGE]->(:AWSECRImage)` | Só para imagens no ECR. Fora dele, o digest está em `status_image_id` do container (confirmado no ensaio; `status_image_sha` veio vazio). |
+| RUNS_ON | `(:KubernetesPod)-[:WORKLOAD_PARENT]->(:KubernetesDeployment)` e o cluster do Kubernetes | O workload roda no cluster EKS ligado ao `KubernetesCluster`. |
 | BUILT_FROM | não existe | **lacuna**, ver abaixo |
 | BELONGS_TO | não existe | **lacuna**: planilha |
 | OWNED_BY | não existe | **lacuna**: planilha |
@@ -60,11 +61,11 @@ Relações auxiliares úteis para a travessia: `(:AWSEKSCluster)-[:MAPS_TO]->(:K
 
 **BUILT_FROM não existe.** Não há ligação entre imagem e repositório do GitHub. A ponte prevista são as labels OCI de origem gravadas pelo pipeline (tarefa 5.2), carregadas por um adaptador próprio.
 
-**Workload é só pod e container.** A documentação lida não mostrou rótulo para deployment ou statefulset. Se não houver, o agrupamento por workload sai do nome e do namespace do pod. Conferir na tarefa 2.4.
+**Workload: deployment existe, mas o ID é composto.** O ensaio com `kind` mostrou `KubernetesDeployment` e `KubernetesReplicaSet` (corrigindo a leitura da documentação). O `id` deles é o UID do Kubernetes, que muda se o objeto for recriado. Por isso a chave da ontologia é composta do ARN do cluster, do namespace e do nome.
 
-**RUNS_IMAGE só cobre ECR.** Imagens em outros registries não são ligadas ao container. A propriedade `status_image_sha` do container guarda o digest e permite casar por valor.
+**RUNS_IMAGE só cobre ECR.** Imagens em outros registries não são ligadas ao container. A propriedade `status_image_id` do container guarda o digest (no ensaio, `status_image_sha` veio vazio) e permite casar por valor.
 
-**HAS_ADDRESS não é temporal.** O Cartography guarda o IP atual da instância como propriedade (`privateipaddress`, e no `AWSNetworkInterface` ligado por `NETWORK_INTERFACE`), sem `since` e `until`, e não guarda IP de pod. No ensaio, os nós `AWSEC2PrivateIp` não se ligaram à instância. O nome da VPC só vem com a sincronização de tags (`resourcegroupstaggingapi`). Para um IP em um horário passado, a resolução precisa vir dos logs do SecOps.
+**HAS_ADDRESS não é temporal, e o IP de pod não existe.** O Cartography guarda o IP atual da instância como propriedade (`privateipaddress`, e no `AWSNetworkInterface` ligado por `NETWORK_INTERFACE`), sem `since` e `until`. **Do pod, não guarda IP nenhum**, nem o atual (confirmado no ensaio com `kind`). Para o cenário do IP, o vínculo entre IP de pod, horário e workload tem que vir de outra fonte (SecOps, flow logs ou um coletor da API do Kubernetes). No ensaio, os nós `AWSEC2PrivateIp` não se ligaram à instância. O nome da VPC só vem com a sincronização de tags (`resourcegroupstaggingapi`). Para um IP em um horário passado, a resolução precisa vir dos logs do SecOps.
 
 **BusinessUnit, Owner, BELONGS_TO e OWNED_BY** vêm da planilha, pela carga da tarefa 3.3.
 
@@ -79,5 +80,5 @@ Relações auxiliares úteis para a travessia: `(:AWSEKSCluster)-[:MAPS_TO]->(:K
 | hierarchy (CHILD_OF) | coberto, se a conta estiver em uma AWS Organization sincronizada |
 | business_unit (BELONGS_TO) | lacuna, planilha |
 | owner (OWNED_BY) | lacuna, planilha |
-| image (RUNS_IMAGE) | coberto para Kubernetes com ECR |
+| image (RUNS_IMAGE) | coberto para Kubernetes com ECR; fora do ECR, pelo digest do container |
 | repository (BUILT_FROM) | lacuna, labels OCI |

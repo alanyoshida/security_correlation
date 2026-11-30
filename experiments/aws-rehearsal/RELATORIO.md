@@ -120,6 +120,62 @@ O `translate.py` lê o grafo do Cartography, converte os rótulos e as relaçõe
 
 As duas travessias chegaram exatamente ao que o seed criou.
 
+## Kubernetes com `kind`
+
+Na segunda parte, o ensaio subiu um cluster `kind` (Kubernetes 1.34) chamado `eks-pagamentos`, com o `k8s.yaml`:
+
+- o deployment `api-checkout` com 3 pods e uma service account anotada com a role `api-checkout-role` (IRSA);
+- o deployment `worker-conciliacao`;
+- as imagens com nome no padrão do ECR, carregadas direto no nó.
+
+O módulo de Kubernetes do Cartography rodou no mesmo Neo4j, ao lado dos dados da AWS:
+
+```bash
+.venv/bin/python run_cartography.py --neo4j-uri bolt://127.0.0.1:7688 --selected-modules kubernetes --k8s-kubeconfig data/kubeconfig
+```
+
+A sincronização terminou sem erro.
+
+**O que ele grava:**
+- **Deployments.** `KubernetesDeployment` e `KubernetesReplicaSet` existem: o pod se liga ao deployment por `WORKLOAD_PARENT` e ao ReplicaSet por `OWNED_BY`. Isso corrige o mapeamento, que dizia "workload é só pod e container". O `id` do deployment é o UID do Kubernetes, por isso a tradução compõe a chave: ARN do cluster + namespace + nome.
+- **IRSA.** `(:KubernetesServiceAccount)-[:ASSUMES_ROLE]->(:AWSRole)` liga o workload à role da AWS. É mais uma fonte de `USES_IDENTITY`.
+- **Imagem.** O container traz o nome em `image` e o digest em `status_image_id`; `status_image_sha` veio vazio. `HAS_IMAGE` só aparece para imagem baixada de um ECR real, então a tradução liga o workload ao digest do container.
+- **Cluster.** O `KubernetesCluster` do `kind` não tem ARN (`external_id` = `kind-eks-pagamentos`). Num EKS, a ligação com o cluster da AWS vem de `--managed-kubernetes eks`. No ensaio, a tradução liga os dois pelo nome, como um atalho que só vale aqui.
+- **O pod não tem IP no grafo.** O Cartography não guarda o IP do pod, nem o atual. Para o cenário do IP, esse vínculo precisa de outra fonte. O ensaio usou um retrato da API do Kubernetes (`kubectl get pods -A -o json` em `data/pods.json`), com `since` na criação do pod e `until` quando ele está sendo apagado. Esse retrato faz o papel do SecOps ou dos flow logs.
+
+**A tradução com Kubernetes** chegou a 29 nós e 36 arestas, e o `cogl verify` não acusou defeitos.
+
+**T1071 a partir do IP de um pod da `api-checkout`:**
+
+| Salto | Alcançado |
+|---|---|
+| recurso | o workload `.../namespaces/apps/deployments/api-checkout` |
+| escopo e hierarquia | a conta, a OU, a raiz e a organização |
+| cluster | `cluster/eks-pagamentos` |
+| imagem | o digest do container |
+| identidade | `role/api-checkout-role`, pela IRSA |
+| identidades assumíveis | `role/conciliacao-cross-role` |
+| alcance | `db-pagamentos` (read), `comprovantes-pagamentos` (read), `logs-centralizados` (read e write) |
+| repositório | vazio: depende das labels OCI (tarefa 5.2) |
+
+É o mesmo caminho do cenário sintético, agora a partir do que o Cartography grava, mais o retrato dos IPs de pod.
+
+Para repetir a parte de Kubernetes, a partir de `experiments/aws-rehearsal/`:
+
+```bash
+kind create cluster --name eks-pagamentos --kubeconfig data/kubeconfig
+```
+
+Com Docker usando o containerd como armazenamento de imagens, o `kind load docker-image` falha em imagens de várias plataformas ("content digest … not found"). O contorno foi salvar só a imagem `linux/amd64` num arquivo (`docker save --platform linux/amd64`) e carregar com `kind load image-archive`. Depois:
+
+```bash
+KUBECONFIG=data/kubeconfig kubectl apply -f k8s.yaml
+```
+
+```bash
+KUBECONFIG=data/kubeconfig kubectl get pods -A -o json > data/pods.json
+```
+
 ## O que o simulador não cobre
 
 O `run_cartography.py` contorna três lacunas do Moto, todas fora do formato do grafo:
@@ -130,7 +186,7 @@ O `run_cartography.py` contorna três lacunas do Moto, todas fora do formato do 
 
 Ficaram fora do ensaio:
 
-- os módulos de Kubernetes e GitHub (tarefa 8.4);
+- o módulo do GitHub, e com ele a ponte entre imagem e repositório (tarefas 8.4 e 5.2);
 - o Tenable (8.5);
 - o volume real (8.3);
 - o IP com histórico, que o Cartography não guarda;
@@ -143,3 +199,5 @@ Ficaram fora do ensaio:
 3. Na tradução, aplicar as correções do mapeamento: `USES_IDENTITY` a partir de `ASSUMES`, `LOCATED_IN` só a partir da conta, e o nome do bucket fora da chave.
 4. Converter os níveis de permissão para `AccessLevel` como no `translate.py` (decidido: read, write e admin, com o original em `rule`).
 5. Incluir `resourcegroupstaggingapi` nas sincronizações, para ter o nome da VPC e as tags de ambiente.
+6. Rodar o módulo de Kubernetes com `--managed-kubernetes eks`, para ligar o cluster do Kubernetes ao EKS.
+7. Escolher a fonte do IP de pod com horário (SecOps, flow logs ou um coletor da API do Kubernetes): o Cartography não traz IP de pod.
