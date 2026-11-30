@@ -61,8 +61,10 @@ def classify(profile, index, model, thresholds, already_mapped=()):
     result = {"field": profile["field"], "distinct": profile["distinct"], "shape": profile["shape"]}
     if profile["field"] in already_mapped:
         return {**result, "class": ALREADY_MAPPED}
-    ratio = profile["distinct"] / profile["documents"] if profile["documents"] else 0
-    if profile["distinct"] < thresholds["min_distinct"] or ratio < thresholds["min_distinct_ratio"]:
+    # Only the absolute number of distinct values: a ratio to the number of documents would drop
+    # an account field just because each account has many findings. Enumerations that pass this
+    # (severity, status) are left out by the match rate, since their values identify no entity.
+    if profile["distinct"] < thresholds["min_distinct"]:
         return {**result, "class": LOW_CARDINALITY,
                 "reason": f"{profile['distinct']} distinct values in {profile['documents']} documents"}
     measures = measure(profile["values"], index, graph_types(model))

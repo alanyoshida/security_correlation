@@ -195,13 +195,15 @@ class Toolbox:
             loaded = validate.load_pattern(pattern or technique, self.ontology)
         except FileNotFoundError as error:
             raise ToolError(f"no pattern {pattern}; call list_patterns") from error
-        found = investigation.search_facts(self.facts, self.model, loaded, result, proposal=self.proposal)
+        found, totals = investigation.search_facts_with_totals(self.facts, self.model, loaded, result,
+                                                               proposal=self.proposal)
         out, truncated = {}, {}
         cap = LIMITS["facts_per_group"]
         for group, docs in found.items():
             out[group] = [summary(d) for d in docs[:cap]]
-            if len(docs) > cap:
-                truncated[group] = {"total": len(docs), "omitted": len(docs) - cap}
+            total = max(totals.get(group, 0), len(docs))
+            if total > len(out[group]):
+                truncated[group] = {"total": total, "omitted": total - len(out[group])}
         if truncated:
             out["truncated"] = truncated
         return out

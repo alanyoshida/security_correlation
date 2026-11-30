@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from context.stores import StoreError, Facts, Graph
-from context.tools import search_facts, traverse, resolve_observable
+from context.tools import SEVERITY_ORDER, search_facts, search_facts_with_totals, traverse, resolve_observable
 from context.investigate import investigate, report
 from ontology import validate
 
@@ -123,6 +123,17 @@ class Scenario(unittest.TestCase):
     def test_findings_come_sorted_by_severity(self):
         found = search_facts(self.facts, self.model, self.pattern, self.traversal)
         self.assertEqual(found["repository_findings"][0]["vulnerability"]["severity"], "critical")
+
+    def test_limit_keeps_the_most_severe_and_counts_all(self):
+        # The severity order is applied by Elasticsearch, before the limit: with a limit of 1,
+        # the one kept is the most severe, and the total still counts every match.
+        found, totals = search_facts_with_totals(self.facts, self.model, self.pattern, self.traversal, limit=1)
+        everything = search_facts(self.facts, self.model, self.pattern, self.traversal)
+        for group, docs in everything.items():
+            self.assertEqual(totals[group], len(docs), group)
+            self.assertEqual(found[group][:1], docs[:1], group)
+        severities = [d["vulnerability"]["severity"] for d in everything["repository_findings"]]
+        self.assertEqual(severities, sorted(severities, key=lambda s: SEVERITY_ORDER.get(s, 9)))
 
     def test_findings_carry_bu_and_level(self):
         found = search_facts(self.facts, self.model, self.pattern, self.traversal)

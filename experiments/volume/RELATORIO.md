@@ -1,0 +1,139 @@
+# Teste de volume e de correlação dos fatos
+
+Rodado em 29/11/2026, na máquina local (28 núcleos, 46 GB de RAM), com o Neo4j (heap de 2 GB) e o Elasticsearch (heap de 1 GB) do `docker-compose.yml`. O objetivo era medir:
+
+- a carga, a investigação, a descoberta, o portal e o servidor MCP com centenas de vezes mais dados que o cenário sintético;
+- se os fatos (achados, incidentes e riscos) continuam correlacionados certo no Elasticsearch quando há muitos por entidade.
+
+Ao fim de cada execução, a carga normal de `data/synthetic` foi restaurada.
+
+## Como foi feito
+
+O `scale.py` replica o conjunto sintético N vezes. Cada cópia é como outra empresa do mesmo grupo, com:
+
+- contas AWS, organização, IDs de instância EC2 e nomes de bucket S3 próprios;
+- projetos e pastas GCP, redes, nomes de escopo, organização do GitHub, digests de imagem e IDs de fatos próprios.
+
+As unidades de negócio e os donos são compartilhados. Os nomes de VM do GCP se repetem entre projetos, como na vida real. A cópia 0 é idêntica ao original (conferido arquivo a arquivo), então o cenário do IP e o gabarito continuam valendo.
+
+A opção `--findings-factor F` multiplica os achados de cada fonte bruta dentro de cada cópia: os mesmos alvos, com IDs novos.
+
+O `measure.py` gera, carrega com o `context.load` e mede, em cada escala:
+
+- a investigação do cenário do IP, na cópia 0 e na última cópia, e o IP sem rede;
+- as ferramentas do servidor MCP;
+- os endpoints do portal;
+- a descoberta, numa cópia da ontologia e sem gravar nada;
+- a correlação de cada achado contra o gabarito: o alvo certo e a BU.
+
+Os números deste relatório estão em `experiments/volume/results.json`. Para repetir, da raiz do projeto:
+
+```bash
+.venv/bin/python experiments/volume/measure.py --copies 1 10 100 1000 --out experiments/volume/data/results.json
+```
+
+```bash
+.venv/bin/python experiments/volume/measure.py --copies 10 --findings-factor 100 --out experiments/volume/data/results-facts.json
+```
+
+```bash
+.venv/bin/python experiments/volume/show.py experiments/volume/data/results.json
+```
+
+## Volume
+
+| | x1 | x10 | x100 | x1000 |
+|---|---|---|---|---|
+| Nós / arestas no Neo4j | 132 / 236 | 1.156 / 2.260 | 11.812 / 23.302 | 118.012 / 233.002 |
+| Documentos no Elasticsearch | 395 | 3.950 | 39.500 | 395.000 |
+| Carga completa | 1,8 s | 3,4 s | 9,7 s | 84 s |
+| Carga consistente e sem defeitos | sim | sim | sim | sim |
+| Investigação do IP (12 consultas ao grafo e 6 ao Elasticsearch) | 0,11 s | 0,12 s | 0,11 s | 0,12 a 0,16 s |
+| Identidade e alcance certos (cópia 0 e última) | sim | sim | sim | sim |
+| IP sem rede: candidatos | 2 | 20 | 200 | 2.000 (0,2 s) |
+| MCP: `resolve` + `traverse` + `search_facts` | 0,08 s | 0,08 s | 0,08 s | 0,10 s |
+| Portal: busca de entidade | 0,01 s | 0,02 s | 0,06 s | 0,24 s |
+| Portal: vizinhança e travessia | 0,02 e 0,11 s | 0,02 e 0,11 s | 0,02 e 0,13 s | 0,02 e 0,13 s |
+| Portal: defeitos do grafo (`cogl verify`) | 0,07 s | 0,24 s | 1,2 s | **12,3 s** |
+| Descoberta | 1,3 s | 1,5 s | 5,3 s | **38 s** (359 MB de pico) |
+| Memória do processo (pico) | 73 MB | 82 MB | 210 MB | 1,7 GB |
+| Propostas da descoberta | 7 | 7 | 7 | 7 |
+
+O que parte de uma entidade não cresce com o grafo: a investigação, as ferramentas do MCP, a vizinhança e a travessia do portal.
+
+Crescem com o total:
+
+- a carga, que é linear;
+- a descoberta;
+- os defeitos do grafo, que leem o grafo inteiro para a memória;
+- a busca de entidade, que faz `CONTAINS` sem índice de texto.
+
+## Fatos: correlação no Elasticsearch
+
+| | x1 | x10 | x100 | x1000 | x10 com 100 achados por original |
+|---|---|---|---|---|---|
+| Achados no índice | 168 | 1.680 | 16.800 | 168.000 | 168.000 (cerca de 140 por recurso) |
+| Com o alvo certo | 168 | 1.560 | 15.600 | 156.000 | 156.000 |
+| Com o alvo errado | 0 | 0 | 0 | 0 | 0 |
+| Sem alvo | 0 | 120 (7,1%) | 1.200 | 12.000 | 12.000 |
+| Com BU | 161 | 1.560 | 15.600 | 156.000 | 156.000 |
+| Agregação dos abertos por BU | 3 ms | 3 ms | 3 ms | 4 ms | 4 ms |
+| Ler o índice inteiro | 0,02 s | 0,05 s | 0,6 s | 5,8 s | 8,1 s |
+
+Nenhum achado ganhou alvo errado. Os achados sem alvo são todos de VM do GCP (ver o primeiro problema abaixo). Os abertos por BU, no teste denso: Pagamentos 79.000, Logística 18.000, Analytics 15.000, sem BU 11.000, Corporativo 3.000, Plataforma 1.000.
+
+## Problemas encontrados
+
+### 1. A correlação por nome de VM quebra com muitos projetos
+
+O adaptador `tenable_vm` liga o achado à VM pelo último segmento do ID (`asset.cloud.instance_id`), sem conta nem projeto. Na AWS, o ID de instância é único, mas no GCP o nome da VM só é único dentro do projeto. Com o mesmo nome em mais de um projeto, o adaptador recusa adivinhar: ele marca o valor como ambíguo e deixa o achado sem alvo. Isso está certo, mas a correlação cai.
+
+O efeito foi 7,1% dos achados sem alvo, incluindo os da cópia 0.
+
+A COGL não tem como dizer "desambigue pela conta ou pelo projeto do documento". **Proposta:** acrescentar ao adaptador algo como `scope_field: cloud.account.id`, que restringe os candidatos aos que estão naquele escopo. É uma mudança da linguagem e merece uma change própria.
+
+### 2. `search_facts` podia deixar de fora os achados mais graves (corrigido)
+
+A busca pedia ao Elasticsearch os **200 mais recentes** de cada grupo e só depois ordena por gravidade e corta em 50. Com 1.400 achados num repositório, um crítico mais antigo pode nem entrar nos 200, e o agente veria os 50 mais graves entre os mais recentes. Além disso, o "total" que o MCP informa é esse teto de 200, não o total real.
+
+No teste denso, todos os grupos bateram no teto.
+
+**Correção** (em `context/tools.py` e `context/toolbox.py`):
+- o próprio Elasticsearch ordena por gravidade, depois pela data mais recente, antes do limite. A ordem vem de um script de ordenação sobre `vulnerability.severity`, então a carga não mudou;
+- a busca pede `track_total_hits`, e o MCP informa o total real: no teste denso, 1.400 achados no repositório, em vez de 200.
+
+O teste `test_limit_keeps_the_most_severe_and_counts_all` confere que, com limite 1, o achado que fica é o mais grave e o total conta todos.
+
+### 3. A descoberta descartava mapeamentos quando há muitos fatos por entidade (corrigido)
+
+O limite `min_distinct_ratio: 0.05` (valores distintos divididos por documentos) depende do volume. Com 100 achados por recurso, o campo de conta continua com os mesmos valores distintos, mas fica abaixo de 5% e é tratado como de baixa cardinalidade. A descoberta caiu de 7 para 3 propostas: sumiram os 2 mapeamentos de conta e as 2 regras `LOCATED_IN` que dependem deles.
+
+Com dados reais, em que cada conta tem milhares de achados, isso esconderia justamente os mapeamentos de conta.
+
+**Correção:** saiu o `min_distinct_ratio` e ficou só o mínimo absoluto (`min_distinct: 3`), em `discovery/mappings.py` e `discovery/thresholds.yaml`. As enumerações que passam desse mínimo, como gravidade e estado, continuam de fora pela taxa de casamento, porque os valores delas não identificam entidade nenhuma. As armadilhas do gabarito da descoberta continuam classificadas como antes.
+
+Rodando de novo o teste denso, a descoberta voltou a 7 propostas: 4 mapeamentos, 2 regras e 1 relação nova, tanto em x1 quanto em x10 com 100 achados por original.
+
+### 4. A carga mandava cada índice numa requisição só (corrigido)
+
+Com 1.000 cópias, a carga dos achados (168.000 documentos numa única requisição `_bulk`) passou do limite do Elasticsearch, e a conexão caiu ("Broken pipe").
+
+`Facts.bulk_write` (em `context/stores.py`) passou a enviar em lotes de até 10 MB, pedindo `refresh` só no último. Com isso, a escala de 1.000 carregou em 84 s. As suítes da carga e do cenário continuam passando.
+
+### 5. Defeitos do grafo e descoberta ficam lentos com o grafo grande
+
+O endpoint de defeitos do portal leva 12 s com 118 mil nós, porque lê o grafo inteiro a cada chamada. A descoberta leva 38 s. No teste denso, ela leva 17 s (antes da correção do terceiro problema, 15 s, medindo menos campos). Para o portal, o caminho é calcular os defeitos como trabalho em segundo plano depois de cada carga e guardar o resultado.
+
+### 6. Listas sem limite
+
+O IP sem rede devolve 2.000 candidatos na escala de 1.000. O MCP corta pelo tamanho da resposta (200 KB), mas o endpoint de travessia do portal devolve todos. Vale limitar e informar o total, como já é feito com os fatos e os saltos.
+
+### 7. Memória da carga
+
+A carga monta tudo em memória antes de gravar: 1,7 GB de pico na escala de 1.000. Para volumes dez vezes maiores, a carga precisa ler e gravar por fonte, em fluxo.
+
+## O que não foi medido
+
+- Consultas em paralelo: todas as medidas são de uma chamada por vez.
+- Disco e tamanho dos índices.
+- A distribuição real dos dados. As cópias repetem a forma do cenário sintético, e a conta real deve ter outra proporção entre recursos, identidades e fatos.

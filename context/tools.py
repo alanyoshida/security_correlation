@@ -110,18 +110,32 @@ def trial_filter(facts, index, proposal):
     return filters, exclude
 
 
+# Findings are sorted by severity in Elasticsearch itself, so the limit keeps the most severe ones
+# (and, among equals, the most recent), not the most recent ones of any severity.
+SEVERITY_SORT = {"_script": {"type": "number", "order": "asc", "script": {
+    "lang": "painless",
+    "params": {"order": SEVERITY_ORDER},
+    "source": "def v = doc['vulnerability.severity']; "
+              "return v.size() == 0 ? 9 : params.order.getOrDefault(v.value, 9);"}}}
+
+
 def search_facts(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None):
     """Searches the facts linked to the IDs found in the traversal.
 
     Elasticsearch only receives filters by ID: the correlation already happened in the graph.
     Facts under trial only show up with the ID of their proposal.
-    Returns {fact id: [documents]}, findings sorted by severity.
+    Returns {fact id: [documents]}, findings sorted by severity, then most recent first.
     """
-    result = {}
+    return search_facts_with_totals(facts, model, pattern, traversal, only_open, limit, proposal)[0]
+
+
+def search_facts_with_totals(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None):
+    """Like search_facts, plus {fact id: real number of matching documents}, beyond the limit."""
+    result, totals = {}, {}
     for fact in pattern.get("facts") or []:
         ids = sorted({l["node"]["id"] for l in traversal.get(fact["target"], [])})
         if not ids:
-            result[fact["id"]] = []
+            result[fact["id"]], totals[fact["id"]] = [], 0
             continue
         root = model.root(fact["from"])
         subtypes = model.descendants(fact["from"])
@@ -130,13 +144,13 @@ def search_facts(facts, model, pattern, traversal, only_open=True, limit=200, pr
         filters = [{"terms": {"context.target.id": ids}}, {"terms": {"context.type": subtypes}}, *trial]
         if only_open and root == "Finding":
             filters.append({"term": {"context.state": "open"}})
-        response = facts.search(index, {
-            "size": limit, "query": {"bool": {"filter": filters, "must_not": exclude}},
-            "sort": [{"@timestamp": "desc"}, {"context.id": "asc"}],
-        })
-        docs = [h["_source"] for h in response["hits"]["hits"]]
+        sort = [{"@timestamp": "desc"}, {"context.id": "asc"}]
         if root == "Finding":
-            docs.sort(key=lambda d: (SEVERITY_ORDER.get(d["vulnerability"]["severity"], 9),
-                                     d["context"]["id"]))
-        result[fact["id"]] = docs
-    return result
+            sort.insert(0, SEVERITY_SORT)
+        response = facts.search(index, {
+            "size": limit, "track_total_hits": True,
+            "query": {"bool": {"filter": filters, "must_not": exclude}}, "sort": sort,
+        })
+        result[fact["id"]] = [h["_source"] for h in response["hits"]["hits"]]
+        totals[fact["id"]] = response["hits"]["total"]["value"]
+    return result, totals

@@ -1,0 +1,668 @@
+[
+ {
+  "copies": 1,
+  "findings_factor": 1,
+  "generated": {
+   "copies": 1,
+   "findings_factor": 1,
+   "nodes": 122,
+   "edges": 152,
+   "raw": {
+    "compute_inventory": 14,
+    "snyk": 63,
+    "source_x": 36,
+    "tenable_cs": 44,
+    "tenable_vm": 61
+   },
+   "incidents": 4,
+   "risks": 5,
+   "spreadsheet_rows": 10
+  },
+  "generate_seconds": 0.009,
+  "load": {
+   "seconds": 1.777,
+   "consistent": true,
+   "neo4j": {
+    "nodes": 132,
+    "edges": 236
+   },
+   "elasticsearch": {
+    "findings": 168,
+    "incidents": 4,
+    "risks": 5,
+    "raw-compute_inventory": 14,
+    "raw-snyk": 63,
+    "raw-source_x": 36,
+    "raw-tenable_cs": 44,
+    "raw-tenable_vm": 61
+   },
+   "defects": {},
+   "peak_mb_before": 33.0,
+   "peak_mb_after": 36.6
+  },
+  "investigation": {
+   "copy_0": {
+    "seconds": 0.108,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "ambiguous_ip": {
+    "seconds": 0.049,
+    "candidates": 2
+   }
+  },
+  "mcp_tools": {
+   "resolve_observable": 0.003,
+   "traverse": 0.045,
+   "search_facts": 0.03,
+   "response_kb": 7.6,
+   "truncated": {}
+  },
+  "portal": {
+   "search": {
+    "seconds": 0.01,
+    "status": 200,
+    "found": 7
+   },
+   "neighbors": {
+    "seconds": 0.016,
+    "status": 200
+   },
+   "traversal": {
+    "seconds": 0.113,
+    "status": 200
+   },
+   "defects": {
+    "seconds": 0.07,
+    "status": 200,
+    "nodes": 132,
+    "edges": 236,
+    "summary": {}
+   }
+  },
+  "facts": {
+   "findings_in_index": 168,
+   "expected": 168,
+   "read_all_seconds": 0.02,
+   "target_right": 168,
+   "target_wrong": 0,
+   "without_target": 0,
+   "accuracy": 1.0,
+   "with_business_unit": 161,
+   "aggregation_seconds": 0.003,
+   "open_by_bu": {
+    "Pagamentos": 79,
+    "Analytics": 19,
+    "Logística": 18,
+    "(sem BU)": 7,
+    "Corporativo": 3,
+    "Plataforma": 1
+   }
+  },
+  "discovery": {
+   "seconds": 1.33,
+   "proposals": 7,
+   "by_kind": {
+    "new_relationship": 1,
+    "mapping": 4,
+    "rule": 2
+   },
+   "measures": {
+    "seconds": 1.33,
+    "peak_memory_mb": 0.7
+   }
+  },
+  "peak_mb": 73.2
+ },
+ {
+  "copies": 10,
+  "findings_factor": 1,
+  "generated": {
+   "copies": 10,
+   "findings_factor": 1,
+   "nodes": 1146,
+   "edges": 1519,
+   "raw": {
+    "compute_inventory": 140,
+    "snyk": 630,
+    "source_x": 360,
+    "tenable_cs": 440,
+    "tenable_vm": 610
+   },
+   "incidents": 40,
+   "risks": 50,
+   "spreadsheet_rows": 91
+  },
+  "generate_seconds": 0.479,
+  "load": {
+   "seconds": 3.352,
+   "consistent": true,
+   "neo4j": {
+    "nodes": 1156,
+    "edges": 2260
+   },
+   "elasticsearch": {
+    "findings": 1680,
+    "incidents": 40,
+    "risks": 50,
+    "raw-compute_inventory": 140,
+    "raw-snyk": 630,
+    "raw-source_x": 360,
+    "raw-tenable_cs": 440,
+    "raw-tenable_vm": 610
+   },
+   "defects": {},
+   "peak_mb_before": 39.7,
+   "peak_mb_after": 51.1
+  },
+  "investigation": {
+   "copy_0": {
+    "seconds": 0.129,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "copy_9": {
+    "seconds": 0.115,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "ambiguous_ip": {
+    "seconds": 0.059,
+    "candidates": 20
+   }
+  },
+  "mcp_tools": {
+   "resolve_observable": 0.003,
+   "traverse": 0.045,
+   "search_facts": 0.027,
+   "response_kb": 17.1,
+   "truncated": {}
+  },
+  "portal": {
+   "search": {
+    "seconds": 0.015,
+    "status": 200,
+    "found": 20
+   },
+   "neighbors": {
+    "seconds": 0.021,
+    "status": 200
+   },
+   "traversal": {
+    "seconds": 0.11,
+    "status": 200
+   },
+   "defects": {
+    "seconds": 0.244,
+    "status": 200,
+    "nodes": 1156,
+    "edges": 2260,
+    "summary": {}
+   }
+  },
+  "facts": {
+   "findings_in_index": 1680,
+   "expected": 1680,
+   "read_all_seconds": 0.05,
+   "target_right": 1560,
+   "target_wrong": 0,
+   "without_target": 120,
+   "accuracy": 1.0,
+   "with_business_unit": 1560,
+   "aggregation_seconds": 0.003,
+   "open_by_bu": {
+    "Pagamentos": 790,
+    "Logística": 180,
+    "Analytics": 150,
+    "(sem BU)": 110,
+    "Corporativo": 30,
+    "Plataforma": 10
+   }
+  },
+  "discovery": {
+   "seconds": 1.49,
+   "proposals": 7,
+   "by_kind": {
+    "new_relationship": 1,
+    "mapping": 4,
+    "rule": 2
+   },
+   "measures": {
+    "seconds": 1.49,
+    "peak_memory_mb": 4.4
+   }
+  },
+  "peak_mb": 82.3
+ },
+ {
+  "copies": 10,
+  "findings_factor": 100,
+  "generated": {
+   "copies": 10,
+   "findings_factor": 100,
+   "nodes": 1182,
+   "edges": 1519,
+   "raw": {
+    "compute_inventory": 140,
+    "snyk": 63000,
+    "source_x": 360,
+    "tenable_cs": 44000,
+    "tenable_vm": 61000
+   },
+   "incidents": 40,
+   "risks": 50,
+   "spreadsheet_rows": 91
+  },
+  "generate_seconds": 3.032,
+  "load": {
+   "seconds": 30.416,
+   "consistent": true,
+   "neo4j": {
+    "nodes": 1192,
+    "edges": 2332
+   },
+   "elasticsearch": {
+    "findings": 168000,
+    "incidents": 40,
+    "risks": 50,
+    "raw-compute_inventory": 140,
+    "raw-snyk": 63000,
+    "raw-source_x": 360,
+    "raw-tenable_cs": 44000,
+    "raw-tenable_vm": 61000
+   },
+   "defects": {},
+   "peak_mb_before": 550.1,
+   "peak_mb_after": 922.5
+  },
+  "investigation": {
+   "copy_0": {
+    "seconds": 0.164,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "copy_9": {
+    "seconds": 0.142,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "ambiguous_ip": {
+    "seconds": 0.073,
+    "candidates": 20
+   }
+  },
+  "mcp_tools": {
+   "resolve_observable": 0.003,
+   "traverse": 0.049,
+   "search_facts": 0.05,
+   "response_kb": 70.1,
+   "truncated": {
+    "resource_findings": {
+     "total": 200,
+     "omitted": 150
+    },
+    "image_findings": {
+     "total": 200,
+     "omitted": 150
+    },
+    "repository_findings": {
+     "total": 200,
+     "omitted": 150
+    },
+    "reach_findings": {
+     "total": 200,
+     "omitted": 150
+    }
+   }
+  },
+  "portal": {
+   "search": {
+    "seconds": 0.015,
+    "status": 200,
+    "found": 20
+   },
+   "neighbors": {
+    "seconds": 0.017,
+    "status": 200
+   },
+   "traversal": {
+    "seconds": 0.166,
+    "status": 200
+   },
+   "defects": {
+    "seconds": 0.206,
+    "status": 200,
+    "nodes": 1192,
+    "edges": 2332,
+    "summary": {}
+   }
+  },
+  "facts": {
+   "findings_in_index": 168000,
+   "expected": 168000,
+   "read_all_seconds": 8.05,
+   "target_right": 156000,
+   "target_wrong": 0,
+   "without_target": 12000,
+   "accuracy": 1.0,
+   "with_business_unit": 156000,
+   "aggregation_seconds": 0.004,
+   "open_by_bu": {
+    "Pagamentos": 79000,
+    "Logística": 18000,
+    "Analytics": 15000,
+    "(sem BU)": 11000,
+    "Corporativo": 3000,
+    "Plataforma": 1000
+   }
+  },
+  "discovery": {
+   "seconds": 15.38,
+   "proposals": 3,
+   "by_kind": {
+    "new_relationship": 1,
+    "mapping": 2
+   },
+   "measures": {
+    "seconds": 15.32,
+    "peak_memory_mb": 199.5
+   }
+  },
+  "peak_mb": 922.5
+ },
+ {
+  "copies": 100,
+  "findings_factor": 1,
+  "generated": {
+   "copies": 100,
+   "findings_factor": 1,
+   "nodes": 11802,
+   "edges": 15199,
+   "raw": {
+    "compute_inventory": 1400,
+    "snyk": 6300,
+    "source_x": 3600,
+    "tenable_cs": 4400,
+    "tenable_vm": 6100
+   },
+   "incidents": 400,
+   "risks": 500,
+   "spreadsheet_rows": 901
+  },
+  "generate_seconds": 5.403,
+  "load": {
+   "seconds": 9.698,
+   "consistent": true,
+   "neo4j": {
+    "nodes": 11812,
+    "edges": 23302
+   },
+   "elasticsearch": {
+    "findings": 16800,
+    "incidents": 400,
+    "risks": 500,
+    "raw-compute_inventory": 1400,
+    "raw-snyk": 6300,
+    "raw-source_x": 3600,
+    "raw-tenable_cs": 4400,
+    "raw-tenable_vm": 6100
+   },
+   "defects": {},
+   "peak_mb_before": 106.3,
+   "peak_mb_after": 210.1
+  },
+  "investigation": {
+   "copy_0": {
+    "seconds": 0.108,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "copy_99": {
+    "seconds": 0.112,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "ambiguous_ip": {
+    "seconds": 0.073,
+    "candidates": 200
+   }
+  },
+  "mcp_tools": {
+   "resolve_observable": 0.003,
+   "traverse": 0.041,
+   "search_facts": 0.034,
+   "response_kb": 20.2,
+   "truncated": {
+    "business_unit_risks": {
+     "total": 200,
+     "omitted": 150
+    }
+   }
+  },
+  "portal": {
+   "search": {
+    "seconds": 0.055,
+    "status": 200,
+    "found": 20
+   },
+   "neighbors": {
+    "seconds": 0.018,
+    "status": 200
+   },
+   "traversal": {
+    "seconds": 0.127,
+    "status": 200
+   },
+   "defects": {
+    "seconds": 1.239,
+    "status": 200,
+    "nodes": 11812,
+    "edges": 23302,
+    "summary": {}
+   }
+  },
+  "facts": {
+   "findings_in_index": 16800,
+   "expected": 16800,
+   "read_all_seconds": 0.56,
+   "target_right": 15600,
+   "target_wrong": 0,
+   "without_target": 1200,
+   "accuracy": 1.0,
+   "with_business_unit": 15600,
+   "aggregation_seconds": 0.003,
+   "open_by_bu": {
+    "Pagamentos": 7900,
+    "Logística": 1800,
+    "Analytics": 1500,
+    "(sem BU)": 1100,
+    "Corporativo": 300,
+    "Plataforma": 100
+   }
+  },
+  "discovery": {
+   "seconds": 5.26,
+   "proposals": 7,
+   "by_kind": {
+    "new_relationship": 1,
+    "mapping": 4,
+    "rule": 2
+   },
+   "measures": {
+    "seconds": 5.24,
+    "peak_memory_mb": 38.6
+   }
+  },
+  "peak_mb": 210.1
+ },
+ {
+  "copies": 1000,
+  "findings_factor": 1,
+  "generated": {
+   "copies": 1000,
+   "findings_factor": 1,
+   "nodes": 118002,
+   "edges": 151999,
+   "raw": {
+    "compute_inventory": 14000,
+    "snyk": 63000,
+    "source_x": 36000,
+    "tenable_cs": 44000,
+    "tenable_vm": 61000
+   },
+   "incidents": 4000,
+   "risks": 5000,
+   "spreadsheet_rows": 9001
+  },
+  "generate_seconds": 53.116,
+  "load": {
+   "seconds": 83.613,
+   "consistent": true,
+   "neo4j": {
+    "nodes": 118012,
+    "edges": 233002
+   },
+   "elasticsearch": {
+    "findings": 168000,
+    "incidents": 4000,
+    "risks": 5000,
+    "raw-compute_inventory": 14000,
+    "raw-snyk": 63000,
+    "raw-source_x": 36000,
+    "raw-tenable_cs": 44000,
+    "raw-tenable_vm": 61000
+   },
+   "defects": {},
+   "peak_mb_before": 774.5,
+   "peak_mb_after": 1664.9
+  },
+  "investigation": {
+   "copy_0": {
+    "seconds": 0.155,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "copy_999": {
+    "seconds": 0.117,
+    "queries": {
+     "graph": 12,
+     "elasticsearch": 6
+    },
+    "identity_ok": true,
+    "reach_ok": true,
+    "candidates": 1
+   },
+   "ambiguous_ip": {
+    "seconds": 0.204,
+    "candidates": 2000
+   }
+  },
+  "mcp_tools": {
+   "resolve_observable": 0.007,
+   "traverse": 0.051,
+   "search_facts": 0.044,
+   "response_kb": 20.2,
+   "truncated": {
+    "business_unit_risks": {
+     "total": 200,
+     "omitted": 150
+    }
+   }
+  },
+  "portal": {
+   "search": {
+    "seconds": 0.238,
+    "status": 200,
+    "found": 20
+   },
+   "neighbors": {
+    "seconds": 0.017,
+    "status": 200
+   },
+   "traversal": {
+    "seconds": 0.127,
+    "status": 200
+   },
+   "defects": {
+    "seconds": 12.269,
+    "status": 200,
+    "nodes": 118012,
+    "edges": 233002,
+    "summary": {}
+   }
+  },
+  "facts": {
+   "findings_in_index": 168000,
+   "expected": 168000,
+   "read_all_seconds": 5.75,
+   "target_right": 156000,
+   "target_wrong": 0,
+   "without_target": 12000,
+   "accuracy": 1.0,
+   "with_business_unit": 156000,
+   "aggregation_seconds": 0.004,
+   "open_by_bu": {
+    "Pagamentos": 79000,
+    "Logística": 18000,
+    "Analytics": 15000,
+    "(sem BU)": 11000,
+    "Corporativo": 3000,
+    "Plataforma": 1000
+   }
+  },
+  "discovery": {
+   "seconds": 38.32,
+   "proposals": 7,
+   "by_kind": {
+    "new_relationship": 1,
+    "mapping": 4,
+    "rule": 2
+   },
+   "measures": {
+    "seconds": 38.2,
+    "peak_memory_mb": 358.8
+   }
+  },
+  "peak_mb": 1664.9
+ }
+]
