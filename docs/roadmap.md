@@ -58,7 +58,7 @@ Os caminhos de ataque vão da internet ao pote de ouro, passando por recursos co
 **De onde veio:** na triagem com o modelo real, o agente apontou que a ontologia não tem exposição nem o que é mais importante proteger.
 
 ### R2. Arquivar a change da triagem e publicar o branch
-**Estado:** planejado · **Tamanho:** P
+**Estado:** concluído em 2026-12-01 · **Tamanho:** P
 
 - **Arquivar:** a change `triage-and-pattern-assistant` está implementada (24 de 24 tarefas) e falta arquivá-la, o que leva as specs `triage-assistant` e `pattern-assistant` para `openspec/specs/`.
 - **Publicar:** o branch `triage-and-pattern-assistant` e os commits `ee7b12a` e `1c4f654` do `master` ainda não estão no GitHub.
