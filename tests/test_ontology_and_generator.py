@@ -134,7 +134,7 @@ class Generator(unittest.TestCase):
 
     def test_adapters_rebuild_the_findings(self):
         """The raw sources, passed through the adapters, return to the canonical format with no difference."""
-        index = EntityIndex.from_file(self.graph["nodes"], self.model)
+        index = EntityIndex.from_file(self.graph["nodes"], self.model, self.graph["edges"])
         obtained = {}
         for source, ad in validate.load_adapters().items():
             raw = json.loads((self.a / "raw" / f"{source}.json").read_text(encoding="utf-8"))
@@ -148,7 +148,7 @@ class Generator(unittest.TestCase):
 
     def test_uses_identity_comes_from_the_inventory(self):
         self.assertFalse([a for a in self.graph["edges"] if a["relationship"] == "USES_IDENTITY"])
-        index = EntityIndex.from_file(self.graph["nodes"], self.model)
+        index = EntityIndex.from_file(self.graph["nodes"], self.model, self.graph["edges"])
         raw = json.loads((self.a / "raw" / "compute_inventory.json").read_text(encoding="utf-8"))
         ad = validate.load_adapters()["compute_inventory"]
         _, edges, pending = adapt.apply(ad, raw, index, self.model.version)

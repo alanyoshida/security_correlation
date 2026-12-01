@@ -92,6 +92,16 @@ O efeito foi 7,1% dos achados sem alvo, incluindo os da cópia 0.
 
 A COGL não tem como dizer "desambigue pela conta ou pelo projeto do documento". **Proposta:** acrescentar ao adaptador algo como `scope_field: cloud.account.id`, que restringe os candidatos aos que estão naquele escopo. É uma mudança da linguagem e merece uma change própria.
 
+**Corrigido em 2026-12-01** (`openspec/changes/adapter-scope-field`, roadmap R3). A entidade do adaptador ganhou `scope` (o campo do documento com a conta ou o projeto), e o `tenable_vm` declara `scope: {field: cloud.account.id, value: identity, key: last_segment}`. Medida de novo na escala de 10 (`data/results-scope.json`):
+
+| | Antes | Depois |
+|---|---|---|
+| Achados com o alvo certo | 1.560 | 1.680 |
+| Sem alvo | 120 (7,1%) | 0 |
+| Com o alvo errado | 0 | 0 |
+
+A mesma medida achou um problema no gerador de escala: os IDs dos fluxos de rede, novos, não eram renomeados por cópia, e a carga dava inconsistente. `scale.py` passou a renomeá-los, e a carga da escala de 10 voltou a fechar.
+
 ### 2. `search_facts` podia deixar de fora os achados mais graves (corrigido)
 
 A busca pedia ao Elasticsearch os **200 mais recentes** de cada grupo e só depois ordena por gravidade e corta em 50. Com 1.400 achados num repositório, um crítico mais antigo pode nem entrar nos 200, e o agente veria os 50 mais graves entre os mais recentes. Além disso, o "total" que o MCP informa é esse teto de 200, não o total real.

@@ -138,3 +138,10 @@ class InTheInvestigation(unittest.TestCase):
             "term": {"context.target.id": self.f["c2"]["resource"]}}})
         self.assertEqual((r["returned"], r["total"], r["omitted"]), (2, 4, 2))
         self.assertIn("dst_ip", r["documents"][0]["flow"])
+        # The flow fields are keywords: they aggregate (found with the real model, which tried it).
+        by_destination = box.run("search_facts_query", {"index": "flows", "size": 0, "query": None, "aggs": {
+            "to": {"terms": {"field": "destination.id", "size": 10}},
+            "ip": {"terms": {"field": "flow.dst_ip", "size": 10}}}})
+        counts = {b["key"]: b["count"] for b in by_destination["aggregations"]["to"]["buckets"]}
+        self.assertEqual(counts[self.f["c2"]["destination"]], self.f["c2"]["flows"])
+        self.assertIn("203.0.113.50", [b["key"] for b in by_destination["aggregations"]["ip"]["buckets"]])

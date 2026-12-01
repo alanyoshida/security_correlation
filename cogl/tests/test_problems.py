@@ -72,6 +72,24 @@ class Located(unittest.TestCase):
         adapter["fact"]["target"] = ["machine", "nowhere"]
         self.assert_located(adapter, checks.validate_adapter(m, adapter, "tenable_vm.yaml"))
 
+    def test_adapter_scope(self):
+        m = model.load(EXAMPLE)
+        adapter = yaml.safe_load((EXAMPLE / "adapters" / "tenable_vm.yaml").read_text(encoding="utf-8"))
+        adapter["entities"]["machine"]["scope"] = {"field": "cloud.account.id", "value": "identity", "key": "last_segment"}
+        self.assertEqual(checks.validate_adapter(m, adapter, "tenable_vm.yaml"), [])
+        bad = copy.deepcopy(adapter)
+        bad["entities"]["machine"]["scope"].update(value="nope", key="arn_suffix")
+        found = [str(p) for p in checks.validate_adapter(m, bad, "tenable_vm.yaml")]
+        self.assertTrue(any("unknown value normalization nope in scope" in p for p in found), found)
+        self.assertTrue(any("unknown key normalization arn_suffix in scope" in p for p in found), found)
+        self.assert_located(bad, checks.validate_adapter(m, bad, "tenable_vm.yaml"))
+        image = copy.deepcopy(adapter)  # an Image is not LOCATED_IN anything
+        image["entities"]["image"]["scope"] = {"field": "cloud.account.id", "value": "identity", "key": "last_segment"}
+        self.assertTrue(any("cannot be LOCATED_IN" in str(p) for p in checks.validate_adapter(m, image, "tenable_vm.yaml")))
+        missing = copy.deepcopy(adapter)
+        del missing["entities"]["machine"]["scope"]["key"]
+        self.assertTrue(checks.validate_adapter(m, missing, "tenable_vm.yaml"))
+
     def test_yaml_error_has_a_line(self):
         _, found = language.check_text("types:\n  Zone: [\n")
         self.assertEqual(found[0].target, "document")

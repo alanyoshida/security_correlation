@@ -8,6 +8,11 @@ entities:
     normalization:
       value: identity
       key: last_segment
+    # The VM name is unique only inside a GCP project: the account or project of the document decides.
+    scope:
+      field: cloud.account.id
+      value: identity
+      key: last_segment
     proposal: null
   image:
     field: asset.image.digest

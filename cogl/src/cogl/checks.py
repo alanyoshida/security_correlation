@@ -131,6 +131,20 @@ def validate_adapter(model, ad, file_name):
             errors.append(Problem(f"{where}: unknown value normalization {norm['value']}", at + ("normalization", "value")))
         if norm["key"] not in normalizations.KEY:
             errors.append(Problem(f"{where}: unknown key normalization {norm['key']}", at + ("normalization", "key")))
+        scope = ent.get("scope")
+        if scope:
+            if scope["value"] not in normalizations.VALUE:
+                errors.append(Problem(f"{where}: unknown value normalization {scope['value']} in scope",
+                                      at + ("scope", "value")))
+            if scope["key"] not in normalizations.KEY:
+                errors.append(Problem(f"{where}: unknown key normalization {scope['key']} in scope",
+                                      at + ("scope", "key")))
+            located = model.relationships.get("LOCATED_IN")
+            if located is None:
+                errors.append(Problem(f"{where}: scope needs the relationship LOCATED_IN in the ontology", at + ("scope",)))
+            elif type_ in model.types and not model.compatible(type_, located.sources):
+                errors.append(Problem(f"{where}: {type_} cannot be LOCATED_IN a scope, so it cannot declare one",
+                                      at + ("scope",)))
     fact = ad.get("fact")
     if fact:
         type_ = fact["type"]

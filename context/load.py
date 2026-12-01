@@ -50,6 +50,13 @@ FACTS_MAPPING = {
             "target": {"properties": {"id": {"type": "keyword"}, "type": {"type": "keyword"},
                                       "name": {"type": "keyword"}}},
         }},
+        # Network flows (context/flows.py): keywords and numbers, so that they can be filtered and aggregated.
+        "flow": {"properties": {
+            "network": {"type": "keyword"}, "src_ip": {"type": "keyword"}, "dst_ip": {"type": "keyword"},
+            "src_port": {"type": "integer"}, "dst_port": {"type": "integer"}, "protocol": {"type": "keyword"},
+            "bytes": {"type": "long"}, "packets": {"type": "long"}, "start": {"type": "date"}, "end": {"type": "date"},
+            "action": {"type": "keyword"}}},
+        "destination": {"properties": {"id": {"type": "keyword"}, "type": {"type": "keyword"}}},
     },
 }
 
@@ -261,7 +268,7 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
     resolved, derived, pending, extra_nodes, extra_edges = apply_cascade(
         data["graph"], data["spreadsheet"], model)
     nodes = data["graph"]["nodes"] + extra_nodes
-    index = EntityIndex.from_file(nodes, model)
+    index = EntityIndex.from_file(nodes, model, data["graph"]["edges"] + extra_edges)
     by_index, adapter_edges, adapter_pending = apply_adapters(model, adapters, data["raw"], index)
     pending.update(adapter_pending)
     by_index.setdefault(model.index_of("Incident"), []).extend(data["incidents"])

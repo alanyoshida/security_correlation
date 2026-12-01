@@ -151,3 +151,49 @@ class Application(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Scope(unittest.TestCase):
+    """An entity resolved within the document's account or project (openspec/changes/adapter-scope-field)."""
+    NODES = [
+        {"id": "//cloudresourcemanager.googleapis.com/projects/a", "type": "Scope", "name": "a"},
+        {"id": "//cloudresourcemanager.googleapis.com/projects/b", "type": "Scope", "name": "b"},
+        {"id": "//compute.googleapis.com/projects/a/zones/z/instances/worker-01", "type": "VirtualMachine",
+         "name": "worker-01"},
+        {"id": "//compute.googleapis.com/projects/b/zones/z/instances/worker-01", "type": "VirtualMachine",
+         "name": "worker-01"},
+        {"id": "//compute.googleapis.com/projects/a/zones/z/instances/only-a", "type": "VirtualMachine",
+         "name": "only-a"},
+    ]
+    LOCATED = [(NODES[2]["id"], NODES[0]["id"]), (NODES[3]["id"], NODES[1]["id"]), (NODES[4]["id"], NODES[0]["id"])]
+
+    def setUp(self):
+        self.model = validate.load_model()
+        self.index = EntityIndex(self.NODES, self.model, self.LOCATED)
+        self.ad = {
+            "source": "t", "index": "raw-t",
+            "entities": {"machine": {"field": "vm", "type": "VirtualMachine",
+                                     "normalization": {"value": "identity", "key": "last_segment"},
+                                     "scope": {"field": "project", "value": "identity", "key": "last_segment"}}},
+            "fact": {"type": "InfraVulnerability", "id": "fid", "target": ["machine"]},
+            "relationships": [],
+        }
+
+    def run_on(self, doc):
+        facts, _, pending = adapt.apply(self.ad, [{"fid": "F", **doc}], self.index, "0.1.0")
+        return (facts[0]["context"].get("target") or {}).get("id"), pending
+
+    def test_grammar_and_meaning(self):
+        self.assertEqual(validate.validate_adapter(self.model, self.ad, "t"), [])
+
+    def test_same_name_in_two_projects_resolves_by_the_scope(self):
+        self.assertEqual(self.run_on({"vm": "worker-01", "project": "b"})[0], self.NODES[3]["id"])
+        target, pending = self.run_on({"vm": "worker-01"})  # without the scope field: ambiguous, as before
+        self.assertIsNone(target)
+        self.assertIn("t:vm:ambiguous", pending)
+
+    def test_single_candidate_in_another_scope_is_left_pending(self):
+        target, pending = self.run_on({"vm": "only-a", "project": "b"})
+        self.assertIsNone(target)
+        self.assertEqual(pending, {"t:vm:out_of_scope": ["only-a (scope b)"]})
+        self.assertEqual(self.run_on({"vm": "only-a", "project": "a"})[0], self.NODES[4]["id"])

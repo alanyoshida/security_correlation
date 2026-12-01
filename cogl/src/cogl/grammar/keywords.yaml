@@ -340,6 +340,15 @@ adapter:
     origin: cogl
     example: |
       normalization: {value: repo_url, key: id}
+  scope:
+    origin: cogl
+    example: |
+      entities:
+        machine:
+          field: asset.cloud.instance_id
+          type: VirtualMachine
+          normalization: {value: identity, key: last_segment}
+          scope: {field: cloud.account.id, value: identity, key: last_segment}
   proposal:
     origin: cogl
     example: |

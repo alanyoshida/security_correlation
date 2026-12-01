@@ -21,12 +21,12 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R1 | Caminhos de ataque: exposição, potes de ouro e caminhos | concluído | G | [attack-paths](../openspec/changes/archive/2026-12-01-attack-paths/proposal.md) |
 | R16 | Agente de investigação generalista | fases 1 e 2 concluídas; fase 3 como ideia | G | [investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md) (fase 1 de 3) |
 | R2 | Arquivar as changes prontas e publicar o branch | concluído | P | — |
-| R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | ideia | M | `adapter-scope-field` |
+| R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | concluído | M | [adapter-scope-field](../openspec/changes/adapter-scope-field/proposal.md) |
 | R4 | Limites e totais ("N de M") em todo resultado cortado | concluído | M | [bounded-lists](../openspec/changes/archive/2026-12-01-bounded-lists/proposal.md) |
 | R5 | Cálculos pesados em segundo plano | ideia | M | `background-computations` |
 | R6 | Integração contínua (CI) | concluído | M | [ci](../openspec/changes/ci/proposal.md) |
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
-| R8 | Fluxos de rede: fatos, destinos externos e conexões | em andamento | G | [network-flows](../openspec/changes/network-flows/proposal.md) |
+| R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/network-flows/proposal.md) |
 | R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
 | R10 | Padrões de triagem para outros observáveis | ideia | M | `more-triage-patterns` |
 | R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
@@ -98,7 +98,7 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** a conversa depois dos caminhos de ataque (2026-11-30).
 
 ### R3. Desambiguar o alvo pelo escopo no adaptador
-**Estado:** ideia · **Change sugerida:** `adapter-scope-field` · **Tamanho:** M
+**Estado:** concluído em 2026-12-01 · **Change:** [adapter-scope-field](../openspec/changes/adapter-scope-field/proposal.md) · **Tamanho:** M
 
 **O problema:** o adaptador `tenable_vm` liga o achado à VM pelo nome, sem conta nem projeto. No GCP o nome só é único dentro do projeto, e com muitos projetos 7,1% dos achados ficaram sem alvo no teste de volume.
 
@@ -155,7 +155,7 @@ Isso é arrumação, não precisa de change.
 **O primeiro passo** é o ensaio com o Cartography contra o cluster kind, que já existe. Dados reais precisam do aval da segurança.
 
 ### R8. Fluxos de rede
-**Estado:** em andamento · **Change:** [network-flows](../openspec/changes/network-flows/proposal.md) · **Tamanho:** G · O movimento lateral nos caminhos ficou para o R17
+**Estado:** concluído em 2026-12-01 · **Change:** [network-flows](../openspec/changes/network-flows/proposal.md) · **Tamanho:** G · O movimento lateral nos caminhos ficou para o R17
 
 **O problema:** a ontologia não tem fluxos de rede.
 
@@ -272,3 +272,5 @@ As sugestões passam pela mesma revisão da edição.
 | Agente de investigação, fase 1 (R16) | `investigation-agent` (arquivada) | 2026-12-01 |
 | Integração contínua (R6) | `ci` | 2026-12-01 |
 | Agente de investigação, fase 2: delegação a especialistas (R16) | `investigation-delegation` | 2026-12-01 |
+| Fluxos de rede (R8) | `network-flows` | 2026-12-01 |
+| Desambiguação pelo escopo nos adaptadores (R3) | `adapter-scope-field` | 2026-12-01 |
