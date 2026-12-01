@@ -1,0 +1,123 @@
+# Tests on every push and pull request (openspec/changes/ci, roadmap R6).
+#
+# Three independent jobs:
+#   cogl     the COGL package: its tests and the reference pages check
+#   project  the project suite on the synthetic data, with Neo4j and Elasticsearch as job services
+#   web      the type check of the portal web app, with the project's TypeScript
+#
+# The database passwords below are throwaway values that only exist while the job runs; no
+# secret of .env goes to the repository. The UI tests (Playwright, Keycloak) and anything that
+# would call the Anthropic API skip themselves here.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  cogl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - name: Install the COGL package
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e "./cogl[lsp,docs]"
+      - name: COGL tests
+        working-directory: cogl
+        run: ../.venv/bin/python -m unittest discover -s tests -p "test_*.py"
+      - name: Reference pages are up to date
+        run: .venv/bin/python -m cogl.refdocs --check
+
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEO4J_PASSWORD: ci-neo4j-password
+      ELASTIC_PASSWORD: ci-elastic-password
+    services:
+      neo4j:
+        image: neo4j:5.26-community
+        env:
+          NEO4J_AUTH: neo4j/ci-neo4j-password
+          NEO4J_server_memory_heap_max__size: 1G
+        ports:
+          - 7474:7474
+          - 7687:7687
+        options: >-
+          --health-cmd "wget -qO- http://localhost:7474 >/dev/null || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 18
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+        env:
+          discovery.type: single-node
+          ELASTIC_PASSWORD: ci-elastic-password
+          xpack.security.enabled: "true"
+          xpack.security.http.ssl.enabled: "false"
+          ES_JAVA_OPTS: -Xms1g -Xmx1g
+          cluster.routing.allocation.disk.threshold_enabled: "false"
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -s -o /dev/null http://localhost:9200 || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      # The incident MCP server test runs .venv/bin/python, so the virtualenv lives in the repository root.
+      - name: Install the project
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt -r portal/requirements.txt
+      - name: Wait for Elasticsearch to accept the password
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf -u "elastic:$ELASTIC_PASSWORD" http://127.0.0.1:9200/_cluster/health >/dev/null && exit 0
+            sleep 2
+          done
+          echo "Elasticsearch did not come up" && exit 1
+      - name: Generate and load the synthetic data
+        run: |
+          .venv/bin/python -m synthetic.generate
+          .venv/bin/python -m context.load
+      - name: Validate the ontology
+        run: .venv/bin/python ontology/validate.py
+      - name: Project tests
+        run: .venv/bin/python -m unittest discover -s tests -t .
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: portal/web/package-lock.json
+      - name: Install the web app
+        working-directory: portal/web
+        run: npm ci
+      - name: Type check
+        working-directory: portal/web
+        run: npm run typecheck
