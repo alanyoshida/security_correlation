@@ -144,3 +144,75 @@ def buckets_view(aggregations):
         elif "value" in value:
             out[name] = {"value": value.get("value_as_string", value["value"])}
     return out
+
+
+# --- fields checked against the index mapping (openspec/changes/ontology-grounded-agents) ---------------
+AGGREGATABLE = {"keyword", "long", "integer", "short", "byte", "double", "float", "half_float", "scaled_float",
+                "date", "boolean", "ip", "unsigned_long"}
+
+
+def mapping_fields(mapping):
+    """{field path: type} of an index mapping (GET <index>/_mapping), with multi-fields as path.sub."""
+    out = {}
+
+    def walk(properties, prefix=""):
+        for name, spec in (properties or {}).items():
+            path = f"{prefix}{name}"
+            if "properties" in spec:
+                walk(spec["properties"], path + ".")
+                continue
+            out[path] = spec.get("type", "object")
+            for sub, sub_spec in (spec.get("fields") or {}).items():
+                out[f"{path}.{sub}"] = sub_spec.get("type", "object")
+
+    for index in mapping.values():
+        walk(index.get("mappings", {}).get("properties"))
+    return out
+
+
+def fields_in(query=None, aggs=None):
+    """[(field, use)] the query and the aggregations name; use is "term", "match", "range", "exists" or "agg"."""
+    out = []
+
+    def query_walk(node):
+        if not isinstance(node, dict):
+            return
+        for kind, body in node.items():
+            if kind == "bool":
+                for key, value in body.items():
+                    if key != "minimum_should_match":
+                        for clause in value if isinstance(value, list) else [value]:
+                            query_walk(clause)
+            elif kind in ("term", "terms", "match", "range") and isinstance(body, dict):
+                out.extend((field, kind if kind != "terms" else "term") for field in body)
+            elif kind == "exists" and isinstance(body, dict):
+                out.append((body.get("field"), "exists"))
+
+    def aggs_walk(node):
+        for spec in (node or {}).values():
+            for kind, body in spec.items():
+                if kind == "aggs":
+                    aggs_walk(body)
+                elif isinstance(body, dict) and body.get("field"):
+                    out.append((body["field"], "agg"))
+
+    query_walk(query)
+    aggs_walk(aggs)
+    return out
+
+
+def check_fields(query, aggs, fields):
+    """Reasons to refuse: a field the index does not have, or a text field where a keyword is needed."""
+    import difflib
+    problems = []
+    for field, use in fields_in(query, aggs):
+        kind = fields.get(field)
+        if kind is None:
+            close = difflib.get_close_matches(field, sorted(fields), n=1)
+            problems.append(f"field {field} is not in the index" + (f"; did you mean {close[0]}?" if close else ""))
+        elif use in ("agg", "term") and kind not in AGGREGATABLE:
+            sub = next((f for f in (f"{field}.keyword",) if fields.get(f) in AGGREGATABLE), None)
+            how = "an aggregation" if use == "agg" else "term or terms"
+            problems.append(f"field {field} is {kind}: it cannot be used in {how}"
+                            + (f"; use {sub}" if sub else "; use match to filter it"))
+    return problems

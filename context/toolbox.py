@@ -295,6 +295,10 @@ class Toolbox:
         refusal = cy.screen_query(query)
         if refusal:
             raise ToolError(refusal)
+        from context.ontology_guide import relationship_names, type_names
+        wrong = cy.check_names(query, type_names(self.model), relationship_names(self.model))
+        if wrong:  # a wrong name would only return nothing: say so before running
+            raise ToolError("; ".join(wrong) + ". Use the names of the ontology guide.")
         try:
             columns, records = cy.run_read_only(self.cypher_driver, query, CYPHER_ROWS)
         except ClientError as error:
@@ -325,6 +329,9 @@ class Toolbox:
             fq.check(query, aggs, size)
         except fq.QueryRefused as error:
             raise ToolError(f"refused: {error}") from error
+        wrong = fq.check_fields(query, aggs, self.index_fields(index))
+        if wrong:
+            raise ToolError("refused: " + "; ".join(wrong))
         body = {"size": size, "track_total_hits": True, "timeout": "5s", "query": query or {"match_all": {}}}
         if aggs:
             body["aggs"] = aggs
@@ -337,6 +344,17 @@ class Toolbox:
         return {"total": total, "returned": len(hits), "omitted": max(0, total - len(hits)),
                 "documents": [summary(h["_source"]) for h in hits],
                 **({"aggregations": fq.buckets_view(r.get("aggregations"))} if aggs else {})}
+
+    def index_fields(self, index):
+        """{field: type} of the fact index mapping, read once per toolbox."""
+        from context import facts_query as fq
+        cache = self.__dict__.setdefault("_index_fields", {})
+        if index not in cache:
+            try:
+                cache[index] = fq.mapping_fields(self.facts.call("GET", f"{index}/_mapping"))
+            except Exception as error:
+                raise ToolError(f"cannot read the mapping of {index}: {str(error)[:200]}") from error
+        return cache[index]
 
     def show_graph(self, title, ids):
         """Builds a graph from the databases for the given IDs (only those the session saw)."""

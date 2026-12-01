@@ -61,10 +61,26 @@ type Turn = { text?: string | null; reply?: string | null; asked?: { question: s
   answer: null | { markdown: string; cited_ids: string[]; unverified_ids: string[];
     unanswered: { question: string; gap: string; suggestion: string }[] };
   ask: null | { question: string; options: string[] }; graphs: Graph[]; queries: Query[]; delegations?: Delegation[];
-  usage: { input_tokens: number; output_tokens: number }; seconds: number; rounds: number };
+  plans?: Plan[]; usage: { input_tokens: number; output_tokens: number }; seconds: number; rounds: number };
+type Plan = { types: string[]; relationships: string[]; stores: string[]; approach: string; reason: string };
 type Session = { id: string; title: string; person: string; at?: string | null; proposal?: string | null; state: string;
   usage?: { input_tokens?: number }; turns?: Turn[]; pending?: { question: string; options: string[] } | null };
 type Listed = { id: string; title: string; person: string; state: string; updated: string };
+
+const APPROACH: Record<string, string> = { pattern: "padrão", traversal: "travessia", cypher: "Cypher",
+  search: "busca nos fatos", delegate: "delegação", combination: "combinação" };
+const STORE: Record<string, string> = { graph: "grafo", facts: "fatos" };
+
+function PlanView({ p }: { p: Plan }) {
+  return (
+    <div className="small" data-testid="plan">
+      <span className="badge">{APPROACH[p.approach] ?? p.approach}</span>{" "}
+      {p.stores.map((s) => STORE[s] ?? s).join(" e ")} · tipos: {p.types.join(", ") || "—"}
+      {" "}· relações: {p.relationships.join(", ") || "—"}
+      <div className="muted">{p.reason}</div>
+    </div>
+  );
+}
 
 const GAP: Record<string, string> = { data: "falta de dados", model: "falta de modelo", ambiguous: "ambíguo" };
 
@@ -109,6 +125,9 @@ function TurnView({ turn, session, onAsk }: { turn: Turn; session: Session; onAs
           notes={(g.omitted > 0 || g.refused.length > 0) && <p className="small">
             {g.omitted > 0 && <Shown shown={g.nodes.length} total={g.nodes.length + g.omitted} noun="nós" />}
             {g.refused.length > 0 && <span className="badge bad">recusados (não vieram das ferramentas): {g.refused.join(", ")}</span>}</p>} />))}
+      {(turn.plans ?? []).length > 0 && (
+        <details><summary className="small">Plano do agente ({turn.plans!.length})</summary>
+          {turn.plans!.map((p, i) => <PlanView key={i} p={p} />)}</details>)}
       {turn.queries.length > 0 && (
         <details><summary className="small">Consultas rodadas ({turn.queries.length})</summary>
           {turn.queries.map((q, i) => <QueryLine key={i} q={q} />)}</details>)}

@@ -21,12 +21,12 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R1 | Caminhos de ataque: exposição, potes de ouro e caminhos | concluído | G | [attack-paths](../openspec/changes/archive/2026-12-01-attack-paths/proposal.md) |
 | R16 | Agente de investigação generalista | fases 1 e 2 concluídas; fase 3 como ideia | G | [investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md) (fase 1 de 3) |
 | R2 | Arquivar as changes prontas e publicar o branch | concluído | P | — |
-| R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | concluído | M | [adapter-scope-field](../openspec/changes/adapter-scope-field/proposal.md) |
+| R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | concluído | M | [adapter-scope-field](../openspec/changes/archive/2026-12-01-adapter-scope-field/proposal.md) |
 | R4 | Limites e totais ("N de M") em todo resultado cortado | concluído | M | [bounded-lists](../openspec/changes/archive/2026-12-01-bounded-lists/proposal.md) |
 | R5 | Cálculos pesados em segundo plano | ideia | M | `background-computations` |
-| R6 | Integração contínua (CI) | concluído | M | [ci](../openspec/changes/ci/proposal.md) |
+| R6 | Integração contínua (CI) | concluído | M | [ci](../openspec/changes/archive/2026-12-01-ci/proposal.md) |
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
-| R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/network-flows/proposal.md) |
+| R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/archive/2026-12-01-network-flows/proposal.md) |
 | R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
 | R10 | Padrões de triagem para outros observáveis | ideia | M | `more-triage-patterns` |
 | R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
@@ -36,7 +36,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R15 | Servidor de linguagem com as gramáticas do projeto | ideia | M | `lsp-registered-grammars` |
 | R17 | Movimento lateral nos caminhos de ataque | ideia | M | `lateral-movement` |
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
-| R19 | Agentes guiados pela ontologia | ideia | M | `ontology-grounded-agents` |
+| R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -68,7 +68,7 @@ Isso é arrumação, não precisa de change.
 ## Próximo
 
 ### R16. Agente de investigação generalista
-**Estado:** fase 1 concluída em 2026-12-01 ([investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md)); fases 2 e 3 como ideia · **Change:** `investigation-agent`, em fases · **Tamanho:** G · **Depende de:** R4 (limites), para as consultas livres
+**Estado:** fases 1 e 2 concluídas em 2026-12-01 ([investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md), [investigation-delegation](../openspec/changes/archive/2026-12-01-investigation-delegation/proposal.md)); fase 3 como ideia · **Change:** `investigation-agent`, em fases · **Tamanho:** G · **Depende de:** R4 (limites), para as consultas livres
 
 **A ideia:** um agente de conversa que recebe qualquer pergunta sobre os dados e tenta ao máximo respondê-la:
 - **procura os dados** com as ferramentas que já existem: ontologia, padrões, travessia, fatos e caminhos de ataque;
@@ -98,7 +98,7 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** a conversa depois dos caminhos de ataque (2026-11-30).
 
 ### R3. Desambiguar o alvo pelo escopo no adaptador
-**Estado:** concluído em 2026-12-01 · **Change:** [adapter-scope-field](../openspec/changes/adapter-scope-field/proposal.md) · **Tamanho:** M
+**Estado:** concluído em 2026-12-01 · **Change:** [adapter-scope-field](../openspec/changes/archive/2026-12-01-adapter-scope-field/proposal.md) · **Tamanho:** M
 
 **O problema:** o adaptador `tenable_vm` liga o achado à VM pelo nome, sem conta nem projeto. No GCP o nome só é único dentro do projeto, e com muitos projetos 7,1% dos achados ficaram sem alvo no teste de volume.
 
@@ -136,7 +136,7 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** relatório de volume, problema 5; fora do escopo do R1.
 
 ### R6. Integração contínua
-**Estado:** ideia · **Change sugerida:** `ci` · **Tamanho:** M
+**Estado:** concluído em 2026-12-01 · **Change:** [ci](../openspec/changes/archive/2026-12-01-ci/proposal.md) · **Tamanho:** M
 
 **O problema:** hoje as suítes (cerca de 300 testes do projeto e 184 da COGL, `refdocs --check`, `tsc`) só rodam à mão.
 
@@ -155,7 +155,7 @@ Isso é arrumação, não precisa de change.
 **O primeiro passo** é o ensaio com o Cartography contra o cluster kind, que já existe. Dados reais precisam do aval da segurança.
 
 ### R8. Fluxos de rede
-**Estado:** concluído em 2026-12-01 · **Change:** [network-flows](../openspec/changes/network-flows/proposal.md) · **Tamanho:** G · O movimento lateral nos caminhos ficou para o R17
+**Estado:** concluído em 2026-12-01 · **Change:** [network-flows](../openspec/changes/archive/2026-12-01-network-flows/proposal.md) · **Tamanho:** G · O movimento lateral nos caminhos ficou para o R17
 
 **O problema:** a ontologia não tem fluxos de rede.
 
@@ -244,7 +244,7 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** a decisão de design do R8.
 
 ### R19. Agentes guiados pela ontologia
-**Estado:** ideia · **Change sugerida:** `ontology-grounded-agents` · **Tamanho:** M
+**Estado:** concluído em 2026-12-01 · **Change:** [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) · **Tamanho:** M
 
 **O problema:** o agente de investigação e o especialista em consultas usam a ontologia só se o modelo resolver chamar `describe_ontology`. Nas verificações com o modelo real, às vezes ele foi direto ao Cypher. E a ferramenta não diz o bastante para decidir **onde** e **como** consultar: o índice de cada tipo de fato, o campo que liga o fato ao grafo, os atributos e a vigência das arestas, as convenções do Cypher, as descrições inteiras e os padrões. Uma consulta com uma relação que não existe volta vazia, em vez de dar erro.
 
@@ -270,7 +270,9 @@ As sugestões passam pela mesma revisão da edição.
 | Caminhos de ataque: exposição, potes de ouro e caminhos (R1) | `attack-paths` (arquivada) | 2026-12-01 |
 | Totais em todo resultado cortado (R4) | `bounded-lists` (arquivada) | 2026-12-01 |
 | Agente de investigação, fase 1 (R16) | `investigation-agent` (arquivada) | 2026-12-01 |
-| Integração contínua (R6) | `ci` | 2026-12-01 |
-| Agente de investigação, fase 2: delegação a especialistas (R16) | `investigation-delegation` | 2026-12-01 |
-| Fluxos de rede (R8) | `network-flows` | 2026-12-01 |
+| Integração contínua (R6) | `ci` (arquivada) | 2026-12-01 |
+| Agente de investigação, fase 2: delegação a especialistas (R16) | `investigation-delegation` (arquivada) | 2026-12-01 |
+| Fluxos de rede (R8) | `network-flows` (arquivada) | 2026-12-01 |
+| Alvo desambiguado pelo escopo no adaptador (R3) | `adapter-scope-field` (arquivada) | 2026-12-01 |
+| Agentes guiados pela ontologia (R19) | `ontology-grounded-agents` (arquivada) | 2026-12-01 |
 | Desambiguação pelo escopo nos adaptadores (R3) | `adapter-scope-field` | 2026-12-01 |

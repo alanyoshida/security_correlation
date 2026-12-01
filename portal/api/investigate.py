@@ -44,7 +44,8 @@ TOOL_NAMES = ("list_patterns", "describe_ontology", "resolve_observable", "trave
               "run_cypher", "search_facts_query", "show_graph")
 NOT_STRICT = {"search_facts_query"}
 # Their responses echo what the model asked for (show_graph lists the refused IDs): they prove nothing.
-UNSEEN = {"show_graph", "ask_user", "answer", "delegate_triage", "delegate_pattern", "delegate_query"}
+UNSEEN = {"show_graph", "ask_user", "answer", "delegate_triage", "delegate_pattern", "delegate_query", "declare_plan"}
+NEEDS_PLAN = {"run_cypher", "search_facts_query"}
 # Budget of one message, specialists included (openspec/changes/investigation-delegation, D5).
 MESSAGE_SECONDS = 360
 DELEGATION_SECONDS = 150
@@ -147,6 +148,28 @@ DELEGATE_QUERY = {
 }
 DELEGATES = {t["name"]: t for t in (DELEGATE_TRIAGE, DELEGATE_PATTERN, DELEGATE_QUERY)}
 
+DECLARE_PLAN = {
+    "name": "declare_plan",
+    "description": ("Declares, before querying, how you will answer: the ontology types and relationships the question "
+                    "involves, the store of each (graph or facts) and the way you will take. Every name is checked "
+                    "against the ontology; an unknown one is refused with the closest name. run_cypher and "
+                    "search_facts_query run only after a plan is accepted in this message. Declare a new plan if "
+                    "the way changes."),
+    "strict": True,
+    "input_schema": {
+        "type": "object", "additionalProperties": False,
+        "required": ["types", "relationships", "stores", "approach", "reason"],
+        "properties": {
+            "types": {"type": "array", "items": {"type": "string"}, "description": "Ontology types involved."},
+            "relationships": {"type": "array", "items": {"type": "string"},
+                              "description": "Ontology relationships involved (graph edges or fact relationships)."},
+            "stores": {"type": "array", "items": {"type": "string", "enum": ["graph", "facts"]}},
+            "approach": {"type": "string", "enum": ["pattern", "traversal", "cypher", "search", "delegate", "combination"]},
+            "reason": {"type": "string", "description": "Why this way, in one or two sentences."},
+        },
+    },
+}
+
 QUERY_RESULT = {
     "name": "query_result",
     "description": "Delivers the result of the data question and ends the run. Call it once.",
@@ -168,7 +191,7 @@ QUERY_RESULT = {
 QUERY_SYSTEM = """You write and run read-only queries over a cloud security context graph (Neo4j) and its
 fact indices (Elasticsearch: findings, incidents, risks). You get one data question from another agent.
 
-Read describe_ontology before writing queries. In Cypher, entities have the label Entity plus their type
+Start from the ontology guide below: its names are the only valid ones, and it says where each thing lives. In Cypher, entities have the label Entity plus their type
 and its ancestors, the property id and name; return nodes and relationships, not only properties. In
 Elasticsearch, use search_facts_query with its closed subset. When a query fails, read the error and fix it.
 When a result is cut, say how much of the total you saw. Never guess: report what the queries returned.
@@ -186,10 +209,13 @@ and facts in Elasticsearch (findings, incidents, risks, network flows) linked to
 context.target.id. Every tool uses the session's instant and proposal.
 
 How to work:
-1. If you do not know the types or relationships, call describe_ontology; list_patterns shows the
-   investigation patterns.
-2. Prefer resolve_observable, traverse and search_facts (and attack_paths) when a pattern fits.
-3. Otherwise use run_cypher (read only) and search_facts_query. If a query fails, read the error and fix it.
+1. Start from the ontology guide below: it says which types and relationships exist, in which store each
+   one lives (graph or facts) and how to query it. Its names are the only valid ones.
+2. Before any run_cypher or search_facts_query, call declare_plan: the types and relationships the
+   question involves, the store of each and the way you will take. The plan is checked against the
+   ontology; queries are refused until a plan is accepted in this message.
+3. Prefer a pattern (traverse, then search_facts) or attack_paths when one fits; otherwise run_cypher
+   (read only) and search_facts_query. If a query fails, read the error and fix it.
 4. Call show_graph with the entities and facts that answer the question (not everything you explored).
 5. When the choice between candidates changes the answer, or a datum is missing, call ask_user. Never
    pick one candidate silently.
@@ -208,12 +234,21 @@ Rules:
 - Write in the language of the person."""
 
 
-def system_for(session):
-    """The fixed prompt (cached) and, after it, what this session fixes for every tool."""
+def ontology_of(state, session):
+    """The ontology folder of the session: an edit proposal under trial brings its own."""
+    resolver = getattr(state, "ontology_for", None)
+    edited = resolver(session["proposal"]) if resolver and session.get("proposal") else None
+    return edited or state.workspace.ontology
+
+
+def system_for(session, ontology_dir=None):
+    """The fixed prompt with the ontology guide (cached together) and what this session fixes for every tool."""
+    from context.ontology_guide import guide
     facts = (f"This session: instant {session.get('at') or 'not set (relationships of any time count)'}; "
              f"proposal under trial {session.get('proposal') or 'none (definitive data only)'}. Every tool already uses "
              "them: do not ask the person for the instant unless they want another one.")
-    return [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": facts}]
+    return [{"type": "text", "text": SYSTEM + "\n\n" + guide(ontology_dir), "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": facts}]
 
 
 def tools():
@@ -221,7 +256,7 @@ def tools():
     for name in TOOL_NAMES:
         t = spec(name)
         out.append(t if name in NOT_STRICT else {**t, "strict": True})
-    out += [DELEGATE_TRIAGE, DELEGATE_PATTERN, DELEGATE_QUERY, ASK_USER, ANSWER]
+    out += [DECLARE_PLAN, DELEGATE_TRIAGE, DELEGATE_PATTERN, DELEGATE_QUERY, ASK_USER, ANSWER]
     return [*out[:-1], {**out[-1], "cache_control": {"type": "ephemeral"}}]
 
 
@@ -381,7 +416,9 @@ def total_usage(main, others):
 
 def query_work(toolbox, client, model, question, max_rounds, max_seconds):
     """The query specialist: writes and runs queries, returns the result with the queries that ran."""
-    r = agent.run_agent(f"Data question: {question}", toolbox, client, model=model, system=QUERY_SYSTEM,
+    from context.ontology_guide import guide
+    system = [{"type": "text", "text": QUERY_SYSTEM + "\n\n" + guide(toolbox.ontology), "cache_control": {"type": "ephemeral"}}]
+    r = agent.run_agent(f"Data question: {question}", toolbox, client, model=model, system=system,
                         tools=QUERY_TOOLS, finish=QUERY_RESULT["name"], max_rounds=max_rounds, max_seconds=max_seconds)
     d = r["delivery"] or {}
     return {"status": "complete" if r["delivery"] else "incomplete", "stop": r["stop"], "summary": d.get("summary"),
@@ -436,7 +473,8 @@ def run_delegation(state, toolbox, client, model, session, person, name, args, m
 def run_message(state, session, messages, person, client, model, audit):
     """Runs the agent on the session's history; returns the new turn and the updated session."""
     seen = set(session.get("seen") or [])
-    toolbox = Toolbox(state.new_graph(), state.new_facts(), session.get("proposal"), state.workspace.ontology,
+    folder = ontology_of(state, session)
+    toolbox = Toolbox(state.new_graph(), state.new_facts(), session.get("proposal"), folder,
                       cypher_driver=state.neo4j(), at=session.get("at"), seen=seen)
     # The tools add what they return to `seen` as the run goes, so show_graph accepts IDs found this message.
     original_run = toolbox.run
@@ -455,7 +493,7 @@ def run_message(state, session, messages, person, client, model, audit):
         remaining = MESSAGE_SECONDS - (time.monotonic() - started)
         if remaining < DELEGATION_MIN_SECONDS:
             raise ToolError(f"only {int(remaining)} s left in this message; answer with what you have")
-        child = Toolbox(state.new_graph(), state.new_facts(), session.get("proposal"), state.workspace.ontology,
+        child = Toolbox(state.new_graph(), state.new_facts(), session.get("proposal"), folder,
                         cypher_driver=state.neo4j(), at=session.get("at"), seen=seen)
         child_run = child.run
 
@@ -470,7 +508,29 @@ def run_message(state, session, messages, person, client, model, audit):
         delegations.append(record)
         return record["for_agent"]
 
+    plans = []
+
+    def declare(args):
+        from context.ontology_guide import closest, relationship_names, type_names
+        types, rels = type_names(toolbox.model), relationship_names(toolbox.model)
+        wrong = []
+        for label, names, known in (("type", args.get("types") or [], types),
+                                    ("relationship", args.get("relationships") or [], rels)):
+            for n in names:
+                if n not in known:
+                    close = closest(n, known)
+                    wrong.append(f"{label} {n} is not in the ontology" + (f"; did you mean {close}?" if close else ""))
+        if wrong:
+            raise ToolError("plan refused: " + "; ".join(wrong))
+        plans.append(dict(args))
+        return {"accepted": True, "note": "Queries may run now; declare a new plan if the way changes."}
+
     def run_tool(name, args):
+        if name == "declare_plan":
+            return declare(args)
+        if name in NEEDS_PLAN and not plans:
+            raise ToolError("declare_plan first: say which ontology types and relationships the question involves, "
+                            "in which store, and how you will query them")
         if name in DELEGATES:
             return delegate(name, args)
         return run_and_remember(name, args)
@@ -480,7 +540,7 @@ def run_message(state, session, messages, person, client, model, audit):
     keep_from = session["run_start"] if session.get("pending") else len(session.get("messages") or [])
     sent = trimmed(messages, keep_from)
     dispatcher = type("Dispatcher", (), {"run": staticmethod(run_tool)})()
-    r = agent.run_agent(None, dispatcher, client, model=model, system=system_for(session), tools=tools(),
+    r = agent.run_agent(None, dispatcher, client, model=model, system=system_for(session, folder), tools=tools(),
                         finish=ANSWER["name"], pause=ASK_USER["name"], messages=sent, max_seconds=MESSAGE_SECONDS)
     seen |= returned_values([c for c in r["tool_calls"] if c["name"] not in UNSEEN])
     new_part = r["messages"][len(sent):]
@@ -492,7 +552,7 @@ def run_message(state, session, messages, person, client, model, audit):
             "graphs": toolbox.graphs, "queries": queries_of(r["tool_calls"]),
             "tool_calls": [{"round": c["round"], "name": c["name"], "input": c["input"], "is_error": c["is_error"]}
                            for c in r["tool_calls"]],
-            "delegations": [{k: v for k, v in d.items() if k != "for_agent"} for d in delegations],
+            "delegations": [{k: v for k, v in d.items() if k != "for_agent"} for d in delegations], "plans": plans,
             "usage": total_usage(r["usage"], [d["usage"] for d in delegations]), "seconds": r["seconds"],
             "model": r["model"], "rounds": r["rounds"]}
     usage = dict(session.get("usage") or {})
@@ -615,7 +675,7 @@ def entity_facts(request: Request, id: str = Query(min_length=1, max_length=500)
     from context.tools import trial_filter
     from ontology import validate
     state = request.app.state
-    model, facts = validate.load_model(state.workspace.ontology), state.new_facts()
+    model, facts = validate.load_model(ontology_of(state, {"proposal": proposal})), state.new_facts()
     out = {}
     for root in ("Finding", "Incident", "Risk", "NetworkFlow"):
         index = model.index_of(root)

@@ -110,6 +110,13 @@ class History(unittest.TestCase):
         self.assertIn("cache_control", inv.tools()[-1])
 
 
+def plan(id_="p1", types=("Workload", "Identity"), relationships=("USES_IDENTITY",), stores=("graph",),
+         approach="cypher"):
+    """The plan the agent declares before querying (openspec/changes/ontology-grounded-agents)."""
+    return response("tool_use", tool("declare_plan", id_, types=list(types), relationships=list(relationships),
+                                     stores=list(stores), approach=approach, reason="r"))
+
+
 class SessionHarness(unittest.TestCase):
     """An app with an in-memory session store and a scripted model (shared by the main agent and the specialists)."""
 
@@ -155,6 +162,7 @@ class Sessions(SessionHarness):
     def test_question_with_graph_queries_and_checked_answer(self):
         sid = self.open().json()["id"]
         out = self.say(sid, [
+            plan(),
             response("tool_use", tool("run_cypher", "c1", query=self.identities_query())),
             response("tool_use", tool("show_graph", "g1", title="Service accounts do api-checkout",
                                       ids=[self.e["resource"], self.e["identity"], "INVENTADO"])),
@@ -173,8 +181,9 @@ class Sessions(SessionHarness):
         self.assertEqual(session["turns"][0]["text"], "quais service accounts o api-checkout de produção usa?")
         self.assertNotIn("messages", session)
         tools_audited = [r for r in self.audit.records if r["action"] == "investigation_tool"]
-        self.assertEqual([r["target"] for r in tools_audited], ["run_cypher", "show_graph"])
-        self.assertIn("USES_IDENTITY", tools_audited[0]["query"])
+        self.assertEqual([r["target"] for r in tools_audited], ["declare_plan", "run_cypher", "show_graph"])
+        self.assertIn("USES_IDENTITY", tools_audited[1]["query"])
+        self.assertEqual(out["plans"][0]["relationships"], ["USES_IDENTITY"])
         # A follow-up question goes with the history.
         self.say(sid, [response("tool_use", tool("answer", "a2", markdown="ok", cited_ids=[], unanswered=[]))],
                  text="e o que elas alcançam?")
@@ -190,6 +199,7 @@ class Sessions(SessionHarness):
         query = {"bool": {"filter": [{"term": {"context.target.id": self.e["repository"]}},
                                      {"term": {"context.state": "open"}}]}}
         out = self.say(sid, [
+            plan(types=["Finding", "Repository"], relationships=["AFFECTS"], stores=["facts"], approach="search"),
             response("tool_use", tool("search_facts_query", "s1", index="findings", query=query, aggs=None, size=3)),
             response("tool_use", tool("show_graph", "g1", title="Achados", ids=[self.e["repository"], "ACH-SYNT-00001"])),
             response("tool_use", tool("answer", "a1", markdown="m", cited_ids=["ACH-SYNT-00001"], unanswered=[]))],
@@ -225,7 +235,7 @@ class Sessions(SessionHarness):
         think = lambda s: Block(type="thinking", thinking="...", signature=s)
         sid = self.open().json()["id"]
         big = "MATCH (n:Entity) RETURN n"  # a result well above OLD_RESULT_BYTES
-        self.say(sid, [response("tool_use", think("s1"), tool("run_cypher", "c1", query=big)),
+        self.say(sid, [plan(), response("tool_use", think("s1"), tool("run_cypher", "c1", query=big)),
                        response("tool_use", think("s2"), tool("answer", "a1", markdown="m", cited_ids=[], unanswered=[]))],
                  text="primeira")
         self.say(sid, [response("tool_use", think("s3"), tool("ask_user", "q1", question="?", options=["x"]))],
@@ -271,6 +281,7 @@ class Sessions(SessionHarness):
         sid = self.open().json()["id"]
         with mock.patch.object(toolbox, "CYPHER_ROWS", 5):
             out = self.say(sid, [
+                plan(types=["Entity"], relationships=[]),
                 response("tool_use", tool("run_cypher", "c1", query="MATCH (n:Entity) RETURN n.id AS id")),
                 response("tool_use", tool("run_cypher", "c2", query="MATCH (n) DETACH DELETE n")),
                 response("tool_use", tool("answer", "a1", markdown="m", cited_ids=[], unanswered=[]))],
@@ -294,6 +305,70 @@ class Sessions(SessionHarness):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(stores_ready(), "stores with the synthetic data are not up")
+class Plans(SessionHarness):
+    """The plan checked against the ontology before queries (openspec/changes/ontology-grounded-agents, task 3.4)."""
+
+    def done(self, id_="a1"):
+        return response("tool_use", tool("answer", id_, markdown="m", cited_ids=[], unanswered=[]))
+
+    def results(self):
+        """The tool results the model saw, by tool_use_id."""
+        out = {}
+        for m in self.fake.requests[-1]["messages"]:
+            if isinstance(m["content"], list):
+                for b in m["content"]:
+                    if b.get("type") == "tool_result":
+                        out[b["tool_use_id"]] = b
+        return out
+
+    def test_query_without_a_plan_is_refused(self):
+        sid = self.open().json()["id"]
+        out = self.say(sid, [response("tool_use", tool("run_cypher", "c1", query="MATCH (n:Entity) RETURN count(n)")),
+                             self.done()], text="quantas entidades?")
+        r = self.results()["c1"]
+        self.assertTrue(r["is_error"])
+        self.assertIn("declare_plan first", str(r["content"]))
+        self.assertEqual(out["plans"], [])
+
+    def test_plan_with_unknown_relationship_is_refused_with_a_suggestion(self):
+        sid = self.open().json()["id"]
+        out = self.say(sid, [plan(relationships=["USES_ROLE"]),
+                             response("tool_use", tool("run_cypher", "c1", query="MATCH (n:Entity) RETURN count(n)")),
+                             self.done()], text="que papéis o api-checkout usa?")
+        results = self.results()
+        self.assertTrue(results["p1"]["is_error"])
+        self.assertIn("did you mean USES_IDENTITY", str(results["p1"]["content"]))
+        self.assertIn("declare_plan first", str(results["c1"]["content"]))
+        self.assertEqual(out["plans"], [])
+
+    def test_accepted_plan_frees_the_queries_and_is_kept(self):
+        sid = self.open().json()["id"]
+        out = self.say(sid, [plan(types=["Entity"], relationships=[]),
+                             response("tool_use", tool("run_cypher", "c1", query="MATCH (n:Entity) RETURN count(n) AS n")),
+                             self.done()], text="quantas entidades?")
+        self.assertFalse(self.results()["c1"].get("is_error"))
+        self.assertEqual((out["plans"][0]["approach"], out["plans"][0]["types"]), ("cypher", ["Entity"]))
+        session = self.client.get(f"/api/investigations/{sid}", headers=self.keys.header("reader")).json()
+        self.assertEqual(session["turns"][0]["plans"][0]["types"], ["Entity"])
+        # A new message needs a new plan.
+        self.say(sid, [response("tool_use", tool("run_cypher", "c2", query="MATCH (n:Entity) RETURN count(n)")),
+                       self.done("a2")], text="e agora?")
+        self.assertIn("declare_plan first", str(self.results()["c2"]["content"]))
+
+    def test_the_guide_is_in_the_prompts(self):
+        sid = self.open().json()["id"]
+        self.say(sid, [response("tool_use", tool("delegate_query", "d1", question="quantas entidades?")),
+                       response("tool_use", tool("run_cypher", "c1", query="MATCH (n:Entity) RETURN count(n) AS n")),
+                       response("end_turn", text("são várias")),
+                       self.done()], text="quantas entidades?")
+        main, specialist = self.fake.requests[0]["system"], self.fake.requests[1]["system"]
+        self.assertIn("# Ontology guide", main[0]["text"])
+        self.assertEqual(main[0]["cache_control"], {"type": "ephemeral"})
+        self.assertIn("# Ontology guide", specialist[0]["text"])
+        self.assertIn("USES_IDENTITY", specialist[0]["text"])
 
 
 @unittest.skipUnless(stores_ready(), "stores with the synthetic data are not up")

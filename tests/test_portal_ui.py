@@ -178,6 +178,8 @@ class Screens(unittest.TestCase):
                     "queries": [{"tool": "search_facts_query", "input": {"index": "findings", "query": None, "aggs": None,
                                                                          "size": 50},
                                  "returned": 50, "total": 214, "omitted": 164}],
+                    "plans": [{"types": ["Workload", "Identity"], "relationships": ["USES_IDENTITY"], "stores": ["graph"],
+                               "approach": "cypher", "reason": "USES_IDENTITY é aresta do grafo"}],
                     "delegations": [
                         {"specialist": "triage", "input": {"type": "NetworkAddress", "value": "10.20.3.17"},
                          "status": "complete", "stop": "delivered", "run": "tri-ui", "seconds": 20, "rounds": 3,
@@ -219,6 +221,10 @@ class Screens(unittest.TestCase):
         answer = page.inner_text("[data-testid=answer]")
         for expected in ("api-checkout-role", "INVENTADO · não comprovado", "falta de modelo"):
             self.assertIn(expected, answer)
+        page.click("text=Plano do agente (1)")
+        plan = page.inner_text("[data-testid=plan]")
+        for expected in ("Cypher", "tipos: Workload", "USES_IDENTITY", "é aresta do grafo"):
+            self.assertIn(expected, plan)
         page.click("text=Consultas rodadas (1)")
         self.assertIn("mostrando 50 de 214 documentos", page.inner_text("[data-testid=query]"))
         # Explore: select the identity, expand it, bring the facts of the resource, ask about a node.

@@ -137,7 +137,9 @@ O **servidor MCP** expõe três ferramentas somente leitura sobre o grafo e o El
 O **agente** é um modelo de linguagem que recebe só a pergunta do analista e decide sozinho quais ferramentas chamar. Comparar a resposta dele com a do caso mostra se as ferramentas bastam para chegar à mesma conclusão sem o roteiro.
 
 O **agente de investigação** é o generalista. Ele conversa, aceita qualquer pergunta sobre os dados e responde com o que encontrar:
-- usa os padrões e as ferramentas acima e, quando nenhum padrão serve, faz consultas Cypher e buscas no Elasticsearch, sempre só de leitura;
+- parte da ontologia: o prompt dele traz um guia gerado das declarações, com cada tipo e relação, a base onde está (grafo ou fatos) e como consultar;
+- antes de consultar, declara um plano: os tipos e as relações da pergunta, a base de cada um e o caminho; o portal confere o plano contra a ontologia;
+- usa os padrões e as ferramentas acima e, quando nenhum padrão serve, faz consultas Cypher e buscas no Elasticsearch, sempre só de leitura e com os nomes conferidos contra a ontologia e o índice;
 - pergunta quando há ambiguidade;
 - mostra o grafo do resultado, que você pode continuar expandindo;
 - o portal confere cada ID que ele cita e mostra as consultas que ele rodou;
@@ -381,6 +383,8 @@ Na tela **Investigar**, deixe o horário do alerta, clique em **Nova investigaç
 2. **"E quais vulnerabilidades o repositório dele tem?"** O agente usa o histórico da conversa. O grafo mostra o repositório e os achados em losango, coloridos pela severidade, com a aresta `AFFECTS` tracejada (os achados vêm do Elasticsearch). Abra **Consultas rodadas** e confira o texto de cada consulta e o "N de M".
 3. **Numa investigação nova, "O que é o 10.20.3.17?"** O agente deve parar e perguntar qual rede, com as duas como opções. Escolha `vpc-pagamentos-prod`, e ele continua a partir dali.
 4. **"Para quais destinos externos o api-checkout se conectou?"** O agente deve achar o `203.0.113.50` na porta 443, pelos fluxos (índice `flows`) ou pelas arestas `CONNECTS_TO`, com os 3 fluxos e os bytes.
+
+Em cada resposta, abra **Plano do agente**: ele diz quais tipos e relações o agente escolheu, em qual base (grafo ou fatos) e por qual caminho. Na pergunta 2, por exemplo, `AFFECTS` deve vir como fatos, porque os achados ficam no Elasticsearch, e não como aresta. Se o agente errar um nome, a consulta volta com erro e a sugestão do nome certo, sem consultar a base.
 
 Em cada resposta, os IDs em verde vieram das ferramentas. Um ID marcado **não comprovado** foi citado pelo agente sem que nenhuma ferramenta o devolvesse. Clique num nó e em **Perguntar sobre este nó** para continuar a conversa a partir dele.
 

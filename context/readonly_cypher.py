@@ -107,3 +107,38 @@ def count_rows(driver, query, shown):
             return {"total": session.execute_read(work)}
     except Neo4jError:
         return {"total_at_least": shown + 1}
+
+
+# --- checked against the ontology (openspec/changes/ontology-grounded-agents) -------------------------
+MAP_LITERALS = re.compile(r"\{[^{}]*\}")
+NODE_LABELS = re.compile(r"\(\s*[A-Za-z_]\w*\s*((?::\s*`?[A-Za-z_]\w*`?\s*)+)|\(\s*((?::\s*`?[A-Za-z_]\w*`?\s*)+)")
+WHERE_LABELS = re.compile(r"\b[A-Za-z_]\w*((?::`?[A-Z]\w*`?)+)")
+REL_TYPES = re.compile(r"\[\s*[A-Za-z_]?\w*\s*:\s*([^\]\*{]+)")
+
+
+def names_in(query):
+    """(labels, relationship types) a Cypher query names, outside texts, comments and map literals."""
+    code = STRINGS_AND_COMMENTS.sub(" ", query)
+    while MAP_LITERALS.search(code):
+        code = MAP_LITERALS.sub(" ", code)
+    labels = set()
+    for m in NODE_LABELS.finditer(code):
+        labels.update(x.strip("` ") for x in (m.group(1) or m.group(2)).split(":") if x.strip("` "))
+    for m in WHERE_LABELS.finditer(re.sub(r"\[[^\]]*\]", " ", code)):  # relationship brackets hold types, not labels
+        labels.update(x.strip("` ") for x in m.group(1).split(":") if x.strip("` "))
+    rels = set()
+    for m in REL_TYPES.finditer(code):
+        rels.update(x.strip("` :!") for x in re.split(r"[|&]", m.group(1)) if x.strip("` :!"))
+    return labels, rels
+
+
+def check_names(query, types, relationships):
+    """Reasons to refuse the query because it names a label or a relationship the ontology does not have."""
+    from context.ontology_guide import closest
+    labels, rels = names_in(query)
+    problems = []
+    for kind, wrong, known in (("label", labels - set(types), types), ("relationship", rels - set(relationships), relationships)):
+        for name in sorted(wrong):
+            close = closest(name, known)
+            problems.append(f"{kind} {name} is not in the ontology" + (f"; did you mean {close}?" if close else ""))
+    return problems

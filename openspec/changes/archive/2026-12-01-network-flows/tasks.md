@@ -40,4 +40,4 @@
 ## 4. Documentação e verificação
 
 - [x] 4.1 Atualizar o roteiro (os conceitos, a triagem e o agente) e o R8 no roadmap. Registrar no roadmap o movimento lateral nos caminhos e a resolução temporal nos adaptadores da COGL.
-- [ ] 4.2 Rodar as suítes e conferir o CI.
+- [x] 4.2 Rodar as suítes e conferir o CI.

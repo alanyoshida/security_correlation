@@ -29,7 +29,7 @@
 ## 4. Documentação e verificação
 
 - [x] 4.1 Atualizar o roteiro (passo "Investigar com o agente") e o R16 no roadmap.
-- [ ] 4.2 Rodar as suítes e conferir o CI.
+- [x] 4.2 Rodar as suítes e conferir o CI.
 - [x] 4.3 Verificação manual com a chave da API:
   - uma pergunta que leva à triagem delegada;
   - um pedido de padrão;
