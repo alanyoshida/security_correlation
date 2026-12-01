@@ -1,4 +1,4 @@
-"""Volume test of the attack paths with the lateral step (openspec/changes/lateral-movement, task 4.3).
+"""Volume test of the attack paths with the lateral step (openspec/changes/archive/2026-12-01-lateral-movement, task 4.3).
 
 Loads the scaled data set and times context.attack_paths with the pattern in force (with the
 lateral hop) and with a copy of the ontology whose CAMINHO-ATAQUE has no lateral hop (before).

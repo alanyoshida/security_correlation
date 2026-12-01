@@ -34,7 +34,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R13 | Carga em fluxo | ideia | M | `streaming-load` |
 | R14 | Busca de entidade com índice de texto | ideia | P | `entity-search-index` |
 | R15 | Servidor de linguagem com as gramáticas do projeto | ideia | M | `lsp-registered-grammars` |
-| R17 | Movimento lateral nos caminhos de ataque | implementado | M | [lateral-movement](../openspec/changes/lateral-movement/proposal.md) |
+| R17 | Movimento lateral nos caminhos de ataque | concluído | M | [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) |
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 
@@ -228,7 +228,7 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** a tarefa 4.3 de `attack-paths`.
 
 ### R17. Movimento lateral nos caminhos de ataque
-**Estado:** implementado em 2026-12-01, change ainda não arquivada · **Change:** [lateral-movement](../openspec/changes/lateral-movement/proposal.md) · **Tamanho:** M · **Depende de:** R1, R8
+**Estado:** concluído em 2026-12-01 · **Change:** [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) · **Tamanho:** M · **Depende de:** R1, R8
 
 **A ideia:** com as conexões `CONNECTS_TO` do R8, o padrão `CAMINHO-ATAQUE` ganha um salto opcional: de um recurso exposto e explorável para outro recurso com que ele fala. A partir dele seguem a identidade e o alcance desse segundo recurso. A nota precisa de um fator para o salto lateral.
 
@@ -275,4 +275,4 @@ As sugestões passam pela mesma revisão da edição.
 | Fluxos de rede (R8) | `network-flows` (arquivada) | 2026-12-01 |
 | Alvo desambiguado pelo escopo no adaptador (R3) | `adapter-scope-field` (arquivada) | 2026-12-01 |
 | Agentes guiados pela ontologia (R19) | `ontology-grounded-agents` (arquivada) | 2026-12-01 |
-| Desambiguação pelo escopo nos adaptadores (R3) | `adapter-scope-field` | 2026-12-01 |
+| Movimento lateral nos caminhos de ataque (R17) | `lateral-movement` (arquivada) | 2026-12-01 |
