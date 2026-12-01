@@ -9,10 +9,10 @@ Mostra por onde um atacante sai da internet e chega a um pote de ouro: a porta d
 Um caminho de ataque SHALL ser uma cadeia de arestas em vigor no horário pedido:
 
 1. começa no nó `internet`;
-2. passa por `EXPOSES` e, se houver, por `ROUTES_TO`, até um recurso;
-3. opcionalmente, dá um salto lateral desse recurso para outro recurso interno por `CONNECTS_TO`;
+2. passa por `EXPOSES` e, se houver, `ROUTES_TO`, até um recurso;
+3. opcionalmente, salta desse recurso para outro recurso interno por `CONNECTS_TO`;
 4. segue por `USES_IDENTITY`, zero ou mais `CAN_ASSUME` (no máximo 3) e `ACCESSES`;
-5. termina num recurso designado por um pote de ouro da ontologia em uso.
+5. termina num recurso designado por um pote de ouro.
 
 Um `DataStore` exposto direto e designado SHALL ser um caminho de um passo.
 
