@@ -70,9 +70,9 @@ class Screens(unittest.TestCase):
     # 7.1
     def test_each_role_sees_only_its_actions(self):
         expected = {"reader": ["Grafo", "Travessia", "Ontologia", "Editor", "Propostas", "Casos", "Triagem",
-                               "Caminhos de ataque"],
+                               "Caminhos de ataque", "Investigar"],
                     "tester": ["Grafo", "Travessia", "Cypher", "Ontologia", "Editor", "Propostas", "Casos", "Agente",
-                               "Triagem", "Caminhos de ataque"]}
+                               "Triagem", "Caminhos de ataque", "Investigar"]}
         expected["approver"] = expected["tester"]
         names = {"reader": "leitor", "tester": "testador", "approver": "aprovador"}
         for role in ROLES:
@@ -158,6 +158,90 @@ class Screens(unittest.TestCase):
         self.assertIn("potencial", page.inner_text("[data-testid=path-detail]"))
         self.shot(page, "attack-paths")
 
+    # investigation-agent 5.4: the session is scripted (no model); the expansions hit the real API.
+    def test_investigation_screen(self):
+        import json
+        from pathlib import Path
+        c = json.loads((Path(__file__).resolve().parent.parent / "data" / "synthetic" / "scenario.json").read_text(encoding="utf-8"))
+        e = c["expected"]
+        resource = {"id": e["resource"], "type": "Workload", "name": "api-checkout"}
+        identity = {"id": e["identity"], "type": "WorkloadIdentity", "name": "api-checkout-role"}
+        answered = {"text": "quais service accounts o api-checkout usa?", "person": "tester", "at": "2026-12-01T10:00:00Z",
+                    "status": "answered", "stop": "delivered", "rounds": 2, "seconds": 9.1,
+                    "usage": {"input_tokens": 1200, "output_tokens": 300}, "ask": None,
+                    "answer": {"markdown": "Usa a **api-checkout-role**.", "cited_ids": [e["identity"], "INVENTADO"],
+                               "unverified_ids": ["INVENTADO"],
+                               "unanswered": [{"question": "conexões de rede", "gap": "model", "suggestion": "fluxos"}]},
+                    "graphs": [{"title": "Service accounts do api-checkout", "nodes": [resource, identity],
+                                "edges": [{"from": e["resource"], "to": e["identity"], "relationship": "USES_IDENTITY",
+                                           "source": "compute_inventory"}], "refused": [], "not_found": [], "omitted": 0}],
+                    "queries": [{"tool": "search_facts_query", "input": {"index": "findings", "query": None, "aggs": None,
+                                                                         "size": 50},
+                                 "returned": 50, "total": 214, "omitted": 164}]}
+        waiting = {"text": "o que é o 10.20.3.17?", "person": "tester", "at": "2026-12-01T10:05:00Z", "status": "waiting",
+                   "stop": "waiting", "rounds": 1, "seconds": 3, "usage": {"input_tokens": 900, "output_tokens": 80},
+                   "answer": None, "graphs": [], "queries": [],
+                   "ask": {"question": "Qual rede?", "options": ["vpc-pagamentos-prod", "vpc-synt-analytics-prod"]}}
+        session = {"id": "inv-ui", "title": "Teste", "person": "tester", "at": c["at"], "proposal": None, "state": "waiting",
+                   "usage": {"input_tokens": 2100}, "turns": [answered, waiting], "pending": waiting["ask"]}
+        sent = []
+        reply = lambda route, body, code=200: route.fulfill(status=code, content_type="application/json", body=json.dumps(body))
+        page = self.login("tester")
+        page.route("**/api/agent/status", lambda r: reply(r, {"enabled": True, "model": "m", "max_rounds": 15, "max_seconds": 180,
+                                                              "sends_data_to": "Anthropic API"}))
+        page.route("**/api/investigations", lambda r: reply(r, {"investigations": [
+            {"id": "inv-ui", "title": "Teste", "person": "tester", "state": "waiting", "updated": "2026-12-01T10:05:00Z"}],
+            "total": 3}))
+        page.route("**/api/investigations/inv-ui", lambda r: reply(r, session))
+        page.route("**/api/investigations/inv-ui/messages", lambda r: (sent.append(r.request.post_data_json),
+                                                                       reply(r, {"job_id": "job-inv", "state": "running"}, 202)))
+        page.route("**/api/jobs/job-inv", lambda r: reply(r, {"id": "job-inv", "action": "x", "target": "x", "state": "ok",
+                                                              "result": {}}))
+        page.goto(f"{WEB}/#investigate")
+        page.wait_for_selector("[data-testid=investigation-item]")
+        self.assertIn("mostrando 1 de 3 investigações", page.inner_text("aside"))
+        page.click("[data-testid=investigation-item]")
+        page.wait_for_selector("[data-testid=answer]")
+        answer = page.inner_text("[data-testid=answer]")
+        for expected in ("api-checkout-role", "INVENTADO · não comprovado", "falta de modelo"):
+            self.assertIn(expected, answer)
+        page.click("text=Consultas rodadas (1)")
+        self.assertIn("mostrando 50 de 214 documentos", page.inner_text("[data-testid=query]"))
+        # Explore: select the identity, expand it, bring the facts of the resource, ask about a node.
+        tap = "id => { const cy = window.__cyGraphs.filter(g => !g.destroyed() && g.getElementById(id).length).at(-1); cy.getElementById(id).emit('tap'); }"
+        count = "() => window.__cyGraphs.filter(g => !g.destroyed()).map(g => g.nodes().length)"
+        page.evaluate(tap, e["identity"])
+        page.click("[data-testid=expand-node]")
+        page.wait_for_selector("[data-testid=expansion]")
+        self.assertIn("Vizinhos de", page.inner_text("[data-testid=expansion]"))
+        self.assertGreater(max(page.evaluate(count)), 2)
+        page.evaluate(tap, e["resource"])
+        page.click("[data-testid=node-facts]")
+        page.wait_for_function("() => document.querySelector('[data-testid=expansion]').innerText.includes('achados abertos')")
+        page.click("[data-testid=ask-about-node]")
+        self.assertIn(e["resource"], page.input_value("[data-testid=investigation-text]"))
+        self.shot(page, "investigate")
+        # The pending question: an option sends it as the reply.
+        page.click("[data-testid=ask-option] >> nth=0")
+        page.wait_for_function("() => true")
+        self.assertEqual(sent[-1], {"reply": "vpc-pagamentos-prod"})
+
+    # bounded-lists 3.2
+    def test_cut_lists_say_how_much_is_shown(self):
+        page = self.login("reader")
+        page.goto(f"{WEB}/#traversal")
+        page.click("[data-testid=run-traversal]")
+        page.wait_for_selector("[data-testid=facts-repository_findings]")
+        group = page.inner_text("[data-testid=facts-repository_findings]")
+        self.assertRegex(group, r"mostrando 8 de \d+")
+        page.locator("[data-testid=facts-repository_findings] button").click()
+        self.assertNotIn("mostrando", page.inner_text("[data-testid=facts-repository_findings] [data-testid=shown]"))
+        page.goto(f"{WEB}/#graph")
+        page.fill("[data-testid=entity-query]", "pagamentos")
+        page.click("text=Buscar")
+        page.wait_for_selector("[data-testid=shown]")
+        self.assertRegex(page.inner_text("[data-testid=shown]"), r"mostrando 20 de \d+ entidades")
+
     def test_traversal_from_a_resource_by_name(self):
         page = self.login("reader")
         page.goto(f"{WEB}/#traversal")
@@ -181,8 +265,8 @@ class Screens(unittest.TestCase):
         page.goto(f"{WEB}/#cypher")
         page.fill("[data-testid=cypher-query]", "MATCH (n:Workload) RETURN n.name AS name LIMIT 5")
         page.click("[data-testid=run-cypher]")
-        page.wait_for_selector("text=linha(s) em")
-        self.assertIn("5 linha(s)", page.inner_text("main"))
+        page.wait_for_selector("[data-testid=shown]")
+        self.assertEqual(page.inner_text("[data-testid=shown]"), "5 linhas")
         page.fill("[data-testid=cypher-query]", "CREATE (n:PortalUiTest) RETURN n")
         page.click("[data-testid=run-cypher]")
         page.wait_for_selector("[role=alert]")

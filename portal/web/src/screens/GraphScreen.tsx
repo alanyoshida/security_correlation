@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { api, errorText } from "../api";
 import { EdgeDetails, GraphView, type GEdge, type GNode } from "../components/GraphView";
+import { Shown } from "../components/Shown";
 import { Failure, TrialPicker } from "../components/TrialPicker";
 
 type Neighbors = { node: GNode; total: number; shown: number; limit: number; by_relationship: Record<string, number>; nodes: GNode[]; edges: GEdge[] };
@@ -9,6 +10,7 @@ type Neighbors = { node: GNode; total: number; shown: number; limit: number; by_
 export function GraphScreen() {
   const [q, setQ] = useState("api-checkout");
   const [found, setFound] = useState<GNode[]>([]);
+  const [foundTotal, setFoundTotal] = useState(0);
   const [proposal, setProposal] = useState("");
   const [relationship, setRelationship] = useState("");
   const [nodes, setNodes] = useState<GNode[]>([]);
@@ -21,7 +23,7 @@ export function GraphScreen() {
   async function search(e?: React.FormEvent) {
     e?.preventDefault();
     setError(null);
-    try { setFound((await api<{ entities: GNode[] }>("/api/entities", { query: { q } })).entities); }
+    try { const r = await api<{ entities: GNode[]; total: number }>("/api/entities", { query: { q } }); setFound(r.entities); setFoundTotal(r.total); }
     catch (err) { setError(errorText(err)); }
   }
 
@@ -50,6 +52,7 @@ export function GraphScreen() {
           <button className="primary" type="submit">Buscar</button>
         </form>
         <Failure error={error} />
+        {found.length > 0 && <p><Shown shown={found.length} total={foundTotal} noun="entidades" hint="refine a busca" /></p>}
         {found.length > 0 && (
           <div className="table-wrap"><table><thead><tr><th>Tipo</th><th>Nome</th><th>ID</th></tr></thead><tbody>
             {found.map((n) => (

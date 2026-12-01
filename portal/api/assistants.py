@@ -142,28 +142,7 @@ PATTERN_TOOLS = tools_for(*INVESTIGATION, "describe_ontology", "check_pattern", 
 
 
 # --- checks of the delivery -----------------------------------------------------------------------
-def returned_values(tool_calls):
-    """Every string a tool returned in the run (the IDs the model may cite)."""
-    out = set()
-
-    def walk(node):
-        if isinstance(node, str):
-            out.add(node)
-        elif isinstance(node, list):
-            for item in node:
-                walk(item)
-        elif isinstance(node, dict):
-            for value in node.values():
-                walk(value)
-
-    for call in tool_calls:
-        if call.get("is_error") or call.get("output") in (None, "received"):
-            continue
-        try:
-            walk(json.loads(call["output"]))
-        except (TypeError, ValueError):
-            continue
-    return out
+from context.evidence import returned_values  # noqa: E402  (shared with the investigation agent)
 
 
 def triage_pattern(patterns, type_, model=None):
@@ -421,13 +400,13 @@ def run_pattern(body: PatternRun, request: Request, person: Person = Depends(req
 def list_runs(request: Request, kind: str, person: Person = Depends(require("reader"))):
     if kind not in (TRIAGE_KIND, PATTERN_KIND):
         raise HTTPException(422, f"kind must be {TRIAGE_KIND} or {PATTERN_KIND}")
-    out = []
-    for r in request.app.state.results.find(kind=kind)[:100]:
+    out, shown = [], 100
+    for r in request.app.state.results.find(kind=kind)[:shown]:
         d = r.get("detail") or {}
         out.append({"run": r.get("run"), "at": r.get("at"), "person": r.get("person"), "summary": r.get("summary"),
                     "alert": d.get("alert"), "pattern": d.get("pattern"), "request": d.get("request"),
                     "technique": (d.get("draft") or {}).get("technique")})
-    return {"runs": out}
+    return {"runs": out, "total": request.app.state.results.count(kind=kind), "limit": shown}
 
 
 @router.get("/api/agent/runs/{run_id}")

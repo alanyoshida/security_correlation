@@ -130,7 +130,62 @@ TRIAGE_SPECS = [
         },
     },
 ]
-ALL_SPECS = TOOL_SPECS + AUTHOR_SPECS + TRIAGE_SPECS
+# Tools of the investigation agent of the portal (read only; not in the MCP server).
+INVESTIGATION_SPECS = [
+    {
+        "name": "run_cypher",
+        "description": ("Runs a read-only Cypher query on the graph (Neo4j). Entities have the label Entity plus "
+                        "their type and its ancestors (e.g. :Entity:Workload:Compute:Resource), the property id "
+                        "and name; relationships carry source, since and until. Writes, LOAD CSV, admin "
+                        "commands and procedures other than db.labels, db.relationshipTypes and "
+                        "db.schema.visualization are refused. At most 200 rows come back; when the result is "
+                        "cut, 'total' (or 'total_at_least') says how many there are. Return nodes and "
+                        "relationships (not only their properties) so that they can be shown in a graph. Free "
+                        "Cypher sees the raw graph, including edges under trial (load_state)."),
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["query"],
+            "properties": {"query": {"type": "string", "description": "The Cypher query."}},
+        },
+    },
+    {
+        "name": "search_facts_query",
+        "description": ("Searches the fact indices in Elasticsearch (findings, incidents, risks) with a closed "
+                        "subset of the query language: bool, term, terms, range, match, exists, ids, match_all; "
+                        "aggregations terms, date_histogram, cardinality, value_count, min, max. Useful fields: "
+                        "context.id, context.type, context.state (open, fixed), context.target.id, "
+                        "context.target.type, context.business_unit, context.owner, context.public_exploit, "
+                        "vulnerability.severity, vulnerability.id, title, @timestamp. At most 50 documents and "
+                        "50 buckets; 'total' is the real number of matching documents, and 'other' in a terms "
+                        "aggregation counts the documents outside the returned buckets."),
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["index", "query", "aggs", "size"],
+            "properties": {
+                "index": {"type": "string", "enum": ["findings", "incidents", "risks"]},
+                "query": {"type": ["object", "null"], "description": "The query, or null for all documents."},
+                "aggs": {"type": ["object", "null"], "description": "Named aggregations, or null."},
+                "size": {"type": "integer", "description": "Documents to return, 0 to 50."},
+            },
+        },
+    },
+    {
+        "name": "show_graph",
+        "description": ("Shows, with the answer, a graph of the entities and facts (finding, incident, risk IDs) "
+                        "that answer the question. Give only IDs that the tools returned in this conversation; "
+                        "the portal builds the graph from the databases, adds the edges between those "
+                        "entities and links each fact to its targets. At most 150 nodes. Returns how many nodes "
+                        "and edges went in and the IDs refused."),
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["title", "ids"],
+            "properties": {
+                "title": {"type": "string", "description": "What the graph shows, in the language of the question."},
+                "ids": {"type": "array", "items": {"type": "string"}, "description": "Entity and fact IDs."},
+            },
+        },
+    },
+]
+CYPHER_ROWS = 200
+GRAPH_NODES = 150
+ALL_SPECS = TOOL_SPECS + AUTHOR_SPECS + TRIAGE_SPECS + INVESTIGATION_SPECS
 ALL_NAMES = [t["name"] for t in ALL_SPECS]
 MAX_DRAFT_CHARS = 50_000
 MAX_TRIAL_HOPS = 40
@@ -192,10 +247,14 @@ def fit(output, limit=None):
 class Toolbox:
     """The read-only tools, with the proposal and the ontology fixed at creation."""
 
-    def __init__(self, graph, facts, proposal=None, ontology=None, traversals=None, sample=None):
+    def __init__(self, graph, facts, proposal=None, ontology=None, traversals=None, sample=None,
+                 cypher_driver=None, at=None, seen=None):
         """traversals: a store shared by several toolboxes (the MCP server makes one per call).
 
         sample: the alert check_pattern dry-runs on ({type, value, at, network, scope}), fixed by the server.
+        cypher_driver: the neo4j driver run_cypher uses (read sessions). at: the instant of an investigation
+        session (show_graph keeps the edges in force then). seen: the values the tools returned in the
+        session so far (show_graph refuses the others); graphs: what show_graph built in this run.
         """
         self.graph, self.facts = graph, facts
         self.proposal = proposal
@@ -203,6 +262,9 @@ class Toolbox:
         self.model = validate.load_model(ontology)
         self.traversals = traversals if traversals is not None else OrderedDict()
         self.sample = sample
+        self.cypher_driver, self.at = cypher_driver, at
+        self.seen = seen if seen is not None else set()
+        self.graphs = []
 
     def run(self, name, args):
         check_arguments(name, args, ALL_NAMES)
@@ -219,6 +281,115 @@ class Toolbox:
         r = paths.attack_paths(self.graph, self.facts, at, self.proposal, ontology=self.ontology,
                                base_ontology=self.ontology, through=entity_ids, limit=10)
         return {"total": r["total"], "omitted": r["omitted"], "paths": [compact_path(p) for p in r["paths"]]}
+
+    def run_cypher(self, query):
+        """A read-only Cypher query: rows, the graph of the result and, when cut, the total."""
+        from neo4j.exceptions import ClientError, Neo4jError
+        from context import readonly_cypher as cy
+        if not isinstance(query, str) or not query.strip() or len(query) > 5000:
+            raise ToolError("the query must be a text of 1 to 5000 characters")
+        if self.cypher_driver is None:
+            raise ToolError("Cypher is not available here")
+        refusal = cy.screen_query(query)
+        if refusal:
+            raise ToolError(refusal)
+        try:
+            columns, records = cy.run_read_only(self.cypher_driver, query, CYPHER_ROWS)
+        except ClientError as error:
+            if error.code == "Neo.ClientError.Statement.AccessMode":
+                raise ToolError("only read queries are allowed; this query writes to the graph") from error
+            if "TransactionTimedOut" in (error.code or ""):
+                raise ToolError(f"the query passed the {cy.TIMEOUT_SECONDS} s limit; narrow it") from error
+            raise ToolError(error.message or str(error)) from error
+        except Neo4jError as error:
+            raise ToolError(f"graph database error: {error}") from error
+        truncated = len(records) > CYPHER_ROWS
+        counted = cy.count_rows(self.cypher_driver, query, CYPHER_ROWS) if truncated else {"total": len(records)}
+        graph = {"nodes": {}, "edges": {}}
+        rows = [[cy.to_json(record[c], graph) for c in columns] for record in records[:CYPHER_ROWS]]
+        return {"columns": columns, "rows": rows, "returned": len(rows), "truncated": truncated, **counted,
+                "graph": {"nodes": [{k: n[k] for k in ("id", "type", "name")} for n in graph["nodes"].values()],
+                          "edges": [{k: e.get(k) for k in ("relationship", "from", "to", "source", "since", "until",
+                                                           "load_state") if e.get(k) is not None}
+                                    for e in graph["edges"].values()]}}
+
+    def search_facts_query(self, index, query=None, aggs=None, size=10):
+        """A search in a fact index with the closed subset of context/facts_query.py."""
+        from context import facts_query as fq
+        indices = {self.model.index_of(t) for t in ("Finding", "Incident", "Risk")}
+        if index not in indices:
+            raise ToolError(f"index must be one of {', '.join(sorted(indices))}")
+        try:
+            fq.check(query, aggs, size)
+        except fq.QueryRefused as error:
+            raise ToolError(f"refused: {error}") from error
+        body = {"size": size, "track_total_hits": True, "timeout": "5s", "query": query or {"match_all": {}}}
+        if aggs:
+            body["aggs"] = aggs
+        try:
+            r = self.facts.search(index, body)
+        except Exception as error:
+            raise ToolError(f"Elasticsearch refused the search: {str(error)[:500]}") from error
+        hits = r["hits"]["hits"]
+        total = r["hits"]["total"]["value"]
+        return {"total": total, "returned": len(hits), "omitted": max(0, total - len(hits)),
+                "documents": [summary(h["_source"]) for h in hits],
+                **({"aggregations": fq.buckets_view(r.get("aggregations"))} if aggs else {})}
+
+    def show_graph(self, title, ids):
+        """Builds a graph from the databases for the given IDs (only those the session saw)."""
+        from context.tools import VALID_AT, visible
+        if not isinstance(ids, list) or not ids:
+            raise ToolError("ids must be a non-empty list")
+        wanted = list(dict.fromkeys(i for i in ids if isinstance(i, str)))
+        refused = [i for i in wanted if i not in self.seen]
+        accepted = [i for i in wanted if i in self.seen]
+        omitted = max(0, len(accepted) - GRAPH_NODES)
+        accepted = accepted[:GRAPH_NODES]
+        nodes, edges = {}, []
+        for r in self.graph.cypher("MATCH (n:Entity) WHERE n.id IN $ids RETURN n", ids=accepted):
+            n = r["n"]
+            nodes[n["id"]] = {"id": n["id"], "type": n.get("type"), "name": n.get("name")}
+        when = f"AND {VALID_AT}" if self.at else ""
+        for r in self.graph.cypher(
+                f"MATCH (a:Entity)-[r]->(b:Entity) WHERE a.id IN $ids AND b.id IN $ids AND {visible()} {when} "
+                "RETURN a.id AS from, type(r) AS relationship, b.id AS to, properties(r) AS edge",
+                ids=list(nodes), at=self.at, proposal=self.proposal):
+            e = r["edge"] or {}
+            edges.append({"from": r["from"], "to": r["to"], "relationship": r["relationship"],
+                          **{k: e[k] for k in ("source", "since", "until", "level", "load_state", "opened_by", "port")
+                             if e.get(k) is not None}})
+        fact_ids = [i for i in accepted if i not in nodes]
+        relation = {"Finding": "AFFECTS", "Incident": "INVOLVES", "Risk": "REFERS_TO"}
+        for root, rel in relation.items():
+            if not fact_ids:
+                break
+            index = self.model.index_of(root)
+            hits = self.facts.search(index, {"size": len(fact_ids), "query": {"terms": {"context.id": fact_ids}}})
+            for h in hits["hits"]["hits"]:
+                d = h["_source"]
+                c = d.get("context") or {}
+                severity = (d.get("vulnerability") or {}).get("severity") or d.get("severity")
+                nodes[c["id"]] = {"id": c["id"], "type": c.get("type") or root, "name": d.get("title") or c["id"],
+                                  "fact": True, "severity": severity, "state": c.get("state")}
+                targets = c.get("target") or {}
+                for target in (targets.get("id") if isinstance(targets.get("id"), list) else [targets.get("id")]):
+                    if not target:
+                        continue
+                    if target not in nodes:
+                        found = self.graph.cypher("MATCH (n:Entity {id: $id}) RETURN n", id=target)
+                        if found:
+                            n = found[0]["n"]
+                            nodes[target] = {"id": target, "type": n.get("type"), "name": n.get("name")}
+                    if target in nodes:
+                        edges.append({"from": c["id"], "to": target, "relationship": rel, "fact": True})
+            fact_ids = [i for i in fact_ids if i not in nodes]
+        not_found = [i for i in accepted if i not in nodes]
+        graph = {"title": title, "nodes": list(nodes.values()), "edges": edges, "refused": refused,
+                 "not_found": not_found, "omitted": omitted}
+        self.graphs.append(graph)
+        return {"title": title, "nodes": len(graph["nodes"]), "edges": len(edges), "refused": refused,
+                "not_found": not_found, "omitted": omitted}
 
     def describe_ontology(self):
         m = self.model

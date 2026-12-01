@@ -31,9 +31,6 @@ from portal.api.auth import Person, require
 ROOT = Path(__file__).resolve().parents[2]
 ONTOLOGY = ROOT / "ontology"
 NEIGHBOR_LIMIT = 50
-EDGE_FIELDS = ("source", "since", "until", "rule", "proposal", "load_state", "origin_level", "level", "pod",
-               "ontology_version")
-
 router = APIRouter()
 
 
@@ -51,19 +48,7 @@ def ontology_for(request, proposal):
     return resolver(proposal) if resolver and proposal else None
 
 
-def node_view(props):
-    props = dict(props or {})
-    return {"id": props.pop("id", None), "type": props.pop("type", None), "name": props.get("name"),
-            "props": props}
-
-
-def edge_view(props):
-    props = dict(props or {})
-    out = {k: props.pop(k) for k in EDGE_FIELDS if k in props}
-    if props:
-        out["other"] = props
-    out["in_trial"] = out.get("load_state") == "in_trial"
-    return out
+from context.readonly_cypher import EDGE_FIELDS, edge_view, node_view  # noqa: E402,F401
 
 
 # --- entities ------------------------------------------------------------------------------------
@@ -78,7 +63,10 @@ def search_entities(request: Request, q: str = Query(min_length=2, max_length=20
         f"MATCH (n:Entity{label}) WHERE toLower(n.id) CONTAINS toLower($q) OR toLower(n.name) CONTAINS toLower($q) "
         "RETURN n, (n.id = $q OR n.name = $q) AS exact ORDER BY exact DESC, n.name, n.id LIMIT $limit",
         q=q, limit=limit)
-    return {"query": q, "entities": [node_view(r["n"]) for r in rows]}
+    total = graph_of(request).cypher(
+        f"MATCH (n:Entity{label}) WHERE toLower(n.id) CONTAINS toLower($q) OR toLower(n.name) CONTAINS toLower($q) "
+        "RETURN count(n) AS n", q=q)[0]["n"]
+    return {"query": q, "entities": [node_view(r["n"]) for r in rows], "total": total, "limit": limit}
 
 
 @router.get("/api/entities/neighbors")
@@ -177,13 +165,15 @@ def run_traversal(request, body, ontology=None):
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     pattern = r["pattern"]
-    ambiguous = len(r["candidates"]) > 1
+    ambiguous = r["candidates_total"] > 1
     return {
         "technique": body.technique, "name": pattern.get("name"), "observable": body.value, "at": body.at,
         "scope": body.scope, "network": body.network, "proposal": body.proposal,
-        "candidates": r["candidates"], "ambiguous": ambiguous, "found": bool(r["candidates"]),
+        "candidates": r["candidates"], "candidates_total": r["candidates_total"],
+        "ambiguous": ambiguous, "found": bool(r["candidates"]),
         "hops": hops_view(pattern, r["traversal"]) if r["traversal"] else [],
         "facts": {fid: [fact_view(d) for d in docs] for fid, docs in r["facts"].items()},
+        "fact_totals": {fid: max(r["fact_totals"].get(fid, 0), len(docs)) for fid, docs in r["facts"].items()},
         "queries": r["queries"],
     }
 
@@ -200,71 +190,8 @@ class CypherRequest(BaseModel):
     query: str = Field(min_length=1, max_length=5000)
 
 
-ALLOWED_PROCEDURES = {"db.labels", "db.relationshipTypes", "db.schema.visualization"}
-BLOCKED = re.compile(r"(?<![\w.`$])(LOAD\s+CSV|SHOW|USE|TERMINATE|ALTER|GRANT|DENY|REVOKE|START|STOP)\b",
-                     re.IGNORECASE)
-CALL = re.compile(r"(?<![\w.`$])CALL\s+(?!\{|\()([A-Za-z_][\w.]*)", re.IGNORECASE)
-STRINGS_AND_COMMENTS = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|`[^`]*`|//[^\n]*|/\*.*?\*/", re.DOTALL)
-TIMEOUT_SECONDS = 10
-MAX_ROWS = 1000
-
-
-def screen_query(query):
-    """Reasons to refuse a query before it reaches the database, or None.
-
-    The READ session is the guard against writes; this is the second barrier: only the
-    listed read procedures, and no LOAD CSV (it reads files and URLs) nor admin commands.
-    """
-    code = STRINGS_AND_COMMENTS.sub(" ", query)
-    blocked = BLOCKED.search(code)
-    if blocked:
-        return f"{' '.join(blocked.group(1).upper().split())} is not allowed in the portal"
-    for name in CALL.findall(code):
-        if name not in ALLOWED_PROCEDURES:
-            return f"procedure {name} is not allowed; allowed: {', '.join(sorted(ALLOWED_PROCEDURES))}"
-    return None
-
-
-def to_json(value, graph):
-    import neo4j.graph as ng
-    from neo4j.spatial import Point
-    from neo4j.time import Date, DateTime, Duration, Time
-
-    if isinstance(value, ng.Node):
-        props = dict(value)
-        key = props.get("id") or value.element_id
-        graph["nodes"].setdefault(key, {"id": key, "labels": sorted(value.labels), "type": props.get("type"),
-                                        "name": props.get("name"), "props": props})
-        return {"node": key, "labels": sorted(value.labels), "props": props}
-    if isinstance(value, ng.Relationship):
-        props = dict(value)
-        start = to_json(value.start_node, graph)["node"]
-        end = to_json(value.end_node, graph)["node"]
-        graph["edges"].setdefault(value.element_id, {"id": value.element_id, "relationship": value.type,
-                                                     "from": start, "to": end, **edge_view(props)})
-        return {"relationship": value.type, "from": start, "to": end, "props": props}
-    if isinstance(value, ng.Path):
-        return {"path": [to_json(r, graph) for r in value.relationships]}
-    if isinstance(value, (list, tuple)):
-        return [to_json(v, graph) for v in value]
-    if isinstance(value, dict):
-        return {k: to_json(v, graph) for k, v in value.items()}
-    if isinstance(value, (Date, DateTime, Time, Duration, Point)):
-        return str(value)
-    return value
-
-
-def run_read_only(driver, query):
-    import neo4j
-
-    @neo4j.unit_of_work(timeout=TIMEOUT_SECONDS)
-    def work(tx):
-        result = tx.run(query)
-        records = result.fetch(MAX_ROWS + 1)
-        return list(result.keys()), records
-
-    with driver.session(default_access_mode=neo4j.READ_ACCESS) as session:
-        return session.execute_read(work)
+from context.readonly_cypher import (ALLOWED_PROCEDURES, MAX_ROWS, TIMEOUT_SECONDS, count_rows,  # noqa: E402,F401
+                                     run_read_only, screen_query, to_json)
 
 
 @router.post("/api/cypher")
@@ -295,11 +222,12 @@ def cypher(body: CypherRequest, request: Request, person: Person = Depends(requi
         raise HTTPException(502, f"graph database error: {error}") from error
     elapsed_ms = round((time.monotonic() - start) * 1000, 1)
     truncated = len(records) > MAX_ROWS
+    counted = count_rows(request.app.state.neo4j(), body.query, MAX_ROWS) if truncated else {"total": len(records)}
     graph = {"nodes": {}, "edges": {}}
     rows = [[to_json(record[c], graph) for c in columns] for record in records[:MAX_ROWS]]
     audit.record(request, person, "ok", action="cypher", query=body.query,
-                 params={"rows": len(rows), "truncated": truncated, "ms": elapsed_ms})
-    return {"columns": columns, "rows": rows, "row_count": len(rows), "truncated": truncated,
+                 params={"rows": len(rows), "truncated": truncated, "ms": elapsed_ms, **counted})
+    return {"columns": columns, "rows": rows, "row_count": len(rows), "truncated": truncated, **counted,
             "max_rows": MAX_ROWS, "elapsed_ms": elapsed_ms, "timeout_s": TIMEOUT_SECONDS,
             "graph": {"nodes": list(graph["nodes"].values()), "edges": list(graph["edges"].values())},
             "warning": "free Cypher shows the raw graph, including edges under trial (load_state in_trial)"}

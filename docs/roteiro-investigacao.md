@@ -130,6 +130,13 @@ O **servidor MCP** expõe três ferramentas somente leitura sobre o grafo e o El
 
 O **agente** é um modelo de linguagem que recebe só a pergunta do analista e decide sozinho quais ferramentas chamar. Comparar a resposta dele com a do caso mostra se as ferramentas bastam para chegar à mesma conclusão sem o roteiro.
 
+O **agente de investigação** é o generalista. Ele conversa, aceita qualquer pergunta sobre os dados e responde com o que encontrar:
+- usa os padrões e as ferramentas acima e, quando nenhum padrão serve, faz consultas Cypher e buscas no Elasticsearch, sempre só de leitura;
+- pergunta quando há ambiguidade;
+- mostra o grafo do resultado, que você pode continuar expandindo;
+- o portal confere cada ID que ele cita e mostra as consultas que ele rodou;
+- todo resultado cortado vem com o total ("mostrando 50 de 214").
+
 ### Como os conceitos se encadeiam
 
 ```
@@ -149,8 +156,8 @@ alerta ──► observável (IP + horário)
 
 - **Portal:** `http://127.0.0.1:5173`. A API (porta 8010) e o front (porta 5173) já estão no ar, e o Keycloak, o Neo4j e o Elasticsearch rodam no Docker.
 - **Usuários:** `reader`, `tester` e `approver`. As senhas estão no `.env`, nas variáveis `PORTAL_READER_PASSWORD`, `PORTAL_TESTER_PASSWORD` e `PORTAL_APPROVER_PASSWORD`.
-- **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 12, para ver o que muda entre os papéis.
-- **Os agentes** (passos 6 e 11) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
+- **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 13, para ver o que muda entre os papéis.
+- **Os agentes** (passos 6, 11 e 12) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
 - **Aprovar ou rejeitar propostas é decisão sua.** O roteiro só põe uma proposta em teste e descarta o teste depois, e isso não muda nada definitivo.
 
 ## 1. Travessia: o IP sem a rede
@@ -353,7 +360,20 @@ O agente recebe só a pergunta do caso e usa as mesmas ferramentas somente leitu
 - se cita os achados críticos;
 - em **Chamadas de ferramenta**, quantas chamadas e quantas rodadas ele usou, e se alguma deu erro.
 
-## 12. Opcional: uma proposta em teste
+## 12. Investigar com o agente
+
+> **Conceitos deste passo:** agente de investigação e grafo explorável. Agora você pergunta o que quiser, e o agente descobre como responder.
+
+Na tela **Investigar**, deixe o horário do alerta, clique em **Nova investigação** e faça estas perguntas, uma de cada vez:
+
+1. **"Quais service accounts o api-checkout de produção usa?"** O agente deve responder `api-checkout-role` e mostrar o grafo com o recurso e a role ligados por `USES_IDENTITY`. Clique na role e em **Expandir vizinhos**: aparecem a `conciliacao-cross-role`, que ela assume, e os recursos que ela acessa, sem nova chamada ao agente.
+2. **"E quais vulnerabilidades o repositório dele tem?"** O agente usa o histórico da conversa. O grafo mostra o repositório e os achados em losango, coloridos pela severidade, com a aresta `AFFECTS` tracejada (os achados vêm do Elasticsearch). Abra **Consultas rodadas** e confira o texto de cada consulta e o "N de M".
+3. **Numa investigação nova, "O que é o 10.20.3.17?"** O agente deve parar e perguntar qual rede, com as duas como opções. Escolha `vpc-pagamentos-prod`, e ele continua a partir dali.
+4. **"Para quais destinos externos o api-checkout se conectou?"** A ontologia não tem fluxos de rede. A resposta deve dizer isso em **O que não foi respondido**, como falta de modelo, sem inventar conexões.
+
+Em cada resposta, os IDs em verde vieram das ferramentas. Um ID marcado **não comprovado** foi citado pelo agente sem que nenhuma ferramenta o devolvesse. Clique num nó e em **Perguntar sobre este nó** para continuar a conversa a partir dele.
+
+## 13. Opcional: uma proposta em teste
 
 > **Conceitos deste passo:** proposta, o ciclo pendente → em teste → aprovada ou rejeitada, e papéis. `map-9ad743701e` é um mapeamento: diz que um campo do Tenable identifica uma conta.
 

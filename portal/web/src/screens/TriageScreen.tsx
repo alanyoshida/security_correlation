@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, waitJob, type Job } from "../api";
 import { Markdown } from "../components/Markdown";
+import { Shown } from "../components/Shown";
 import { Failure } from "../components/TrialPicker";
 import { handOff } from "../handoff";
 import { useCan } from "../session";
@@ -66,8 +67,9 @@ function useAgentStatus() {
 }
 
 function useRuns(kind: string, refresh: number) {
-  const [runs, setRuns] = useState<Listed[]>([]);
-  useEffect(() => { api<{ runs: Listed[] }>("/api/agent/runs", { query: { kind } }).then((r) => setRuns(r.runs)).catch(() => setRuns([])); }, [kind, refresh]);
+  const [runs, setRuns] = useState<Listed[] & { total?: number }>([]);
+  useEffect(() => { api<{ runs: Listed[]; total: number }>("/api/agent/runs", { query: { kind } })
+    .then((r) => setRuns(Object.assign(r.runs, { total: r.total }))).catch(() => setRuns([])); }, [kind, refresh]);
   return runs;
 }
 
@@ -124,6 +126,7 @@ function Triage({ status, onAskPattern }: { status: any; onAskPattern: (run: str
             <option value="">escolha…</option>
             {runs.map((r) => <option key={r.run} value={r.run}>{r.at?.slice(0, 16)} · {r.alert?.value} · {r.summary}</option>)}
           </select></label>
+          {runs.length > 0 && <Shown shown={runs.length} total={runs.total} noun="triagens" hint="as mais recentes" />}
         </div>
         <Failure error={error} />
         {job?.state === "running" && <div className="notice">O agente está fazendo a triagem…</div>}
@@ -262,6 +265,7 @@ function PatternDraft({ status, origin }: { status: any; origin: { run: string; 
             <option value="">escolha…</option>
             {drafts.map((r) => <option key={r.run} value={r.run}>{r.at?.slice(0, 16)} · {r.technique ?? "sem rascunho"} · {r.summary}</option>)}
           </select></label>
+          {drafts.length > 0 && <Shown shown={drafts.length} total={drafts.total} noun="rascunhos" hint="os mais recentes" />}
         </div>
         <Failure error={error} />
         {job?.state === "running" && <div className="notice">O agente está escrevendo e conferindo o padrão…</div>}

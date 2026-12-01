@@ -19,9 +19,10 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | ID | Item | Estado | Tamanho | Change |
 |---|---|---|---|---|
 | R1 | Caminhos de ataque: exposição, potes de ouro e caminhos | em andamento | G | [attack-paths](../openspec/changes/attack-paths/proposal.md) |
+| R16 | Agente de investigação generalista | em andamento (fase 1 implementada) | G | [investigation-agent](../openspec/changes/investigation-agent/proposal.md) (fase 1 de 3) |
 | R2 | Arquivar a change da triagem e publicar o branch | planejado | P | `triage-and-pattern-assistant` (já implementada) |
 | R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | ideia | M | `adapter-scope-field` |
-| R4 | Limites nas listas que ainda não têm | ideia | P | `bounded-lists` |
+| R4 | Limites e totais ("N de M") em todo resultado cortado | em andamento (implementada, falta arquivar) | M | [bounded-lists](../openspec/changes/bounded-lists/proposal.md) |
 | R5 | Cálculos pesados em segundo plano | ideia | M | `background-computations` |
 | R6 | Integração contínua (CI) | ideia | M | `ci` |
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
@@ -63,6 +64,36 @@ Isso é arrumação, não precisa de change.
 
 ## Próximo
 
+### R16. Agente de investigação generalista
+**Estado:** fase 1 implementada, falta arquivar ([investigation-agent](../openspec/changes/investigation-agent/proposal.md)); fases 2 e 3 como ideia · **Change:** `investigation-agent`, em fases · **Tamanho:** G · **Depende de:** R4 (limites), para as consultas livres
+
+**A ideia:** um agente de conversa que recebe qualquer pergunta sobre os dados e tenta ao máximo respondê-la:
+- **procura os dados** com as ferramentas que já existem: ontologia, padrões, travessia, fatos e caminhos de ataque;
+- **consulta livre** quando nenhum padrão serve: Cypher só de leitura e consultas limitadas ao Elasticsearch;
+- **pergunta ao usuário** quando há ambiguidade, e continua a conversa com a resposta;
+- **delega** a agentes especialistas: triagem, rascunho de padrão e um especialista em consultas (Cypher e Elasticsearch);
+- **responde** com a evidência conferida, as consultas que rodou e o que não conseguiu responder;
+- **mostra o grafo do que encontrou** junto da resposta. Por exemplo:
+  - "quais as service accounts deste recurso": o recurso e as identidades ligadas por `USES_IDENTITY`;
+  - "quais as vulnerabilidades deste recurso": o recurso e os achados ligados por `AFFECTS`.
+
+  Os fatos vivem no Elasticsearch, não no grafo, então entram como nós do resultado, com outra cor e a aresta tracejada. Cada grafo é montado pelo servidor a partir do que as ferramentas devolveram, nunca desenhado pelo modelo.
+
+  O grafo da resposta é **explorável**:
+  - clicar num nó expande o próximo nível, com os vizinhos em vigor no horário da conversa e a proposta em teste escolhida, pela mesma API da tela Grafo;
+  - um nó com muitos vizinhos mostra o total e o filtro por relação;
+  - num recurso, dá para trazer também os achados, incidentes e riscos;
+  - num fato, aparecem os alvos dele;
+  - a expansão não passa pelo agente: não gasta tokens nem manda dados à API da Anthropic;
+  - um botão "perguntar sobre este nó" leva o nó de volta à conversa, quando a pessoa quer que o agente continue dali.
+
+**Fases** (cada uma pode ser uma change):
+1. **Conversa, consultas e grafo do resultado.** Uma tela de conversa com sessões guardadas, as ferramentas atuais mais Cypher e Elasticsearch só de leitura, a pergunta ao usuário e o grafo do que foi encontrado em cada resposta. As citações são conferidas como na triagem.
+2. **Delegação.** A triagem, o assistente de padrões e o especialista em consultas viram ferramentas do agente principal. Cada um roda com as suas ferramentas e limites e devolve um resultado estruturado, num só nível de delegação, com orçamento total de rodadas, tempo e tokens.
+3. **Fontes externas por MCP.** O agente vira cliente de outros servidores MCP, como o do SecOps (R9). O próprio agente também poderia ser exposto pelo nosso servidor MCP (R12).
+
+**De onde veio:** a conversa depois dos caminhos de ataque (2026-11-30).
+
 ### R3. Desambiguar o alvo pelo escopo no adaptador
 **Estado:** ideia · **Change sugerida:** `adapter-scope-field` · **Tamanho:** M
 
@@ -73,11 +104,22 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** [experiments/volume/RELATORIO.md](../experiments/volume/RELATORIO.md), problema 1.
 
 ### R4. Limites nas listas que ainda não têm
-**Estado:** ideia · **Change sugerida:** `bounded-lists` · **Tamanho:** P
+**Estado:** em andamento (implementada, falta arquivar) · **Change:** [bounded-lists](../openspec/changes/bounded-lists/proposal.md) · **Tamanho:** M
 
 **O problema:** o IP sem rede devolveu 2.000 candidatos na escala de 1.000. O servidor MCP corta pelo tamanho da resposta, mas o endpoint de travessia do portal devolve todos.
 
-**A ideia:** limitar e informar o total, como já é feito com os fatos e os saltos. A busca por nome de recurso, que veio com a travessia a partir de qualquer recurso, entra no mesmo cuidado.
+**A ideia:** é uma regra do projeto que todo resultado cortado venha com o total encontrado e o que ficou de fora, e que a tela mostre "mostrando N de M" de forma visível. Já fazem isso a vizinhança, as ferramentas dos agentes e os caminhos de ataque. Faltam:
+
+| Onde | Corte | O que aparece hoje |
+|---|---|---|
+| Candidatos de um IP sem rede (travessia) | nenhum | todos, sem limite |
+| Fatos da tela Travessia | 200 por grupo, 8 listados | "(200)" quando há mais |
+| Tela Cypher | 1.000 linhas no servidor, 200 na tela | só um aviso de "cortado" |
+| Busca de entidade | 20 | nada |
+| Defeitos na tela Ontologia | 50 listados | nada |
+| Lista de triagens e rascunhos | 100 | nada |
+| Resultados guardados dos agentes | 500 | nada |
+| Busca por nome de recurso (travessia) | nenhum | todos, sem limite |
 
 **De onde veio:** relatório de volume, problema 6.
 

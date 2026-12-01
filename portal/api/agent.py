@@ -82,17 +82,26 @@ def usage_dict(usage):
 
 
 def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROUNDS, max_seconds=MAX_SECONDS,
-              clock=time.monotonic, system=SYSTEM, tools=None, finish=None):
-    """Runs the tool loop. Returns {answer, stop, rounds, tool_calls, usage, transcript, model, seconds, delivery}.
+              clock=time.monotonic, system=SYSTEM, tools=None, finish=None, messages=None, pause=None, **create):
+    """Runs the tool loop. Returns {answer, stop, rounds, tool_calls, usage, transcript, model, seconds,
+    delivery, messages, pending}.
 
     tools: the tool definitions offered (default: the three of the case agent). finish: the name of
     the delivery tool among them; calling it ends the run and its input becomes `delivery`. Without
     that call, delivery is None (the run is incomplete for the assistants).
+
+    messages: a history to continue (the question is then None). pause: the name of a tool that
+    stops the run to wait for a person (stop "waiting"); `pending` then holds its tool_use id, its
+    input and the results of the other calls of that round. The caller resumes with
+    messages + [{"role": "user", "content": pending results + the tool_result of the answer}].
+    `messages` (plain dicts) is returned so that the caller can keep it. create: extra arguments of
+    messages.create (for example cache_control).
     """
     tools = TOOLS if tools is None else tools
     names = {t["name"] for t in tools}
     start = clock()
-    messages = [{"role": "user", "content": question}]
+    messages = list(messages) if messages is not None else [{"role": "user", "content": question}]
+    pending = None
     transcript, tool_calls = [], []
     totals = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
     rounds, answer, stop, delivery = 0, None, None, None
@@ -104,7 +113,7 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
             break
         response = client.beta.messages.create(
             model=model, max_tokens=MAX_TOKENS, system=system, tools=tools, messages=messages,
-            output_config={"effort": EFFORT}, timeout=max(remaining, 1.0), **extra)
+            output_config={"effort": EFFORT}, timeout=max(remaining, 1.0), **extra, **create)
         usage = usage_dict(getattr(response, "usage", None))
         for k in totals:
             totals[k] += usage.get(k) or 0
@@ -113,7 +122,7 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
                            "model": getattr(response, "model", model),
                            "content": [block_dict(b) for b in content], "usage": usage})
         if response.stop_reason == "pause_turn":
-            messages.append({"role": "assistant", "content": content})
+            messages.append({"role": "assistant", "content": [block_dict(b) for b in content]})
             continue
         if response.stop_reason != "tool_use":
             stop = response.stop_reason
@@ -126,8 +135,8 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
             stop = "round_limit"
             break
         rounds += 1
-        messages.append({"role": "assistant", "content": content})
-        results = []
+        messages.append({"role": "assistant", "content": [block_dict(b) for b in content]})
+        results, asked = [], None
         for block in content:
             if getattr(block, "type", None) != "tool_use":
                 continue
@@ -135,6 +144,11 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
             try:
                 if block.name not in names:
                     raise ValueError(f"unknown tool {block.name}")
+                if block.name == pause and asked is None and delivery is None:
+                    asked = {"tool_use_id": block.id, "input": dict(block.input)}
+                    call.update(output="waiting for the person", is_error=False)
+                    tool_calls.append(call)
+                    continue
                 if block.name == finish:
                     if delivery is None:
                         delivery = dict(block.input)
@@ -148,6 +162,16 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
             tool_calls.append(call)
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": text,
                             **({"is_error": True} if is_error else {})})
+        if asked is not None and delivery is None:
+            pending = {**asked, "results": results}
+            transcript.append({"role": "user", "tool_results": [{"name": c["name"], "input": c["input"],
+                                                                 "output": c["output"], "is_error": c["is_error"]}
+                                                                for c in tool_calls if c["round"] == rounds]})
+            stop = "waiting"
+            answer = "\n".join(b.text for b in content if getattr(b, "type", None) == "text").strip() or None
+            break
+        if asked is not None:  # delivered in the same round: the question needs no answer
+            results.append({"type": "tool_result", "tool_use_id": asked["tool_use_id"], "content": "not needed"})
         messages.append({"role": "user", "content": results})
         transcript.append({"role": "user", "tool_results": [{"name": c["name"], "input": c["input"],
                                                              "output": c["output"], "is_error": c["is_error"]}
@@ -157,7 +181,8 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
             answer = "\n".join(b.text for b in content if getattr(b, "type", None) == "text").strip() or None
             break
     return {"answer": answer, "stop": stop, "rounds": rounds, "tool_calls": tool_calls, "usage": totals,
-            "transcript": transcript, "model": model, "seconds": round(clock() - start, 1), "delivery": delivery}
+            "transcript": transcript, "model": model, "seconds": round(clock() - start, 1), "delivery": delivery,
+            "messages": messages, "pending": pending}
 
 
 # --- endpoints -----------------------------------------------------------------------------------

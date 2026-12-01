@@ -1,4 +1,5 @@
 // Ontologia: types and hierarchy, relationships, patterns, version history and the defects of the graph.
+import { Shown } from "../components/Shown";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api";
 import { Failure } from "../components/TrialPicker";
@@ -40,6 +41,7 @@ export function OntologyScreen() {
           </tbody></table></div>
           <h2>Defeitos do grafo</h2>
           <p className="small">{defects.nodes} nós e {defects.edges} arestas conferidos: {defects.defects.length === 0 ? <span className="badge good">nenhum defeito</span> : Object.entries(defects.summary).map(([k, n]) => <span key={k} className="badge bad">{k}: {String(n)} </span>)}</p>
+          {defects.defects.length > 50 && <p><Shown shown={50} total={defects.defects.length} noun="defeitos" hint="a contagem por classe acima é completa" /></p>}
           {defects.defects.slice(0, 50).map((d: any, i: number) => <div key={i} className="small"><code>{d.class}</code> {d.element}: {d.message}</div>)}
         </section>
       </div>

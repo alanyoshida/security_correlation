@@ -48,6 +48,9 @@ class MemoryResults:
         hits = [r for r in self.runs if all(r.get(k) == v for k, v in terms.items())]
         return sorted(hits, key=lambda r: r["at"], reverse=True)
 
+    def count(self, **terms):
+        return len(self.find(**terms))
+
 
 class ElasticResults:
     def __init__(self, facts=None, index=INDEX):
@@ -66,12 +69,20 @@ class ElasticResults:
         self.facts.call("POST", f"{self.index}/_doc?refresh=wait_for", run)
         return run
 
-    def find(self, **terms):
+    @staticmethod
+    def query(terms):
         must_not = [{"exists": {"field": k}} for k, v in terms.items() if v is None]
         filters = [{"term": {k: v}} for k, v in terms.items() if v is not None]
+        return {"bool": {"filter": filters, "must_not": must_not}}
+
+    def find(self, **terms):
+        """The newest 500 matching runs (count() says how many there are)."""
         r = self.facts.call("POST", f"{self.index}/_search", {
-            "query": {"bool": {"filter": filters, "must_not": must_not}}, "sort": [{"at": "desc"}], "size": 500})
+            "query": self.query(terms), "sort": [{"at": "desc"}], "size": 500})
         return [h["_source"] for h in r["hits"]["hits"]]
+
+    def count(self, **terms):
+        return self.facts.call("POST", f"{self.index}/_count", {"query": self.query(terms)})["count"]
 
 
 def latest_by_case(results, kind="case", **terms):

@@ -3,8 +3,13 @@
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
 import { useEffect, useRef, useState } from "react";
 
-export type GNode = { id: string; type?: string | null; name?: string | null; props?: Record<string, unknown> };
-export type GEdge = { id?: string; from: string; to: string; relationship: string; in_trial?: boolean; [k: string]: unknown };
+export type GNode = { id: string; type?: string | null; name?: string | null; props?: Record<string, unknown>;
+  fact?: boolean; severity?: string | null; state?: string | null };
+export type GEdge = { id?: string; from: string; to: string; relationship: string; in_trial?: boolean; fact?: boolean; [k: string]: unknown };
+
+// Facts (findings, incidents, risks) live in Elasticsearch: diamonds coloured by severity, dashed edges.
+const SEVERITY_COLORS: Record<string, string> = { critical: "#b91c1c", high: "#ea580c", medium: "#ca8a04", low: "#65a30d" };
+const FACT_COLOR = "#7c2d12";
 
 const MIN_ZOOM = 0.05, MAX_ZOOM = 3;
 // Fitting a small graph would blow it up to MAX_ZOOM; the automatic fit stops here (the person can still zoom in).
@@ -54,13 +59,16 @@ export function GraphView(props: {
           "text-margin-y": 4, "background-color": "data(color)", width: 22, height: 22, "text-wrap": "ellipsis",
           "text-max-width": "140px" } },
         { selector: "node.hl", style: { "border-width": 4, "border-color": accent, width: 30, height: 30 } },
+        { selector: "node.fact", style: { shape: "diamond", width: 20, height: 20 } },
         { selector: "edge", style: { width: 1.5, "line-color": muted, "target-arrow-color": muted,
           "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 8,
           color: muted, "text-rotation": "autorotate" } },
+        { selector: "edge.fact", style: { "line-style": "dashed", width: 1.2 } },
         { selector: "edge.trial", style: { "line-style": "dashed", "line-color": trial, "target-arrow-color": trial,
           color: trial, width: 2.5 } },
       ],
     });
+    if (import.meta.env.DEV) ((window as any).__cyGraphs ??= []).push(cy.current); // for the UI tests only
     cy.current.on("tap", "node", (e) => handlers.current.onNode?.(e.target.data("raw")));
     cy.current.on("tap", "edge", (e) => handlers.current.onEdge?.(e.target.data("raw")));
     cy.current.on("zoom", () => setBar(toBar(cy.current!.zoom())));
@@ -71,11 +79,12 @@ export function GraphView(props: {
     const c = cy.current!;
     const ids = new Set(props.nodes.map((n) => n.id));
     const elements: ElementDefinition[] = [
-      ...props.nodes.map((n) => ({ group: "nodes" as const, data: { id: n.id, label: n.name || n.id, raw: n,
-        color: TYPE_COLORS[n.type ?? ""] ?? "#64748b" }, classes: props.highlight?.includes(n.id) ? "hl" : "" })),
+      ...props.nodes.map((n) => ({ group: "nodes" as const, data: { id: n.id, label: n.fact ? n.id : n.name || n.id, raw: n,
+        color: n.fact ? SEVERITY_COLORS[n.severity ?? ""] ?? FACT_COLOR : TYPE_COLORS[n.type ?? ""] ?? "#64748b" },
+        classes: [props.highlight?.includes(n.id) ? "hl" : "", n.fact ? "fact" : ""].join(" ").trim() })),
       ...props.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e, i) => ({ group: "edges" as const,
         data: { id: e.id ?? `${e.from}|${e.relationship}|${e.to}|${i}`, source: e.from, target: e.to,
-          label: e.relationship, raw: e }, classes: e.in_trial ? "trial" : "" })),
+          label: e.relationship, raw: e }, classes: [e.in_trial ? "trial" : "", e.fact ? "fact" : ""].join(" ").trim() })),
     ];
     c.elements().remove();
     c.add(elements);
