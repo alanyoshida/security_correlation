@@ -83,7 +83,7 @@
 
 ## Próximas mudanças (depois desta)
 
-O que ficou fora do escopo desta mudança está no [roadmap](../../../docs/roadmap.md):
+O que ficou fora do escopo desta mudança está no [roadmap](../../../../docs/roadmap.md):
 - exposição a partir de fontes reais (R7);
 - movimento lateral pela rede (R8);
 - sugestão de potes de ouro (R11);
