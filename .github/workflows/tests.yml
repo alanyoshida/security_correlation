@@ -83,6 +83,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+      # Some tests commit in temporary repositories (approvals, cases): git needs an identity.
+      - name: Git identity for the test commits
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@localhost"
       # The incident MCP server test runs .venv/bin/python, so the virtualenv lives in the repository root.
       - name: Install the project
         run: |
