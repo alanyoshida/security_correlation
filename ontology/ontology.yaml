@@ -29,6 +29,16 @@ enums:
   OriginLevel:
     description: Where an inherited owner or business unit came from, from the most specific.
     permissible_values: {direct: {}, scope: {}, group: {}, organization: {}, execution: {}}
+  EntryPointKind:
+    description: How a resource is reached from the internet.
+    permissible_values:
+      load_balancer: {}
+      ingress: {description: Kubernetes Ingress or gateway.}
+      api_gateway: {}
+      public_ip: {}
+  ImpactLevel:
+    description: How much the loss of a crown jewel hurts, for one of confidentiality, integrity or availability.
+    permissible_values: {high: {}, medium: {}, low: {}}
   LoadState:
     permissible_values:
       in_trial: {description: Written by a proposal under trial; only that proposal sees it.}
@@ -87,6 +97,37 @@ types:
   Database: {is_a: DataStore}
   Bucket: {is_a: DataStore}
   Network: {is_a: Resource}
+  EntryPoint:
+    is_a: Network
+    description: >
+      Where traffic from the internet comes in: load balancer, ingress, API gateway
+      or public IP. It routes to compute (ROUTES_TO).
+    attributes:
+      kind: {range: EntryPointKind, required: true}
+
+  # --- Exposure and what to protect ------------------------------------
+  Internet:
+    storage: graph
+    key: fixed_id
+    description: >
+      The outside world, as a single node with the ID "internet". Every exposure
+      starts from it (EXPOSES).
+    attributes:
+      name: {required: true}
+  CrownJewel:
+    storage: graph
+    key: declaration_id
+    description: >
+      Something the organization most needs to protect, declared by people in
+      ontology/crown_jewels.yaml and changed only by proposal. It designates the
+      resources that hold it (DESIGNATES). The ID is "crown-jewel:<declaration id>".
+    attributes:
+      name: {required: true}
+      reason: {required: true}
+      owner: {}
+      confidentiality: {range: ImpactLevel}
+      integrity: {range: ImpactLevel}
+      availability: {range: ImpactLevel}
 
   # --- Identities -------------------------------------------------------
   Identity:
@@ -242,6 +283,24 @@ relationships:
     attributes:
       pod: {description: "Pod that held the address, for Kubernetes workloads."}
     description: Always with since and until. A pod IP lasts minutes.
+  - name: EXPOSES
+    from: [Internet]
+    to: [EntryPoint, Compute, DataStore]
+    attributes:
+      port: {description: "Port or range, e.g. 443 or 8000-8100."}
+      protocol: {description: "tcp, udp or any."}
+      opened_by: {description: "Rule that opens it: security group or firewall rule, public access setting."}
+    description: >
+      The resource can be reached from the internet. Always with since and until,
+      like an address: closing the rule ends the exposure.
+  - name: ROUTES_TO
+    from: [EntryPoint]
+    to: [Compute]
+    description: The entry point sends traffic to this compute.
+  - name: DESIGNATES
+    from: [CrownJewel]
+    to: [Resource]
+    description: The resource holds the crown jewel. Created by the load from the declarations.
 
   # --- Facts linked by ID (the Elastic document keeps the target ID) ----
   - name: AFFECTS
@@ -279,5 +338,7 @@ inheritable_attributes:
 # Semantic layer: each term is defined once. Still to be defined with the team.
 definitions:
   critical_finding: to_be_defined
-  exposed_resource: to_be_defined
+  exposed_resource: >
+    A resource with an EXPOSES edge in force from the internet node, directly or through an
+    entry point that routes to it (ROUTES_TO).
   active_incident: to_be_defined

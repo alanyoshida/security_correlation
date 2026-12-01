@@ -1,6 +1,6 @@
 # Roteiro: uma investigação completa no portal
 
-Este roteiro percorre o fluxo inteiro do portal sobre o cenário sintético, do alerta à resposta do agente. Leva cerca de 30 minutos. Os resultados esperados foram conferidos pela API em 30/11/2026, com a carga normal de `data/synthetic`: 132 nós e 168 achados.
+Este roteiro percorre o fluxo inteiro do portal sobre o cenário sintético, do alerta à resposta do agente. Leva cerca de 30 minutos. Os resultados esperados foram conferidos pela API em 30/11/2026, com a carga normal de `data/synthetic`: 136 nós (132 do inventário, mais a exposição e o pote de ouro) e 168 achados.
 
 ## O alerta
 
@@ -110,6 +110,12 @@ O ciclo de uma proposta:
 2. **em teste**: os dados dela entram no grafo e no Elasticsearch marcados como de teste, e só aparecem quando alguém escolhe a proposta. Dá para rodar os casos com e sem ela;
 3. **aprovada** ou **rejeitada**: a aprovação grava a mudança na ontologia, faz commit e passa a valer na hora. A rejeição guarda o motivo.
 
+### Exposição e pote de ouro
+
+- **Exposição** é por onde a internet chega a um recurso. O grafo tem um único nó `internet`, e a aresta `EXPOSES` sai dele até uma porta de entrada (`EntryPoint`: load balancer, ingress, API gateway) ou direto até um recurso com IP público ou um bucket aberto. A aresta guarda a porta, o protocolo, a regra que abre a exposição e o período, como o `HAS_ADDRESS`. A porta de entrada leva ao recurso por `ROUTES_TO`.
+- **Pote de ouro** (`CrownJewel`) é o que a organização mais precisa proteger, como "Dados de cartão". Ele é declarado por pessoas no arquivo `ontology/crown_jewels.yaml`, com o motivo, o impacto e o dono, e muda só por proposta de edição. A carga liga cada um aos recursos que o guardam pela aresta `DESIGNATES`.
+- **Caminho de ataque** é a cadeia da internet até um pote de ouro: exposição, recurso, identidade dele, identidades que ela assume e o acesso final. Ele é **explorável** quando o recurso exposto, a imagem ou o código têm um achado aberto crítico ou com exploit público; sem isso, é só **potencial**. A **prioridade** (0 a 100) multiplica quatro fatores: exposição, explorabilidade, impacto do pote de ouro e nível de acesso. Ela ordena os caminhos e não mede risco.
+
 ### Papéis
 
 O portal autentica pelo Keycloak e tem três papéis:
@@ -143,8 +149,8 @@ alerta ──► observável (IP + horário)
 
 - **Portal:** `http://127.0.0.1:5173`. A API (porta 8010) e o front (porta 5173) já estão no ar, e o Keycloak, o Neo4j e o Elasticsearch rodam no Docker.
 - **Usuários:** `reader`, `tester` e `approver`. As senhas estão no `.env`, nas variáveis `PORTAL_READER_PASSWORD`, `PORTAL_TESTER_PASSWORD` e `PORTAL_APPROVER_PASSWORD`.
-- **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 11, para ver o que muda entre os papéis.
-- **Os agentes** (passos 6 e 10) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
+- **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 12, para ver o que muda entre os papéis.
+- **Os agentes** (passos 6 e 11) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
 - **Aprovar ou rejeitar propostas é decisão sua.** O roteiro só põe uma proposta em teste e descarta o teste depois, e isso não muda nada definitivo.
 
 ## 1. Travessia: o IP sem a rede
@@ -247,7 +253,7 @@ Avalie se a triagem daria a um analista, sem saber a técnica, o suficiente para
 
 **Quando o alerta aponta um recurso, e não um IP.** Escolha o padrão `TRIAGEM-RECURSO` (o seletor mostra em que tipo cada padrão começa). O campo passa a pedir o ID ou o nome do recurso e sugere entidades enquanto você digita, e o campo **Rede** some. Digite `api-checkout` e clique em **Executar**: o nome existe em produção e em desenvolvimento, então o portal lista os dois candidatos com a conta de cada um. Escolha o de `pagamentos-prod`. Os saltos são os do `TRIAGEM-IP` a partir do recurso, mais `accessed_by` (quem consegue chegar a ele), e os achados, riscos e incidentes do próprio recurso vêm nos grupos com `target: start`.
 
-Volte o **Padrão** para `T1071` antes de seguir: o caso do passo 8 é salvo com o padrão da técnica.
+Volte o **Padrão** para `T1071` antes de seguir: o caso do passo 9 é salvo com o padrão da técnica.
 
 ## 6. Triagem com o agente e rascunho de padrão
 
@@ -261,7 +267,8 @@ Precisa da chave da API (`ANTHROPIC_API_KEY`). Cada execução leva até 3 minut
 - **As hipóteses.** Cada uma tem técnica, confiança, evidência e próximo passo. Os IDs em verde apareceram nas respostas das ferramentas. Um ID marcado **não comprovado** foi citado pelo agente sem que nenhuma ferramenta o devolvesse: é o sinal de que o modelo inventou.
 - **O próximo passo.** Uma hipótese com padrão existente (como `T1071`) tem o botão **Rodar na travessia**, que abre a tela Travessia já preenchida. Uma hipótese sem padrão tem **Pedir padrão**.
 - **As lacunas.** Os saltos vazios, como `service`, aparecem como **falta de dados (calculada pelo portal)**. O que o agente achar que a ontologia não tem aparece como **falta de modelo (apontada pelo agente)**.
-- **Abrir para salvar como caso** leva à Travessia com o padrão escolhido; o caso é salvo lá, no passo 8. A triagem sozinha não cria caso.
+- **Os caminhos de ataque pelo recurso do alerta**, calculados pelo portal: no cenário, os dois que passam pelo `api-checkout`, com a prioridade 80 até o `db-pagamentos` no topo. Os do bastion não entram, porque não passam pelo alerta. O passo 8 explica os caminhos.
+- **Abrir para salvar como caso** leva à Travessia com o padrão escolhido; o caso é salvo lá, no passo 9. A triagem sozinha não cria caso.
 
 Rode também sem a rede: o agente deve dizer que o IP é ambíguo, listar os dois candidatos e pedir a rede, sem escolher.
 
@@ -290,7 +297,32 @@ Salvar no editor cria uma proposta `edt-` pendente, com você como autor e a ori
 
 3. Tente uma escrita, por exemplo `MATCH (n) DETACH DELETE n`. O portal recusa com "the portal only runs read queries", e o grafo não muda.
 
-## 8. Salvar a investigação como caso
+## 8. Caminhos de ataque
+
+> **Conceitos deste passo:** exposição, pote de ouro e caminho de ataque. Aqui a pergunta muda de "o que este alerta toca" para "por onde alguém de fora chega ao que mais importa".
+
+Na tela **Caminhos de ataque**, com o horário do alerta, clique em **Buscar caminhos**.
+
+**O que você deve ver:** 5 caminhos, todos até "Dados de cartão".
+
+| Prioridade | Caminho | Por quê |
+|---|---|---|
+| 80 | internet → `lb-api-checkout` → `api-checkout` → `api-checkout-role` → `db-pagamentos` | o código tem a RCE com exploit público (`ACH-SYNT-00001`) e a role escreve no banco |
+| 60 | o mesmo, até `comprovantes-pagamentos` | a role só lê o bucket |
+| 60 | internet → `comprovantes-pagamentos` | o bucket está aberto direto (o CSPM já aponta isso em `ACH-SYNT-00006`) |
+| 11 | internet → `bastion-pagamentos` → `bastion-pagamentos-role` → `db-pagamentos` | IP público na porta 22, mas nenhum achado explorável: caminho **potencial** |
+| 11 | o mesmo, até `comprovantes-pagamentos` | idem |
+
+Clique num caminho para ver cada passo, com a regra que abre a exposição (`sg-0a1b-checkout-443`), a fonte de cada aresta, os achados que o tornam explorável e o grafo do caminho. No painel à direita, confira a declaração do pote de ouro e os dois recursos que ele designa.
+
+Confira também:
+
+- **O tempo:** o `api-checkout` de desenvolvimento tinha um load balancer exposto até 15/11, e por isso nenhum caminho passa por ele no horário do alerta. Troque o horário para `2026-11-10T00:00:00Z`: o load balancer de desenvolvimento volta a aparecer na tela de travessia com o padrão `CAMINHO-ATAQUE`, mas sem caminho até um pote de ouro, porque o pote de ouro é o banco de produção.
+- **Um pote de ouro em teste:** no **Editor**, abra `crown_jewels.yaml` e declare `logs-centralizados` (escopo `plataforma-shared`) como pote de ouro. Salve: isso cria uma proposta `edt-` e não muda nada em vigor. Na tela **Propostas**, ponha a proposta em teste e volte aos caminhos escolhendo a proposta: aparece o caminho que passa pela `conciliacao-cross-role`, marcado **em teste**. Sem a proposta, ele some. Descarte o teste depois.
+
+Avalie se a ordem faz sentido para o seu time e se os pesos (`context/attack_paths.yaml`) precisam mudar.
+
+## 9. Salvar a investigação como caso
 
 > **Conceito deste passo:** caso. Você está transformando esta investigação num teste da ontologia.
 
@@ -304,11 +336,11 @@ De volta à tela **Travessia**, com a investigação do alerta na tela:
 
 O caso guarda o resultado de agora como o esperado. Daqui em diante, qualquer mudança na ontologia pode ser testada contra ele.
 
-## 9. Rodar o caso
+## 10. Rodar o caso
 
 Na tela **Casos**, clique em **Rodar** no caso salvo. O esperado é o resultado igual ao salvo, com a tabela de comparação salto a salto e por grupo de fatos.
 
-## 10. O agente
+## 11. O agente
 
 > **Conceito deste passo:** agente e servidor MCP. O agente não segue o padrão: ele decide sozinho o que chamar.
 
@@ -321,7 +353,7 @@ O agente recebe só a pergunta do caso e usa as mesmas ferramentas somente leitu
 - se cita os achados críticos;
 - em **Chamadas de ferramenta**, quantas chamadas e quantas rodadas ele usou, e se alguma deu erro.
 
-## 11. Opcional: uma proposta em teste
+## 12. Opcional: uma proposta em teste
 
 > **Conceitos deste passo:** proposta, o ciclo pendente → em teste → aprovada ou rejeitada, e papéis. `map-9ad743701e` é um mapeamento: diz que um campo do Tenable identifica uma conta.
 

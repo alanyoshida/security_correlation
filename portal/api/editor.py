@@ -23,7 +23,8 @@ MAX_FILE_CHARS = 500_000
 def files(request: Request, person: Person = Depends(require("reader"))):
     folder = Path(request.app.state.workspace.ontology)
     out = []
-    for path in [folder / "ontology.yaml", *sorted((folder / "patterns").glob("*.yaml")),
+    jewels = [folder / "crown_jewels.yaml"] if (folder / "crown_jewels.yaml").exists() else []
+    for path in [folder / "ontology.yaml", *jewels, *sorted((folder / "patterns").glob("*.yaml")),
                  *sorted((folder / "adapters").glob("*.yaml"))]:
         rel = path.relative_to(folder).as_posix()
         out.append({"path": rel, "text": path.read_text(encoding="utf-8"),

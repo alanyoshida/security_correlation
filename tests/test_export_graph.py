@@ -27,7 +27,10 @@ class ExportGraph(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "graph.json"
             n_nodes, n_edges = export_graph.export(self.graph.cypher, path)
-            self.assertEqual((n_nodes, n_edges), (132, 236))
+            # 132 nodes and 236 edges of the inventory, plus, from attack-paths: the internet node and two entry
+            # points (EXPOSES, ROUTES_TO, LOCATED_IN and the owner and business unit cascade: 12 edges) and the
+            # crown jewel declaration (1 node, 2 DESIGNATES).
+            self.assertEqual((n_nodes, n_edges), (136, 250))
             nodes, edges = cli.read_graph_file(path)
             self.assertEqual(verify.verify(validate.load_model(), nodes, edges), [])
 

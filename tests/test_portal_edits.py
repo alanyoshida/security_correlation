@@ -186,6 +186,30 @@ class Edits(unittest.TestCase):
         h = self.client.get("/api/ontology/history", headers=self.keys.header("reader")).json()
         self.assertEqual((h["version"], h["versions"][0]["commit"]), ("0.3.0", result["commit"]))
 
+    # attack-paths 4.4
+    def jewels(self, extra=""):
+        return (self.tmp / "ontology" / "crown_jewels.yaml").read_text(encoding="utf-8") + extra
+
+    LOGS = ("  - id: logs-centrais\n    name: Logs centrais\n    reason: Trilha de auditoria.\n"
+            "    impact: {integrity: high}\n    designates:\n      - {name: logs-centralizados, scope: plataforma-shared}\n")
+
+    def test_crown_jewels_file_is_editable_and_approved(self):
+        files = {f["path"]: f for f in self.client.get("/api/editor/files", headers=self.keys.header("tester")).json()["files"]}
+        self.assertTrue(files["crown_jewels.yaml"]["editable"])
+        r = self.save({"crown_jewels.yaml": self.jewels(self.LOGS)}, summary="logs centrais como pote de ouro")
+        self.assertEqual(r.status_code, 201, r.text)
+        status, job = self.approve(r.json()["id"])
+        self.assertEqual((status, job["state"]), (202, "ok"), job)
+        self.assertIn("logs-centrais", (self.tmp / "ontology" / "crown_jewels.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(job["result"]["reload_crown_jewels"]["command"], "python3 -m context.load --crown-jewels")
+
+    def test_crown_jewel_without_reason_is_refused(self):
+        before = tree_hash(self.tmp / "proposals")
+        r = self.save({"crown_jewels.yaml": self.jewels(self.LOGS.replace("    reason: Trilha de auditoria.\n", ""))})
+        self.assertEqual(r.status_code, 422)
+        self.assertTrue(any("reason" in e for e in r.json()["detail"]["errors"]), r.json())
+        self.assertEqual(tree_hash(self.tmp / "proposals"), before)
+
     def test_stale_base_is_refused(self):
         first = self.save({"ontology.yaml": self.with_attribute()}).json()["id"]
         second = self.save({"patterns/T1071.yaml": self.without_reach()}).json()["id"]

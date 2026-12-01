@@ -45,7 +45,7 @@ properties:
       files:
         description: New text of each file an edit changes, by path relative to ontology/.
         type: object
-        propertyNames: {pattern: '^(ontology\.yaml|patterns/[A-Za-z0-9][A-Za-z0-9_.\-]*\.yaml)$'}
+        propertyNames: {pattern: '^(ontology\.yaml|crown_jewels\.yaml|patterns/[A-Za-z0-9][A-Za-z0-9_.\-]*\.yaml)$'}
         additionalProperties: {type: string}
         minProperties: 1
       base:

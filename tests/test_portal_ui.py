@@ -69,9 +69,10 @@ class Screens(unittest.TestCase):
 
     # 7.1
     def test_each_role_sees_only_its_actions(self):
-        expected = {"reader": ["Grafo", "Travessia", "Ontologia", "Editor", "Propostas", "Casos", "Triagem"],
+        expected = {"reader": ["Grafo", "Travessia", "Ontologia", "Editor", "Propostas", "Casos", "Triagem",
+                               "Caminhos de ataque"],
                     "tester": ["Grafo", "Travessia", "Cypher", "Ontologia", "Editor", "Propostas", "Casos", "Agente",
-                               "Triagem"]}
+                               "Triagem", "Caminhos de ataque"]}
         expected["approver"] = expected["tester"]
         names = {"reader": "leitor", "tester": "testador", "approver": "aprovador"}
         for role in ROLES:
@@ -139,6 +140,23 @@ class Screens(unittest.TestCase):
         page.click("[data-testid=run-traversal]")
         page.wait_for_selector("text=O observável é ambíguo")
         self.assertEqual(page.locator("text=Escolher").count(), 2)
+
+    # attack-paths 5.3
+    def test_attack_paths_screen(self):
+        page = self.login("reader")
+        page.goto(f"{WEB}/#attack-paths")
+        page.wait_for_selector("[data-testid=paths] tbody tr", timeout=30000)
+        rows = page.locator("[data-testid=paths] tbody tr")
+        self.assertEqual(rows.count(), 5)
+        self.assertIn("lb-api-checkout", rows.first.inner_text())
+        self.assertIn("80", rows.first.inner_text())
+        detail = page.inner_text("[data-testid=path-detail]")
+        for expected in ("exploit público", "ACH-SYNT-00001", "sg-0a1b-checkout-443", "acesso write"):
+            self.assertIn(expected, detail)
+        self.assertIn("Dados de cartão", page.inner_text("[data-testid=jewel]"))
+        rows.nth(3).click()
+        self.assertIn("potencial", page.inner_text("[data-testid=path-detail]"))
+        self.shot(page, "attack-paths")
 
     def test_traversal_from_a_resource_by_name(self):
         page = self.login("reader")
@@ -257,7 +275,13 @@ class Screens(unittest.TestCase):
         self.scripted(page, {**self.RUN, "run": "tri-ui", "kind": "triage", "pattern": "TRIAGEM-IP",
                              "alert": {"type": "NetworkAddress", "value": "10.20.3.17", "at": "2026-11-20T03:12:00Z",
                                        "network": "vpc-pagamentos-prod", "scope": None}, "description": "",
-                             "report": {"context": "## Recurso\n**api-checkout**", "unverified_count": 1, "gaps": [
+                             "report": {"context": "## Recurso\n**api-checkout**", "unverified_count": 1,
+                                        "attack_paths": {"total": 1, "omitted": 0, "paths": [{
+                                            "priority": 80, "potential": False, "crown_jewel": "Dados de cartão",
+                                            "factors": {}, "exploitable_by": [{"id": "ACH-SYNT-00001", "public_exploit": True}],
+                                            "steps": [{"id": "internet", "name": "internet", "type": "Internet"},
+                                                      {"id": "lb", "name": "lb-api-checkout", "type": "EntryPoint"}]}]},
+                                        "gaps": [
                                  {"kind": "data", "hop": "service", "description": "empty", "source": "server"}],
                                  "hypotheses": [
                                      {"technique": "T1071", "label": "C2", "confidence": "medium",
@@ -271,7 +295,8 @@ class Screens(unittest.TestCase):
         report = page.wait_for_selector("[data-testid=triage-report]", timeout=15000)
         text = report.inner_text()
         for expected in ("api-checkout", "FND-X · não comprovado", "sem evidência", "Rodar T1071 na travessia",
-                         "T1567 não existe", "falta de dados", "calculada pelo portal"):
+                         "T1567 não existe", "falta de dados", "calculada pelo portal",
+                         "internet → lb-api-checkout · Dados de cartão", "Ver na tela de caminhos de ataque"):
             self.assertIn(expected, text)
         self.assertEqual(page.locator("[data-testid=triage-report] h2").count(), 1)  # markdown rendered
         self.shot(page, "triage")

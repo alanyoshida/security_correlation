@@ -111,7 +111,26 @@ AUTHOR_SPECS = [
         },
     },
 ]
-ALL_SPECS = TOOL_SPECS + AUTHOR_SPECS
+# Tool of the triage assistant of the portal (read only; not in the MCP server).
+TRIAGE_SPECS = [
+    {
+        "name": "attack_paths",
+        "description": ("Returns the attack paths from the internet to the crown jewels (what the organization most "
+                        "needs to protect) that pass through any of the given entity IDs, at the given time, ordered "
+                        "by priority. Each path lists its steps, the findings that make it exploitable and the "
+                        "factors of its priority. Use it to say whether the alert's resource or identity is on a "
+                        "path to a crown jewel."),
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["entity_ids", "at"],
+            "properties": {
+                "entity_ids": {"type": "array", "items": {"type": "string"},
+                               "description": "IDs of resources or identities, e.g. from resolve_observable or traverse."},
+                "at": {"type": ["string", "null"], "description": "ISO 8601 instant; only edges in force count."},
+            },
+        },
+    },
+]
+ALL_SPECS = TOOL_SPECS + AUTHOR_SPECS + TRIAGE_SPECS
 ALL_NAMES = [t["name"] for t in ALL_SPECS]
 MAX_DRAFT_CHARS = 50_000
 MAX_TRIAL_HOPS = 40
@@ -191,6 +210,15 @@ class Toolbox:
 
     def folder(self):
         return Path(self.ontology) if self.ontology else validate.ROOT
+
+    def attack_paths(self, entity_ids, at=None):
+        """The attack paths through the entities, compact for the agent (at most 10, with the total)."""
+        from context import attack_paths as paths
+        if not isinstance(entity_ids, list) or not entity_ids or len(entity_ids) > 50:
+            raise ToolError("entity_ids must be a list of 1 to 50 IDs")
+        r = paths.attack_paths(self.graph, self.facts, at, self.proposal, ontology=self.ontology,
+                               base_ontology=self.ontology, through=entity_ids, limit=10)
+        return {"total": r["total"], "omitted": r["omitted"], "paths": [compact_path(p) for p in r["paths"]]}
 
     def describe_ontology(self):
         m = self.model
@@ -332,6 +360,19 @@ class Toolbox:
         if truncated:
             out["truncated"] = truncated
         return out
+
+
+def compact_path(p):
+    """An attack path as the agent and the triage report see it."""
+    return {"priority": p["priority"], "potential": p["potential"], "factors": p["factors"],
+            "crown_jewel": p["crown_jewel"]["name"],
+            "steps": [{"id": s["node"]["id"], "name": s["node"].get("name"), "type": s["node"]["type"],
+                       **({"via": s["edge"]["relationship"]} if s["edge"] else {}),
+                       **({"opened_by": s["edge"]["opened_by"]} if s["edge"] and s["edge"].get("opened_by") else {}),
+                       **({"level": s["edge"]["level"]} if s["edge"] and s["edge"].get("level") else {})}
+                      for s in p["steps"]],
+            "exploitable_by": [{"id": f["id"], "severity": f["severity"], "public_exploit": f["public_exploit"]}
+                               for f in p["exploitable_by"]]}
 
 
 def summary(d):

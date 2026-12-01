@@ -1,0 +1,195 @@
+# Roadmap
+
+O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item nasce aqui como uma ideia. Quando chega a vez dele, vira uma ou mais changes do OpenSpec (`openspec/changes/<nome>`), que são implementadas e arquivadas.
+
+## Como usar
+
+1. **Uma ideia nova entra aqui**, na seção que couber, com o estado **ideia**. Dela registramos o porquê e de onde veio: uma conversa, um experimento, uma lacuna apontada pelo agente.
+2. **Quando decidimos fazer**, o item vira **planejado** e ganha um nome de change.
+3. **A proposta OpenSpec** (`/opsx:propose`) cria a change, e o item passa a **proposta escrita**, com o link para ela. Um item grande pode virar mais de uma change.
+4. **Na implementação** (`/opsx:apply`), o estado é **em andamento**.
+5. **Depois de arquivada** (`/opsx:archive`), o item passa a **concluído** e desce para o fim do arquivo, com a data.
+
+**Estados:** ideia → planejado → proposta escrita → em andamento → concluído.
+
+**Tamanho:** P (um dia), M (alguns dias), G (uma semana ou mais, provavelmente mais de uma change).
+
+## Visão geral
+
+| ID | Item | Estado | Tamanho | Change |
+|---|---|---|---|---|
+| R1 | Caminhos de ataque: exposição, potes de ouro e caminhos | em andamento | G | [attack-paths](../openspec/changes/attack-paths/proposal.md) |
+| R2 | Arquivar a change da triagem e publicar o branch | planejado | P | `triage-and-pattern-assistant` (já implementada) |
+| R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | ideia | M | `adapter-scope-field` |
+| R4 | Limites nas listas que ainda não têm | ideia | P | `bounded-lists` |
+| R5 | Cálculos pesados em segundo plano | ideia | M | `background-computations` |
+| R6 | Integração contínua (CI) | ideia | M | `ci` |
+| R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
+| R8 | Movimento lateral pela rede | ideia | G | `network-flows` |
+| R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
+| R10 | Padrões de triagem para outros observáveis | ideia | M | `more-triage-patterns` |
+| R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
+| R12 | Novas capacidades no servidor MCP | ideia | M | `mcp-triage-and-paths` |
+| R13 | Carga em fluxo | ideia | M | `streaming-load` |
+| R14 | Busca de entidade com índice de texto | ideia | P | `entity-search-index` |
+| R15 | Servidor de linguagem com as gramáticas do projeto | ideia | M | `lsp-registered-grammars` |
+
+**Decisões que são suas, fora das changes:**
+- **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
+- **Dados reais** dependem do aval da segurança. Até lá, tudo roda nos dados sintéticos, e os itens R7 e R9 só chegam até o ensaio.
+
+---
+
+## Agora
+
+### R1. Caminhos de ataque
+**Estado:** em andamento (implementada, falta revisar e arquivar) · **Change:** [attack-paths](../openspec/changes/attack-paths/proposal.md) · **Tamanho:** G
+
+A ontologia passa a representar duas coisas que hoje não tem:
+- **a exposição à internet:** o nó `Internet`, a porta de entrada `EntryPoint` e as arestas `EXPOSES` e `ROUTES_TO`;
+- **os potes de ouro:** declarados em `crown_jewels.yaml`, mudando só por proposta.
+
+Os caminhos de ataque vão da internet ao pote de ouro, passando por recursos com achados exploráveis. Cada caminho tem uma nota explicada, aparece numa tela própria e entra na triagem.
+
+**De onde veio:** na triagem com o modelo real, o agente apontou que a ontologia não tem exposição nem o que é mais importante proteger.
+
+### R2. Arquivar a change da triagem e publicar o branch
+**Estado:** planejado · **Tamanho:** P
+
+- **Arquivar:** a change `triage-and-pattern-assistant` está implementada (24 de 24 tarefas) e falta arquivá-la, o que leva as specs `triage-assistant` e `pattern-assistant` para `openspec/specs/`.
+- **Publicar:** o branch `triage-and-pattern-assistant` e os commits `ee7b12a` e `1c4f654` do `master` ainda não estão no GitHub.
+
+Isso é arrumação, não precisa de change.
+
+## Próximo
+
+### R3. Desambiguar o alvo pelo escopo no adaptador
+**Estado:** ideia · **Change sugerida:** `adapter-scope-field` · **Tamanho:** M
+
+**O problema:** o adaptador `tenable_vm` liga o achado à VM pelo nome, sem conta nem projeto. No GCP o nome só é único dentro do projeto, e com muitos projetos 7,1% dos achados ficaram sem alvo no teste de volume.
+
+**A ideia:** acrescentar à COGL um `scope_field` no adaptador, por exemplo `scope_field: cloud.account.id`, que restringe os candidatos aos do escopo do documento. É uma mudança da linguagem.
+
+**De onde veio:** [experiments/volume/RELATORIO.md](../experiments/volume/RELATORIO.md), problema 1.
+
+### R4. Limites nas listas que ainda não têm
+**Estado:** ideia · **Change sugerida:** `bounded-lists` · **Tamanho:** P
+
+**O problema:** o IP sem rede devolveu 2.000 candidatos na escala de 1.000. O servidor MCP corta pelo tamanho da resposta, mas o endpoint de travessia do portal devolve todos.
+
+**A ideia:** limitar e informar o total, como já é feito com os fatos e os saltos. A busca por nome de recurso, que veio com a travessia a partir de qualquer recurso, entra no mesmo cuidado.
+
+**De onde veio:** relatório de volume, problema 6.
+
+### R5. Cálculos pesados em segundo plano
+**Estado:** ideia · **Change sugerida:** `background-computations` · **Tamanho:** M
+
+**O problema:** com 118 mil nós, os defeitos do grafo levam 12 s por chamada, porque leem o grafo inteiro, e a descoberta leva 38 s. Os caminhos de ataque (R1) tendem ao mesmo.
+
+**A ideia:** calcular esses três depois de cada carga, como trabalho em segundo plano, e guardar o resultado com a versão da ontologia. O portal passa a mostrar o último resultado e quando ele foi calculado.
+
+**De onde veio:** relatório de volume, problema 5; fora do escopo do R1.
+
+### R6. Integração contínua
+**Estado:** ideia · **Change sugerida:** `ci` · **Tamanho:** M
+
+**O problema:** hoje as suítes (cerca de 300 testes do projeto e 184 da COGL, `refdocs --check`, `tsc`) só rodam à mão.
+
+**A ideia:** rodá-las a cada push, com o Neo4j e o Elasticsearch em serviços do CI e os dados sintéticos gerados no próprio job. Os testes da interface (Playwright e Keycloak) e os que chamam a API da Anthropic ficam de fora ou num job separado.
+
+## Depois
+
+### R7. Exposição a partir de fontes reais
+**Estado:** ideia · **Change sugerida:** `exposure-adapters` · **Tamanho:** G · **Depende de:** R1
+
+**A ideia:** um adaptador por fonte, gerando as mesmas arestas `EXPOSES` e `ROUTES_TO` dos dados sintéticos:
+- **Cartography:** load balancers, listeners e security groups com regras `0.0.0.0/0`;
+- **CSPM:** buckets e bancos públicos, IPs públicos;
+- **Kubernetes:** os objetos `Ingress` e os `Service` do tipo `LoadBalancer`.
+
+**O primeiro passo** é o ensaio com o Cartography contra o cluster kind, que já existe. Dados reais precisam do aval da segurança.
+
+### R8. Movimento lateral pela rede
+**Estado:** ideia · **Change sugerida:** `network-flows` · **Tamanho:** G · **Depende de:** R1
+
+**O problema:** a ontologia não tem fluxos de rede.
+
+**A ideia:**
+- uma relação entre recursos (por exemplo `CONNECTS_TO`), com porta, protocolo e período, vinda de flow logs ou das regras de security group entre recursos;
+- um salto opcional no padrão `CAMINHO-ATAQUE`, de um recurso explorável para outro;
+- na triagem, a resposta a "para onde o endereço se conectou".
+
+**De onde veio:** a lacuna de modelo que o agente apontou na triagem; fora do escopo do R1.
+
+### R9. Eventos do SecOps na investigação
+**Estado:** ideia · **Change sugerida:** `secops-events` · **Tamanho:** G
+
+**O problema:** a seção `activity` dos padrões (o que procurar nos eventos) é só texto, e o agente não consulta eventos. A triagem responde "quem é e o que alcança", mas não "o que aconteceu".
+
+**A ideia:** uma ferramenta somente leitura que consulta os eventos do Google SecOps no período do alerta, guiada pela seção `activity`. Precisa de acesso ao SecOps e do aval da segurança. Pode começar com eventos sintéticos.
+
+**De onde veio:** a conversa sobre o agente de triagem.
+
+### R10. Padrões de triagem para outros observáveis
+**Estado:** ideia · **Change sugerida:** `more-triage-patterns` · **Tamanho:** M
+
+**Hoje** há `TRIAGEM-IP` e `TRIAGEM-RECURSO`.
+
+**A ideia:** padrões de triagem para identidade (quem é, o que assume, o que alcança, quem a usa), credencial e imagem (onde roda, de qual repositório vem). O assistente de padrões pode rascunhá-los, e eles entram pelas propostas de edição.
+
+### R11. Sugestão de potes de ouro
+**Estado:** ideia · **Change sugerida:** `crown-jewel-suggestions` · **Tamanho:** M · **Depende de:** R1
+
+**A ideia:** os potes de ouro continuam declarados por pessoas, mas o sistema sugere candidatos como propostas pendentes, cada um com a evidência. Os sinais seriam:
+- classificação de dados vinda das fontes;
+- riscos ligados à unidade de negócio;
+- muitas identidades com escrita no recurso;
+- nomes e tags.
+
+As sugestões passam pela mesma revisão da edição.
+
+### R12. Novas capacidades no servidor MCP
+**Estado:** ideia · **Change sugerida:** `mcp-triage-and-paths` · **Tamanho:** M · **Depende de:** R1
+
+**Hoje** o servidor MCP tem as quatro ferramentas de investigação.
+
+**A ideia:** expor também os caminhos de ataque e talvez a triagem, com o mesmo limite e a mesma auditoria. Isso muda o contrato do MCP, então pede uma spec própria.
+
+### R13. Carga em fluxo
+**Estado:** ideia · **Change sugerida:** `streaming-load` · **Tamanho:** M
+
+**O problema:** a carga monta tudo em memória antes de gravar, com 1,7 GB de pico na escala de 1.000.
+
+**A ideia:** para volumes dez vezes maiores, ler e gravar por fonte, em fluxo.
+
+**De onde veio:** relatório de volume, problema 7.
+
+### R14. Busca de entidade com índice de texto
+**Estado:** ideia · **Change sugerida:** `entity-search-index` · **Tamanho:** P
+
+**O problema:** a busca de entidade do portal usa `CONTAINS` sem índice, então cresce com o grafo.
+
+**A ideia:** um índice de texto no Neo4j para `id` e `name`. Isso ficou mais visível agora que a travessia sugere entidades enquanto a pessoa digita.
+
+**De onde veio:** relatório de volume ("o que cresce com o total").
+
+### R15. Servidor de linguagem com as gramáticas do projeto
+**Estado:** ideia · **Change sugerida:** `lsp-registered-grammars` · **Tamanho:** M
+
+**O problema:** o servidor de linguagem da COGL só analisa `ontology.yaml`, `adapters/*.yaml` e `patterns/*.yaml`. Os arquivos do projeto com gramática própria, como `crown_jewels.yaml`, os casos e as propostas, não têm erro enquanto se digita. O erro só aparece ao salvar.
+
+**A ideia:** a COGL aceitaria uma lista de gramáticas extras na configuração do servidor, com o padrão de arquivo de cada uma, e daria pelo menos os erros de forma e o autocomplete das chaves.
+
+**De onde veio:** a tarefa 4.3 de `attack-paths`.
+
+---
+
+## Concluído
+
+| Item | Change | Data |
+|---|---|---|
+| Servidor MCP de investigação | `incident-mcp-server` (arquivada) | 2026-11-29 |
+| Portal da ontologia | `ontology-portal` (arquivada) | 2026-11-29 |
+| Linguagem da ontologia (COGL) e ferramentas | `ontology-language`, `cogl-tooling` (arquivadas) | 2026-11-29 |
+| Descoberta da ontologia | `ontology-discovery` (arquivada) | 2026-11-29 |
+| Assistente de triagem e de padrões, travessia a partir de qualquer recurso, zoom do grafo | `triage-and-pattern-assistant` (falta arquivar, ver R2) | 2026-11-30 |

@@ -19,7 +19,7 @@ from context.stores import Facts, Graph, config
 from discovery import decision
 from discovery.workspace import Workspace
 from discovery import edit
-from portal.api import agent, assistants, cases as case_routes, editor, graph as graph_routes, lsp, \
+from portal.api import agent, assistants, attack_paths, cases as case_routes, editor, graph as graph_routes, lsp, \
     proposals as proposal_routes
 from portal.api.audit import Audit
 from portal.api.jobs import ElasticJobStore, Jobs
@@ -82,6 +82,7 @@ def create_app(settings=None, keys=None, audit=None, new_graph=Graph, new_facts=
     app.include_router(case_routes.router)
     app.include_router(agent.router)
     app.include_router(assistants.router)
+    app.include_router(attack_paths.router)
     app.include_router(editor.router)
     app.include_router(lsp.router)
     app.state.lsp_sessions, app.state.lsp_idle_seconds = lsp.Sessions(), lsp.IDLE_SECONDS

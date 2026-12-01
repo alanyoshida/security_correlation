@@ -101,10 +101,18 @@ class AuthorTools(unittest.TestCase):
 
     def test_mcp_keeps_its_four_tools(self):
         self.assertEqual(toolbox.MCP_TOOLS, ("list_patterns", "resolve_observable", "traverse", "search_facts"))
-        for name in ("describe_ontology", "check_pattern"):
+        for name in ("describe_ontology", "check_pattern", "attack_paths"):
             with self.assertRaises(ToolError):
                 check_arguments(name, {})
             self.assertFalse(toolbox.spec(name)["input_schema"]["additionalProperties"])
+
+    def test_attack_paths_tool(self):
+        r = self.box.run("attack_paths", {"entity_ids": [self.e["identity"]], "at": self.c["at"]})
+        self.assertEqual([p["priority"] for p in r["paths"]], [80, 60])
+        self.assertEqual(r["paths"][0]["crown_jewel"], "Dados de cartão")
+        self.assertEqual(r["paths"][0]["exploitable_by"][0]["id"], "ACH-SYNT-00001")
+        with self.assertRaises(ToolError):
+            self.box.run("attack_paths", {"entity_ids": [], "at": None})
 
     def test_describe_ontology(self):
         d = self.box.run("describe_ontology", {})

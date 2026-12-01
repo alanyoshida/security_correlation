@@ -106,7 +106,9 @@ TRIAGE_SYSTEM = f"""You are a cloud security analyst doing the first triage of a
 is not known yet.
 
 Investigate with the tools: resolve the observable, run the triage pattern named in the request
-first (traverse, then search_facts), and only then other patterns if they help. Then call
+first (traverse, then search_facts), and only then other patterns if they help. Call
+attack_paths with the alert's resource and identity to say whether the alert is on a path from
+the internet to a crown jewel (what the organization most needs to protect). Then call
 report_triage once with:
 - the context of the resource;
 - hypotheses of technique (ATT&CK ID when one fits, otherwise null with a label), each with the IDs
@@ -135,7 +137,7 @@ def tools_for(*names, finish):
     return [{**spec(n), "strict": True} for n in names] + [finish]
 
 
-TRIAGE_TOOLS = tools_for(*INVESTIGATION, finish=REPORT_TRIAGE)
+TRIAGE_TOOLS = tools_for(*INVESTIGATION, "attack_paths", finish=REPORT_TRIAGE)
 PATTERN_TOOLS = tools_for(*INVESTIGATION, "describe_ontology", "check_pattern", finish=SUBMIT_PATTERN)
 
 
@@ -187,6 +189,33 @@ def data_gaps(toolbox, technique):
              "description": f"o salto {h['id']} ({h.get('question') or h['relationship']}) não alcançou nenhuma "
                             f"entidade"}
             for h in pattern["hops"] if all(not r.get(h["id"]) for r in runs)]
+
+
+def alert_entities(toolbox, technique):
+    """The alert's resource and its identity, from the triage traversals of the run: the start (a
+    resource triage) or the resource hop (an IP triage), and the identity hop."""
+    ids = set()
+    for t, result in list(toolbox.traversals.values()):
+        if t != technique:
+            continue
+        for hop in ("start", "resource", "identity"):
+            ids.update(r["node"]["id"] for r in result.get(hop, []))
+    return sorted(ids)
+
+
+def triage_attack_paths(toolbox, technique, at):
+    """The attack paths through the alert's resource or identity, computed by the server for the report."""
+    from context import attack_paths as paths
+    from context.toolbox import compact_path
+    ids = alert_entities(toolbox, technique)
+    if not ids:
+        return {"through": [], "total": 0, "omitted": 0, "paths": []}
+    try:
+        r = paths.attack_paths(toolbox.graph, toolbox.facts, at, toolbox.proposal, ontology=toolbox.ontology,
+                               base_ontology=toolbox.ontology, through=ids, limit=10)
+    except FileNotFoundError:  # an ontology without the attack path pattern
+        return {"through": ids, "total": 0, "omitted": 0, "paths": [], "unavailable": True}
+    return {"through": ids, "total": r["total"], "omitted": r["omitted"], "paths": [compact_path(p) for p in r["paths"]]}
 
 
 def merge_gaps(computed, stated):
@@ -319,6 +348,7 @@ def run_triage(body: TriageRun, request: Request, person: Person = Depends(requi
         if r["delivery"] is not None:
             report = check_report(r["delivery"], r["tool_calls"], {p["technique"] for p in patterns},
                                   data_gaps(toolbox, technique))
+            report["attack_paths"] = triage_attack_paths(toolbox, technique, body.at)
         out = {"run": run_id, "kind": TRIAGE_KIND, "status": "complete" if report else "incomplete",
                "stop": r["stop"], "alert": alert, "description": body.description, "pattern": technique,
                "question": question, "report": report, "answer": r["answer"], "model": r["model"],

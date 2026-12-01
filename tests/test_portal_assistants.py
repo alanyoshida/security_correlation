@@ -65,6 +65,8 @@ class Pure(unittest.TestCase):
         self.assertEqual(names, ["list_patterns", "resolve_observable", "traverse", "search_facts",
                                  "describe_ontology", "check_pattern", "submit_pattern"])
         self.assertNotIn("check_pattern", [t["name"] for t in assistants.TRIAGE_TOOLS])
+        self.assertIn("attack_paths", [t["name"] for t in assistants.TRIAGE_TOOLS])
+        self.assertNotIn("attack_paths", names)
 
 
 @unittest.skipUnless(stores_ready(), "stores with the synthetic data are not up")
@@ -128,6 +130,12 @@ class Endpoints(unittest.TestCase):
         self.assertEqual(out["report"]["unverified_count"], 1)
         self.assertIn(("data", "service", "server"),
                       [(g["kind"], g.get("hop"), g["source"]) for g in out["report"]["gaps"]])
+        # attack-paths 6.2: the paths through the alert's resource or identity, not the bastion's.
+        paths = out["report"]["attack_paths"]
+        self.assertEqual([p["priority"] for p in paths["paths"]], [80, 60])
+        self.assertTrue(all(any(s["id"] == self.e["resource"] for s in p["steps"]) for p in paths["paths"]))
+        self.assertEqual(paths["paths"][0]["steps"][-1]["name"], "db-pagamentos")
+        self.assertIn(self.e["identity"], paths["through"])
         stored = self.client.get(f"/api/agent/runs/{out['run']}", headers=self.keys.header("reader")).json()
         self.assertEqual(stored["report"], out["report"])
         listed = self.client.get("/api/agent/runs?kind=triage", headers=self.keys.header("reader")).json()["runs"]

@@ -1,0 +1,119 @@
+# Attack paths: from the internet to the crown jewels
+#
+# Not an ATT&CK technique. It walks from the internet node through what is exposed,
+# what runs there and the identity it acts as, to what that identity reaches.
+# context/attack_paths.py rebuilds each chain from this traversal, keeps the ones
+# that end at a resource designated in crown_jewels.yaml, marks the exploitable
+# steps from the findings and gives each path a priority.
+#
+# The hop fields are described in T1078.004.yaml.
+
+technique: CAMINHO-ATAQUE
+name: Caminhos de ataque até os potes de ouro
+scenario: >
+  Por onde um atacante na internet entra, qual recurso explorável ele usa e qual
+  identidade o leva até o que mais precisa ser protegido.
+start_type: Internet
+accepted_observables:
+  - internet
+hops:
+  # --- Way in -------------------------------------------------------------
+  - id: entry
+    starts_from: start
+    from: Internet
+    relationship: EXPOSES
+    to: EntryPoint
+    question: Quais portas de entrada estão abertas para a internet?
+  - id: exposed_compute
+    starts_from: start
+    from: Internet
+    relationship: EXPOSES
+    to: Compute
+    question: Que máquinas ou workloads estão expostos direto, por IP público?
+  - id: exposed_data
+    starts_from: start
+    from: Internet
+    relationship: EXPOSES
+    to: DataStore
+    question: Que bancos ou buckets estão abertos direto para a internet?
+  - id: routed
+    starts_from: entry
+    from: EntryPoint
+    relationship: ROUTES_TO
+    to: Compute
+    question: Para quais workloads ou máquinas cada porta de entrada envia o tráfego?
+  # --- What runs there ----------------------------------------------------
+  - id: image
+    starts_from:
+      - exposed_compute
+      - routed
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    question: Qual imagem roda no recurso exposto?
+  - id: repository
+    starts_from: image
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    question: De qual repositório vem o código exposto?
+  # --- Where it leads -----------------------------------------------------
+  - id: identity
+    starts_from:
+      - exposed_compute
+      - routed
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade o recurso exposto age?
+  - id: assumable
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que essas identidades alcançam?
+facts:
+  # What makes a step exploitable: findings on the exposed compute, its image and its code,
+  # and on the data exposed directly.
+  - id: exposed_compute_findings
+    target: exposed_compute
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: routed_findings
+    target: routed
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: image_findings
+    target: image
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: repository_findings
+    target: repository
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: exposed_data_findings
+    target: exposed_data
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - Acessos vindos da internet às portas de entrada no período, e de quais origens.
+  - Chamadas de API da identidade do recurso exposto aos potes de ouro.
+  - Leituras ou escritas incomuns nos potes de ouro.
+expected_output:
+  - Os caminhos da internet até cada pote de ouro, com a porta de entrada e a regra que a abre.
+  - Quais passos são exploráveis, e por quais achados.
+  - A prioridade de cada caminho e os fatores que a compõem.

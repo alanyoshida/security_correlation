@@ -35,7 +35,7 @@ from cogl.cli import compare
 from context import git
 from discovery.workspace import write_yaml
 
-EDITABLE = re.compile(r"^(ontology\.yaml|patterns/[A-Za-z0-9][A-Za-z0-9_.\-]*\.yaml)$")
+EDITABLE = re.compile(r"^(ontology\.yaml|crown_jewels\.yaml|patterns/[A-Za-z0-9][A-Za-z0-9_.\-]*\.yaml)$")
 KEYS_THAT_NEED_A_RELOAD = ("key", "storage", "index", "unique_keys")
 MATERIALIZED = Path(tempfile.gettempdir()) / "cogl-edits"
 
@@ -71,7 +71,7 @@ def changed_files(ontology_dir, files):
         if not EDITABLE.match(rel):
             if rel.startswith("adapters/"):
                 raise EditError(f"{rel}: adapters change only through the discovery proposals")
-            raise EditError(f"{rel}: only ontology.yaml and patterns/*.yaml can be edited")
+            raise EditError(f"{rel}: only ontology.yaml, crown_jewels.yaml and patterns/*.yaml can be edited")
         current = Path(ontology_dir) / rel
         before = current.read_text(encoding="utf-8") if current.exists() else None
         if text != before:
@@ -129,7 +129,7 @@ def create_edit(workspace, files, summary, author, graph_run=None, drafted_by=No
     with tempfile.TemporaryDirectory() as tmp:
         edited = apply_to_copy(workspace.ontology, files, Path(tmp) / "ontology")
         model, _, _, errors = checks.validate_folder(edited)
-        own, adapter_errors = split_errors([str(e) for e in errors])
+        own, adapter_errors = split_errors([str(e) for e in errors] + declaration_errors(edited))
         if own or model is None:
             raise EditError("the edited ontology does not pass the validator", own)
         warnings = [str(w) for w in lint.lint_folder(edited)]
@@ -197,6 +197,12 @@ def prepare_trial(workspace, p, path):
     return summary
 
 
+def declaration_errors(folder):
+    """Grammar errors of crown_jewels.yaml in the folder (the COGL folder check does not know the file)."""
+    from context import crown_jewels
+    return crown_jewels.errors(folder)
+
+
 def reload_hint(workspace, files):
     """Types whose key, storage or index the edit changes: their sources must be reloaded."""
     if "ontology.yaml" not in files:
@@ -231,7 +237,7 @@ def approve_edit(workspace, id_, p, path, reviewer, justification=None):
     with tempfile.TemporaryDirectory() as tmp:
         edited = apply_to_copy(workspace.ontology, files, Path(tmp) / "ontology")
         _, _, _, errors = checks.validate_folder(edited)
-        errors = [str(e) for e in errors]
+        errors = [str(e) for e in errors] + declaration_errors(edited)
     if errors:
         raise Refusal(f"the ontology folder does not pass the validator with this edit: {'; '.join(errors)}")
     targets = [workspace.ontology / rel for rel in files]
@@ -265,4 +271,6 @@ def approve_edit(workspace, id_, p, path, reviewer, justification=None):
               "reprocessing": {"skipped": "an edit changes no adapter"}}
     if reload:
         result["reload_needed"] = {"types": reload, "command": "python3 -m context.load"}
+    if "crown_jewels.yaml" in files:
+        result["reload_crown_jewels"] = {"command": "python3 -m context.load --crown-jewels"}
     return result

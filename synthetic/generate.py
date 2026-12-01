@@ -345,7 +345,42 @@ def build_graph(rng):
         g.edge(resources[(scope, name)], "HAS_ADDRESS", address(g, f"vpc-{scope}", SCENARIO_IP),
                  pod=pod, since=since, until=until)
 
+    add_exposure(g, scopes, resources)
     return g, scopes, resources, identities, images, repos
+
+
+# Exposure to the internet (attack paths). Each entry: (entry point or None, kind, scope, target name,
+# port, protocol, rule that opens it, since, until). Without an entry point, the internet reaches the
+# target directly (public IP, public bucket). The dev load balancer was closed before the alert: a trap
+# for the time filter.
+EXPOSURES = [
+    ("lb-api-checkout", "load_balancer", "pagamentos-prod", "api-checkout", "443", "tcp", "sg-0a1b-checkout-443",
+     "2026-03-01T00:00:00Z", None),
+    (None, "public_ip", "pagamentos-prod", "bastion-pagamentos", "22", "tcp", "sg-0c2d-bastion-22",
+     "2026-05-10T00:00:00Z", None),
+    (None, None, "pagamentos-prod", "comprovantes-pagamentos", "443", "tcp", "s3-public-access-block-disabled",
+     "2026-10-02T00:00:00Z", None),
+    ("lb-api-checkout-dev", "load_balancer", "pagamentos-dev", "api-checkout", "443", "tcp", "sg-0e3f-checkout-dev-443",
+     "2026-06-01T00:00:00Z", "2026-11-15T00:00:00Z"),
+]
+
+
+def entry_point_id(account, name):
+    return f"arn:aws:elasticloadbalancing:sa-east-1:{account}:loadbalancer/app/{name}/{hashlib.sha1(name.encode()).hexdigest()[:16]}"
+
+
+def add_exposure(g, scopes, resources):
+    g.node("Internet", "internet", name="internet")
+    for entry, kind, scope, target, port, protocol, rule, since, until in EXPOSURES:
+        e = scopes[scope]
+        reached = resources[(scope, target)]
+        if entry:
+            eid = g.node("EntryPoint", entry_point_id(e["ref"], entry), name=entry, kind=kind,
+                         cloud_provider=e["cloud"], environment=e["environment"], scope_name=scope)
+            g.edge(eid, "LOCATED_IN", e["id"])
+            g.edge(eid, "ROUTES_TO", reached, since=since, until=until)
+            reached = eid
+        g.edge("internet", "EXPOSES", reached, port=port, protocol=protocol, opened_by=rule, since=since, until=until)
 
 
 def build_facts(rng, g, scopes, resources, images, repos):
@@ -617,7 +652,10 @@ def build_answer_key(g, scopes, resources, identities, images, repos, findings, 
                                                 if checkout in i["context"]["target"]["id"]),
             },
         },
+        "attack_paths": expected_attack_paths(g, resources, identities, images, repos, findings),
         "traps": {
+            "closed_exposure": {"entry": entry_point_id("222222222202", "lb-api-checkout-dev"),
+                                "resource": resources[("pagamentos-dev", "api-checkout")]},
             "before": {"at": "2026-11-19T12:00:00Z",
                       "resource": resources[("pagamentos-prod", "worker-conciliacao")]},
             "after": {"at": "2026-11-20T15:00:00Z",
@@ -627,6 +665,58 @@ def build_answer_key(g, scopes, resources, identities, images, repos, findings, 
             "unknown_ip": "10.99.99.99",
         },
     }
+
+
+# Crown jewels declared in ontology/crown_jewels.yaml (kept in step with it by the tests).
+CROWN_JEWELS = {"dados-de-cartao": {"impact": 1.0, "targets": [("pagamentos-prod", "db-pagamentos"),
+                                                                ("pagamentos-prod", "comprovantes-pagamentos")]}}
+# The weights of context/attack_paths.yaml, repeated here so that the answer key does not use the code under test.
+EXPOSURE_WEIGHT = {"load_balancer": 1.0, "public_ip": 0.9, None: 1.0}
+ACCESS_WEIGHT = {"admin": 1.0, "write": 0.8, "read": 0.6}
+
+
+def expected_attack_paths(g, resources, identities, images, repos, findings):
+    """The attack paths at the scenario time, from the generator's plan: exposure in force, the compute it
+    reaches, its identity (one CAN_ASSUME at most here) and what that reaches, ending at a crown jewel."""
+    jewels = {resources[t]: (cid, c["impact"]) for cid, c in CROWN_JEWELS.items() for t in c["targets"]}
+    in_force = lambda e: e["props"]["since"] <= SCENARIO_TIME and (e["props"]["until"] is None
+                                                                   or e["props"]["until"] > SCENARIO_TIME)
+    edges = lambda rel: [e for e in g.edges if e["relationship"] == rel and in_force(e)]
+    by_key = {v: k for k, v in resources.items()}
+    image_of = {resources[k]: v for k, v in images.items()}
+    repo_of = {e["from"]: e["to"] for e in g.edges if e["relationship"] == "BUILT_FROM"}
+
+    def exploitable(compute):
+        targets = {compute, image_of.get(compute), repo_of.get(image_of.get(compute))} - {None}
+        return sorted(f["context"]["id"] for f in findings if f["context"]["state"] == "open"
+                      and f["context"]["target"]["id"] in targets
+                      and (f["context"].get("public_exploit") or f["vulnerability"]["severity"] == "critical"))
+
+    paths = []
+    for exposure in edges("EXPOSES"):
+        reached, node = exposure["to"], g.nodes[exposure["to"]]
+        kind = node["props"]["kind"] if node["type"] == "EntryPoint" else (
+            "public_ip" if node["type"] in ("VirtualMachine", "Workload", "Function", "Cluster") else None)
+        if reached in jewels:
+            cid, impact = jewels[reached]
+            paths.append({"crown_jewel": cid, "entry": None, "compute": None, "identity": None, "target": reached,
+                          "exploitable_by": [], "score": round(100 * EXPOSURE_WEIGHT[kind] * 1.0 * impact * 0.6)})
+            continue
+        computes = [e["to"] for e in edges("ROUTES_TO") if e["from"] == reached] if kind == "load_balancer" \
+            else [reached]
+        for compute in computes:
+            identity = identities.get(by_key.get(compute))
+            found = exploitable(compute)
+            for access in [e for e in edges("ACCESSES") if e["from"] == identity and e["to"] in jewels]:
+                cid, impact = jewels[access["to"]]
+                exploit = 1.0 if any(f["context"].get("public_exploit") for f in findings
+                                     if f["context"]["id"] in found) else (0.7 if found else 0.2)
+                paths.append({"crown_jewel": cid, "entry": reached if kind == "load_balancer" else None,
+                              "compute": compute, "identity": identity, "target": access["to"],
+                              "exploitable_by": found,
+                              "score": round(100 * EXPOSURE_WEIGHT[kind] * exploit * impact
+                                             * ACCESS_WEIGHT[access["props"]["level"]])})
+    return sorted(paths, key=lambda p: (-p["score"], p["target"], p["compute"] or ""))
 
 
 def generate(dest):

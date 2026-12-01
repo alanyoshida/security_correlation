@@ -9,6 +9,8 @@ graph verifier (context/verify.py) runs on what was loaded and its count per
 defect class goes into the summary; a defect does not undo the load.
 
 reload_source reprocesses a single source, without deleting the others (option --source).
+load_crown_jewels (re)creates the CrownJewel nodes and DESIGNATES edges from the declarations in
+the ontology folder (crown_jewels.yaml); option --crown-jewels redoes only that, after an approval.
 
 Usage: python3 -m context.load [--source-dir data/synthetic] [--ontology DIR] [--source SOURCE]
 """
@@ -18,7 +20,7 @@ import json
 import sys
 from pathlib import Path
 
-from context import cascade, verify
+from context import cascade, crown_jewels, verify
 from context.adapt import EntityIndex, apply
 from context.stores import Facts, Graph
 from ontology import validate
@@ -141,6 +143,32 @@ def load_graph(graph, nodes, edges, model):
     create_edges(graph, edges)
 
 
+# A declaration is about what matters now, not about a period: its edges hold for any instant.
+DECLARATION_SINCE = "1970-01-01T00:00:00Z"
+
+
+def load_crown_jewels(graph, ontology=None, model=None):
+    """Replaces the CrownJewel nodes and their DESIGNATES edges with those of crown_jewels.yaml.
+
+    A target that is not in the graph does not stop the others: it is reported in "missing".
+    """
+    model = model or validate.load_model(ontology)
+    declarations = crown_jewels.read(ontology)
+    graph.cypher("MATCH (n:Entity:CrownJewel) DETACH DELETE n")
+    resolved, missing = crown_jewels.resolve(graph, declarations)
+    labels = ":".join(f"`{t}`" for t in model.ancestors("CrownJewel"))
+    nodes = [{"id": crown_jewels.node_id(d), "props": {
+        "type": "CrownJewel", "name": d["name"], "reason": d["reason"].strip(), **({"owner": d["owner"]} if d.get("owner") else {}),
+        **{k: v for k, v in d["impact"].items()}}} for d in declarations]
+    if nodes:
+        graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels}", rows=nodes)
+    edges = [{"from": crown_jewels.node_id(d), "relationship": "DESIGNATES", "to": rid,
+              "props": {"source": "declaration", "since": DECLARATION_SINCE, "ontology_version": model.version}}
+             for d in declarations for rid in resolved[d["id"]]]
+    create_edges(graph, edges)
+    return {"nodes": len(nodes), "edges": len(edges), "missing": missing}
+
+
 def load_raw(facts, raw):
     count = {}
     for source, docs in raw.items():
@@ -242,6 +270,7 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
         enrich(docs, {**resolved, **derived})
 
     load_graph(graph, nodes, data["graph"]["edges"] + extra_edges + adapter_edges, model)
+    jewels = load_crown_jewels(graph, ontology, model)
     raw_count = load_raw(facts, data["raw"])
     facts_count = load_facts(facts, by_index, model)
     Path(source_dir, "pending.json").write_text(
@@ -256,6 +285,7 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
         "files": {"nodes": len(data["graph"]["nodes"]), "edges": len(data["graph"]["edges"])},
         "derived_from_spreadsheet": {"nodes": len(extra_nodes), "edges": len(extra_edges)},
         "adapter_edges": len(adapter_edges),
+        "crown_jewels": {"nodes": jewels["nodes"], "edges": jewels["edges"]},
         "neo4j": {"nodes": in_database["nodes"], "edges": in_database["edges"]},
         "elasticsearch": {i: facts.call("GET", f"{i}/_count")["count"]
                           for i in {**facts_count, **raw_count}},
@@ -264,9 +294,13 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
         "cascade": {a: cascade.summary_by_level(resolved, a) for a in cascade.ATTRIBUTES},
         "derived_from_execution": {a: sum(1 for r in derived.values() if a in r) for a in cascade.ATTRIBUTES},
         "pending": {k: len(v) for k, v in pending.items()},
-        "defects": verify.summary(defects),
+        "defects": {**verify.summary(defects),
+                    **({"crown_jewel_target_missing": len(jewels["missing"])} if jewels["missing"] else {})},
     }
-    expected = {"nodes": len(nodes), "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges)}
+    if jewels["missing"]:
+        summary["crown_jewel_targets_missing"] = jewels["missing"]
+    expected = {"nodes": len(nodes) + jewels["nodes"],
+                "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges) + jewels["edges"]}
     summary["consistent"] = summary["neo4j"] == expected and summary["elasticsearch"] == {**facts_count, **raw_count}
     return summary
 
@@ -323,7 +357,11 @@ def main():
     p.add_argument("--source-dir", default="data/synthetic")
     p.add_argument("--ontology", default=None, help="ontology directory (default: ontology/)")
     p.add_argument("--source", default=None, help="reprocesses only this source")
+    p.add_argument("--crown-jewels", action="store_true", help="redoes only the crown jewels (crown_jewels.yaml)")
     args = p.parse_args()
+    if args.crown_jewels:
+        print(json.dumps(load_crown_jewels(Graph(), args.ontology), ensure_ascii=False, indent=1))
+        return 0
     if args.source:
         print(json.dumps(reload_source(args.source, ontology=args.ontology), ensure_ascii=False, indent=1))
         return 0

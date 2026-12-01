@@ -9,6 +9,7 @@ import { ProposalsScreen } from "./screens/ProposalsScreen";
 import { CasesScreen } from "./screens/CasesScreen";
 import { AgentScreen } from "./screens/AgentScreen";
 import { TriageScreen } from "./screens/TriageScreen";
+import { AttackPathsScreen } from "./screens/AttackPathsScreen";
 import { Session } from "./session";
 
 // Monaco is large: the editor loads only when its screen opens.
@@ -26,6 +27,7 @@ const SCREENS: Screen[] = [
   { id: "cases", title: "Casos", role: "reader", render: () => <CasesScreen /> },
   { id: "agent", title: "Agente", role: "tester", render: () => <AgentScreen /> },
   { id: "triage", title: "Triagem", role: "reader", render: () => <TriageScreen /> },
+  { id: "attack-paths", title: "Caminhos de ataque", role: "reader", render: () => <AttackPathsScreen /> },
 ];
 
 function useHash() {

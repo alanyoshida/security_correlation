@@ -14,8 +14,11 @@ type Call = { round: number; name: string; input: any; is_error: boolean };
 type RunBase = { run: string; status: "complete" | "incomplete"; stop: string; model: string; rounds: number; seconds: number;
   usage: { input_tokens: number; output_tokens: number }; answer: string | null; tool_calls: Call[]; at?: string; person?: string };
 type Alert = { type: string; value: string; at: string | null; network: string | null; scope: string | null };
+type CompactPath = { priority: number; potential: boolean; crown_jewel: string; factors: Record<string, number>;
+  steps: { id: string; name?: string; type: string; via?: string }[]; exploitable_by: { id: string; public_exploit: boolean }[] };
 type TriageRun = RunBase & { alert: Alert; description: string; pattern: string;
-  report: { context: string; hypotheses: Hypothesis[]; gaps: Gap[]; unverified_count: number } | null };
+  report: { context: string; hypotheses: Hypothesis[]; gaps: Gap[]; unverified_count: number;
+    attack_paths?: { total: number; omitted: number; paths: CompactPath[]; unavailable?: boolean } } | null };
 type Check = { technique: string | null; status: string | null; errors: string[]; warnings: string[];
   trial: null | { skipped?: string; candidates?: number; hops?: { hop: string; reached: number; sample_ids: string[] }[];
     facts?: { group: string; total: number; sample_ids: string[] }[] } };
@@ -161,6 +164,22 @@ function Triage({ status, onAskPattern }: { status: any; onAskPattern: (run: str
               </table>
               <h4>Lacunas</h4>
               <Gaps gaps={report.gaps} />
+              {report.attack_paths && (
+                <div data-testid="triage-paths">
+                  <h4>Caminhos de ataque pelo recurso do alerta</h4>
+                  {report.attack_paths.total === 0
+                    ? <p className="small muted">Nenhum caminho da internet até um pote de ouro passa pelo recurso ou pela identidade do alerta.</p>
+                    : <ul className="small">{report.attack_paths.paths.map((p, i) => (
+                        <li key={i}>
+                          <span className={p.potential ? "badge" : "badge bad"}>{p.priority}</span>{" "}
+                          {p.steps.map((s) => s.name ?? s.id).join(" → ")} · <strong>{p.crown_jewel}</strong>
+                          {p.exploitable_by.length > 0 && <span className="muted"> · explorável por {p.exploitable_by.map((f) => f.id).join(", ")}</span>}
+                          {p.potential && <span className="muted"> · potencial</span>}
+                        </li>))}</ul>}
+                  {report.attack_paths.omitted > 0 && <p className="small muted">{report.attack_paths.omitted} caminho(s) de fora.</p>}
+                  <a href="#attack-paths">Ver na tela de caminhos de ataque</a>
+                </div>
+              )}
             </>
           )}
           {canRun && (
