@@ -18,11 +18,11 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 
 | ID | Item | Estado | Tamanho | Change |
 |---|---|---|---|---|
-| R1 | Caminhos de ataque: exposição, potes de ouro e caminhos | em andamento | G | [attack-paths](../openspec/changes/attack-paths/proposal.md) |
-| R16 | Agente de investigação generalista | em andamento (fase 1 implementada) | G | [investigation-agent](../openspec/changes/investigation-agent/proposal.md) (fase 1 de 3) |
-| R2 | Arquivar a change da triagem e publicar o branch | planejado | P | `triage-and-pattern-assistant` (já implementada) |
+| R1 | Caminhos de ataque: exposição, potes de ouro e caminhos | concluído | G | [attack-paths](../openspec/changes/archive/2026-12-01-attack-paths/proposal.md) |
+| R16 | Agente de investigação generalista | fase 1 concluída; fases 2 e 3 como ideia | G | [investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md) (fase 1 de 3) |
+| R2 | Arquivar as changes prontas e publicar o branch | em andamento (arquivadas; falta publicar) | P | — |
 | R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | ideia | M | `adapter-scope-field` |
-| R4 | Limites e totais ("N de M") em todo resultado cortado | em andamento (implementada, falta arquivar) | M | [bounded-lists](../openspec/changes/bounded-lists/proposal.md) |
+| R4 | Limites e totais ("N de M") em todo resultado cortado | concluído | M | [bounded-lists](../openspec/changes/archive/2026-12-01-bounded-lists/proposal.md) |
 | R5 | Cálculos pesados em segundo plano | ideia | M | `background-computations` |
 | R6 | Integração contínua (CI) | ideia | M | `ci` |
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
@@ -44,7 +44,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 ## Agora
 
 ### R1. Caminhos de ataque
-**Estado:** em andamento (implementada, falta revisar e arquivar) · **Change:** [attack-paths](../openspec/changes/attack-paths/proposal.md) · **Tamanho:** G
+**Estado:** concluído em 2026-12-01 · **Change:** [attack-paths](../openspec/changes/archive/2026-12-01-attack-paths/proposal.md) · **Tamanho:** G
 
 A ontologia passa a representar duas coisas que hoje não tem:
 - **a exposição à internet:** o nó `Internet`, a porta de entrada `EntryPoint` e as arestas `EXPOSES` e `ROUTES_TO`;
@@ -65,7 +65,7 @@ Isso é arrumação, não precisa de change.
 ## Próximo
 
 ### R16. Agente de investigação generalista
-**Estado:** fase 1 implementada, falta arquivar ([investigation-agent](../openspec/changes/investigation-agent/proposal.md)); fases 2 e 3 como ideia · **Change:** `investigation-agent`, em fases · **Tamanho:** G · **Depende de:** R4 (limites), para as consultas livres
+**Estado:** fase 1 concluída em 2026-12-01 ([investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md)); fases 2 e 3 como ideia · **Change:** `investigation-agent`, em fases · **Tamanho:** G · **Depende de:** R4 (limites), para as consultas livres
 
 **A ideia:** um agente de conversa que recebe qualquer pergunta sobre os dados e tenta ao máximo respondê-la:
 - **procura os dados** com as ferramentas que já existem: ontologia, padrões, travessia, fatos e caminhos de ataque;
@@ -104,7 +104,7 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** [experiments/volume/RELATORIO.md](../experiments/volume/RELATORIO.md), problema 1.
 
 ### R4. Limites nas listas que ainda não têm
-**Estado:** em andamento (implementada, falta arquivar) · **Change:** [bounded-lists](../openspec/changes/bounded-lists/proposal.md) · **Tamanho:** M
+**Estado:** concluído em 2026-12-01 · **Change:** [bounded-lists](../openspec/changes/archive/2026-12-01-bounded-lists/proposal.md) · **Tamanho:** M
 
 **O problema:** o IP sem rede devolveu 2.000 candidatos na escala de 1.000. O servidor MCP corta pelo tamanho da resposta, mas o endpoint de travessia do portal devolve todos.
 
@@ -234,4 +234,7 @@ As sugestões passam pela mesma revisão da edição.
 | Portal da ontologia | `ontology-portal` (arquivada) | 2026-11-29 |
 | Linguagem da ontologia (COGL) e ferramentas | `ontology-language`, `cogl-tooling` (arquivadas) | 2026-11-29 |
 | Descoberta da ontologia | `ontology-discovery` (arquivada) | 2026-11-29 |
-| Assistente de triagem e de padrões, travessia a partir de qualquer recurso, zoom do grafo | `triage-and-pattern-assistant` (falta arquivar, ver R2) | 2026-11-30 |
+| Assistente de triagem e de padrões, travessia a partir de qualquer recurso, zoom do grafo | `triage-and-pattern-assistant` (arquivada) | 2026-12-01 |
+| Caminhos de ataque: exposição, potes de ouro e caminhos (R1) | `attack-paths` (arquivada) | 2026-12-01 |
+| Totais em todo resultado cortado (R4) | `bounded-lists` (arquivada) | 2026-12-01 |
+| Agente de investigação, fase 1 (R16) | `investigation-agent` (arquivada) | 2026-12-01 |
