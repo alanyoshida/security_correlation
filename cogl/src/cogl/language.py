@@ -139,6 +139,9 @@ def _describe(kind, error, data):
     if validator == "type":
         expected = error.validator_value if isinstance(error.validator_value, str) else " or ".join(error.validator_value)
         return [Problem(f"{element}: {where}: {error.instance!r} must be {expected}", at)]
+    if validator == "pattern" and rest and rest[-1] == "observed_within":
+        return [Problem(f"{element}: {where}: {error.instance!r} is not a duration; use ISO 8601 in days, hours "
+                        "and minutes, such as P30D, PT12H or P1DT6H", at)]
     if validator == "pattern":
         return [Problem(f"{element}: {where}: {error.instance!r} is not a valid name here", at)]
     if validator in ("minItems", "minProperties"):

@@ -132,7 +132,13 @@ class Endpoints(unittest.TestCase):
                       [(g["kind"], g.get("hop"), g["source"]) for g in out["report"]["gaps"]])
         # attack-paths 6.2: the paths through the alert's resource or identity, not the bastion's.
         paths = out["report"]["attack_paths"]
-        self.assertEqual([p["priority"] for p in paths["paths"]], [80, 60])
+        self.assertEqual([p["priority"] for p in paths["paths"]], [80, 60, 24])
+        # lateral-movement 2.4: the lateral path through the alert's resource, with the port of the connection.
+        lateral = paths["paths"][2]
+        self.assertTrue(lateral["lateral"])
+        self.assertEqual([s["name"] for s in lateral["steps"]][2:4], ["api-checkout", "api-antifraude"])
+        self.assertEqual((lateral["steps"][3]["via"], lateral["steps"][3]["port"]), ("CONNECTS_TO", "8080"))
+        self.assertEqual(lateral["lateral_exploitable_by"], [])
         self.assertTrue(all(any(s["id"] == self.e["resource"] for s in p["steps"]) for p in paths["paths"]))
         self.assertEqual(paths["paths"][0]["steps"][-1]["name"], "db-pagamentos")
         self.assertIn(self.e["identity"], paths["through"])

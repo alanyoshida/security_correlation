@@ -17,8 +17,24 @@ def visible(var="r"):
     return f"({var}.load_state IS NULL OR {var}.proposal = $proposal)"
 
 
-def valid(var="r"):
-    return VALID_AT.replace("r.", f"{var}.") + f" AND {visible(var)}"
+def valid(var="r", window=False):
+    """Edge in force at $at. With window, an edge seen in the window that ends at $at also counts:
+    since at or before $at and until after $window_start (hops with observed_within)."""
+    condition = WINDOW if window else VALID_AT
+    return condition.replace("r.", f"{var}.") + f" AND {visible(var)}"
+
+
+WINDOW = "r.since <= $at AND (r.until IS NULL OR r.until > $window_start)"
+
+
+def window_start(at, observed_within):
+    """Start of the observation window of a hop, in the format of since/until (UTC, ending in Z)."""
+    from datetime import datetime, timezone
+    instant = datetime.fromisoformat(at.replace("Z", "+00:00"))
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=timezone.utc)
+    start = instant.astimezone(timezone.utc) - validate.duration(observed_within)
+    return start.strftime("%Y-%m-%dT%H:%M:%SZ")
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
@@ -66,7 +82,8 @@ def resolve_observable(graph, type_, value, at=None, scope=None, network=None, p
 def traverse(graph, pattern, start, at, pin=None, proposal=None):
     """Runs the hops of a pattern from the entities in "start".
 
-    at:       only the relationships in force at that instant count.
+    at:       only the relationships in force at that instant count; in a hop with observed_within,
+              also those seen in the window that ends at that instant.
     pin:      {hop id: [ids]} restricts the result of a hop, for when the
               caller has already disambiguated (for example, the resource that owns an IP).
     proposal: ID of a proposal under trial whose edges must be visible.
@@ -86,19 +103,21 @@ def traverse(graph, pattern, start, at, pin=None, proposal=None):
         inverse = hop.get("direction", "forward") == "reverse"
         up_to = int(hop.get("max_depth", 1))
         rel = f"`{hop['relationship']}`"
+        # Without a time there is no window, as with the filter of edges in force.
+        window = window_start(at, hop["observed_within"]) if hop.get("observed_within") and at else None
         if up_to > 1:
             arrow = f"<-[rs:{rel}*1..{up_to}]-" if inverse else f"-[rs:{rel}*1..{up_to}]->"
-            condition = f"all(r IN rs WHERE {valid()})"
+            condition = f"all(r IN rs WHERE {valid(window=bool(window))})"
             returned = "properties(last(rs)) AS edge, size(rs) AS depth"
         else:
             arrow = f"<-[r:{rel}]-" if inverse else f"-[r:{rel}]->"
-            condition = valid()
+            condition = valid(window=bool(window))
             returned = "properties(r) AS edge, 1 AS depth"
         rows = graph.cypher(
             f"MATCH (a:Entity:`{departure}`){arrow}(b:Entity:`{destination}`) "
             f"WHERE a.id IN $origins AND {condition} "
             f"RETURN DISTINCT a.id AS from, b AS node, {returned} ORDER BY depth, b.id",
-            origins=origins, at=at, proposal=proposal) if origins else []
+            origins=origins, at=at, proposal=proposal, window_start=window) if origins else []
         if hop["id"] in pin:
             rows = [l for l in rows if l["node"]["id"] in pin[hop["id"]]]
         result[hop["id"]] = rows

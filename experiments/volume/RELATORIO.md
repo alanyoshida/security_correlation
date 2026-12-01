@@ -142,6 +142,18 @@ O IP sem rede devolve 2.000 candidatos na escala de 1.000. O MCP corta pelo tama
 
 A carga monta tudo em memória antes de gravar: 1,7 GB de pico na escala de 1.000. Para volumes dez vezes maiores, a carga precisa ler e gravar por fonte, em fluxo.
 
+### Caminhos de ataque com o salto lateral (R17)
+
+Medido em 2026-12-01 na escala de 10, com `attack_paths_timing.py` (cinco chamadas, `data/results-lateral.json`). "Antes" é o padrão `CAMINHO-ATAQUE` sem o salto `lateral`, numa cópia da ontologia; "depois" é o padrão em vigor.
+
+| | Antes | Depois |
+|---|---|---|
+| Mediana | 0,19 s | 0,21 s |
+| Máximo | 0,86 s (a primeira chamada) | 0,36 s |
+| Caminhos | 5 | 6 (1 lateral) |
+
+O salto custa uma consulta a mais e quase nada de tempo. Os caminhos não crescem com as cópias porque o pote de ouro designa os recursos da cópia 0 pelo nome e pelo escopo.
+
 ## O que não foi medido
 
 - Consultas em paralelo: todas as medidas são de uma chamada por vez.

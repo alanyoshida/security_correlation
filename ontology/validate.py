@@ -18,7 +18,7 @@ except ImportError:  # run as a script: python3 ontology/validate.py
     import discovery  # noqa: F401
 
 from cogl import checks, language, model as ontology_model
-from cogl.checks import as_list, sides, validate_adapter, validate_pattern  # noqa: F401  (used by the project)
+from cogl.checks import as_list, duration, sides, validate_adapter, validate_pattern  # noqa: F401  (used by the project)
 
 ROOT = Path(__file__).resolve().parent
 

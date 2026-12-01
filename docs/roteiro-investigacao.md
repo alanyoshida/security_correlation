@@ -120,7 +120,7 @@ No grafo, a carga resume os fluxos em arestas `CONNECTS_TO`: uma por origem, des
 
 - **Exposição** é por onde a internet chega a um recurso. O grafo tem um único nó `internet`, e a aresta `EXPOSES` sai dele até uma porta de entrada (`EntryPoint`: load balancer, ingress, API gateway) ou direto até um recurso com IP público ou um bucket aberto. A aresta guarda a porta, o protocolo, a regra que abre a exposição e o período, como o `HAS_ADDRESS`. A porta de entrada leva ao recurso por `ROUTES_TO`.
 - **Pote de ouro** (`CrownJewel`) é o que a organização mais precisa proteger, como "Dados de cartão". Ele é declarado por pessoas no arquivo `ontology/crown_jewels.yaml`, com o motivo, o impacto e o dono, e muda só por proposta de edição. A carga liga cada um aos recursos que o guardam pela aresta `DESIGNATES`.
-- **Caminho de ataque** é a cadeia da internet até um pote de ouro: exposição, recurso, identidade dele, identidades que ela assume e o acesso final. Ele é **explorável** quando o recurso exposto, a imagem ou o código têm um achado aberto crítico ou com exploit público; sem isso, é só **potencial**. A **prioridade** (0 a 100) multiplica quatro fatores: exposição, explorabilidade, impacto do pote de ouro e nível de acesso. Ela ordena os caminhos e não mede risco.
+- **Caminho de ataque** é a cadeia da internet até um pote de ouro: exposição, recurso, identidade dele, identidades que ela assume e o acesso final. Ele é **explorável** quando o recurso exposto, a imagem ou o código têm um achado aberto crítico ou com exploit público; sem isso, é só **potencial**. Um caminho pode ter um **salto lateral**: do recurso exposto para outro recurso interno com que ele conversou na rede (uma conexão `CONNECTS_TO` vista nos últimos 30 dias), seguindo dali a identidade desse segundo recurso. A **prioridade** (0 a 100) multiplica cinco fatores: exposição, explorabilidade, impacto do pote de ouro, nível de acesso e salto lateral (1.0 sem salto; com salto, pelos achados do segundo recurso). Ela ordena os caminhos e não mede risco.
 
 ### Papéis
 
@@ -287,7 +287,7 @@ Precisa da chave da API (`ANTHROPIC_API_KEY`). Cada execução leva até 3 minut
 - **As hipóteses.** Cada uma tem técnica, confiança, evidência e próximo passo. Os IDs em verde apareceram nas respostas das ferramentas. Um ID marcado **não comprovado** foi citado pelo agente sem que nenhuma ferramenta o devolvesse: é o sinal de que o modelo inventou.
 - **O próximo passo.** Uma hipótese com padrão existente (como `T1071`) tem o botão **Rodar na travessia**, que abre a tela Travessia já preenchida. Uma hipótese sem padrão tem **Pedir padrão**.
 - **As lacunas.** Os saltos vazios, como `service`, aparecem como **falta de dados (calculada pelo portal)**. O que o agente achar que a ontologia não tem aparece como **falta de modelo (apontada pelo agente)**.
-- **Os caminhos de ataque pelo recurso do alerta**, calculados pelo portal: no cenário, os dois que passam pelo `api-checkout`, com a prioridade 80 até o `db-pagamentos` no topo. Os do bastion não entram, porque não passam pelo alerta. O passo 8 explica os caminhos.
+- **Os caminhos de ataque pelo recurso do alerta**, calculados pelo portal: no cenário, os três que passam pelo `api-checkout`, com a prioridade 80 até o `db-pagamentos` no topo e o caminho lateral pelo `api-antifraude` (24), marcado **lateral**. Os do bastion não entram, porque não passam pelo alerta. O passo 8 explica os caminhos.
 - **Abrir para salvar como caso** leva à Travessia com o padrão escolhido; o caso é salvo lá, no passo 9. A triagem sozinha não cria caso.
 
 Rode também sem a rede: o agente deve dizer que o IP é ambíguo, listar os dois candidatos e pedir a rede, sem escolher.
@@ -323,13 +323,14 @@ Salvar no editor cria uma proposta `edt-` pendente, com você como autor e a ori
 
 Na tela **Caminhos de ataque**, com o horário do alerta, clique em **Buscar caminhos**.
 
-**O que você deve ver:** 5 caminhos, todos até "Dados de cartão".
+**O que você deve ver:** 6 caminhos, todos até "Dados de cartão".
 
 | Prioridade | Caminho | Por quê |
 |---|---|---|
 | 80 | internet → `lb-api-checkout` → `api-checkout` → `api-checkout-role` → `db-pagamentos` | o código tem a RCE com exploit público (`ACH-SYNT-00001`) e a role escreve no banco |
 | 60 | o mesmo, até `comprovantes-pagamentos` | a role só lê o bucket |
 | 60 | internet → `comprovantes-pagamentos` | o bucket está aberto direto (o CSPM já aponta isso em `ACH-SYNT-00006`) |
+| 24 | internet → `lb-api-checkout` → `api-checkout` → `api-antifraude` → `api-antifraude-role` → `db-pagamentos` | **lateral**: às 03:10 o `api-checkout` falou com o `api-antifraude` na porta 8080 (`flow-0004`), e a role dele lê o banco. O `api-antifraude` não tem achado explorável, então o salto pesa 0.4 |
 | 11 | internet → `bastion-pagamentos` → `bastion-pagamentos-role` → `db-pagamentos` | IP público na porta 22, mas nenhum achado explorável: caminho **potencial** |
 | 11 | o mesmo, até `comprovantes-pagamentos` | idem |
 
@@ -337,10 +338,11 @@ Clique num caminho para ver cada passo, com a regra que abre a exposição (`sg-
 
 Confira também:
 
+- **O salto lateral:** clique no caminho de prioridade 24. O passo `CONNECTS_TO` mostra a porta 8080, 1 fluxo, 3120 bytes e o período em que a conexão foi vista (03:10:00 a 03:10:05). A conexão terminou antes do alerta das 03:12, mas conta porque o salto do padrão declara a janela `observed_within: P30D`. Troque o horário para `2026-12-21T03:12:00Z`: a conexão fica fora da janela e o caminho lateral some. O destino externo do C2 (`203.0.113.50`) também tem uma aresta `CONNECTS_TO`, mas nunca vira salto, porque o salto vai só de `Compute` para `Compute`.
 - **O tempo:** o `api-checkout` de desenvolvimento tinha um load balancer exposto até 15/11, e por isso nenhum caminho passa por ele no horário do alerta. Troque o horário para `2026-11-10T00:00:00Z`: o load balancer de desenvolvimento volta a aparecer na tela de travessia com o padrão `CAMINHO-ATAQUE`, mas sem caminho até um pote de ouro, porque o pote de ouro é o banco de produção.
 - **Um pote de ouro em teste:** no **Editor**, abra `crown_jewels.yaml` e declare `logs-centralizados` (escopo `plataforma-shared`) como pote de ouro. Salve: isso cria uma proposta `edt-` e não muda nada em vigor. Na tela **Propostas**, ponha a proposta em teste e volte aos caminhos escolhendo a proposta: aparece o caminho que passa pela `conciliacao-cross-role`, marcado **em teste**. Sem a proposta, ele some. Descarte o teste depois.
 
-Avalie se a ordem faz sentido para o seu time e se os pesos (`context/attack_paths.yaml`) precisam mudar.
+Avalie se a ordem faz sentido para o seu time e se os pesos (`context/attack_paths.yaml`) precisam mudar, inclusive os do salto lateral (0.9 com exploit público no segundo recurso, 0.7 com achado crítico, 0.4 sem achado) e a janela de 30 dias do padrão.
 
 ## 9. Salvar a investigação como caso
 

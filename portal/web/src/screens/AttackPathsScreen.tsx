@@ -8,15 +8,17 @@ type Step = { node: { id: string; type: string; name?: string; kind?: string }; 
 type Finding = { id: string; title?: string; severity?: string; public_exploit: boolean; target: string };
 export type AttackPath = {
   id: string; priority: number; potential: boolean; exposure: string; exploitability: string; access: string;
-  factors: { exposure: number; exploitability: number; impact: number; access: number };
+  factors: { exposure: number; exploitability: number; impact: number; access: number; lateral?: number };
   crown_jewel: { id: string; name: string; in_trial: boolean; impact: Record<string, string> };
   exploitable_by: Finding[]; steps: Step[];
+  lateral?: boolean; lateral_exploitability?: string | null; lateral_exploitable_by?: Finding[];
 };
 type Jewel = { id: string; name: string; reason: string; owner?: string; impact: Record<string, string>; targets: string[];
   missing: Record<string, string>[]; in_trial: boolean };
 type Result = { paths: AttackPath[]; total: number; omitted: number; crown_jewels: Jewel[] };
 
-const FACTOR_NAMES: Record<string, string> = { exposure: "exposição", exploitability: "explorabilidade", impact: "impacto", access: "acesso" };
+const FACTOR_NAMES: Record<string, string> = { exposure: "exposição", exploitability: "explorabilidade", impact: "impacto", access: "acesso",
+  lateral: "salto lateral" };
 const LEVEL: Record<string, string> = { high: "alto", medium: "médio", low: "baixo" };
 const IMPACT: Record<string, string> = { confidentiality: "confidencialidade", integrity: "integridade", availability: "disponibilidade" };
 
@@ -34,6 +36,7 @@ export function PathDetail({ path }: { path: AttackPath }) {
         Prioridade <strong>{path.priority}</strong> ={" "}
         {Object.entries(path.factors).map(([k, v]) => `${FACTOR_NAMES[k]} ${v}`).join(" × ")} × 100
         {path.potential && <> · <span className="badge warn">potencial: nenhum achado explorável conhecido</span></>}
+        {path.lateral && <> · <span className="badge accent">lateral</span> o atacante pula do recurso exposto para outro com que ele conversou na rede</>}
       </p>
       <ol className="small">
         {path.steps.map((s, i) => (
@@ -41,6 +44,8 @@ export function PathDetail({ path }: { path: AttackPath }) {
             <strong>{s.node.name ?? s.node.id}</strong> <span className="muted">({s.node.type}{s.node.kind ? `, ${s.node.kind}` : ""})</span>
             {s.edge && <span className="muted"> · por <code>{s.edge.relationship}</code>
               {s.edge.port && ` porta ${s.edge.port}/${s.edge.protocol ?? ""}`}
+              {s.edge.relationship === "CONNECTS_TO" && s.edge.flows != null && ` · ${s.edge.flows} fluxo(s), ${s.edge.bytes ?? 0} bytes`}
+              {s.edge.relationship === "CONNECTS_TO" && ` · visto de ${s.edge.since} a ${s.edge.until ?? "agora"}`}
               {s.edge.opened_by && ` aberta por ${s.edge.opened_by}`}
               {s.edge.level && ` · acesso ${s.edge.level}`}
               {s.edge.source && ` · fonte ${s.edge.source}`}</span>}
@@ -51,6 +56,15 @@ export function PathDetail({ path }: { path: AttackPath }) {
           <h4>Por que é explorável</h4>
           <ul className="small">{path.exploitable_by.map((f) => (
             <li key={f.id}><code>{f.id}</code> · {f.severity}{f.public_exploit && <span className="badge bad">exploit público</span>} · {f.title} <span className="muted">({f.target})</span></li>))}</ul>
+        </>
+      )}
+      {path.lateral && (
+        <>
+          <h4>Segundo recurso (salto lateral)</h4>
+          {path.lateral_exploitable_by?.length
+            ? <ul className="small">{path.lateral_exploitable_by.map((f) => (
+                <li key={f.id}><code>{f.id}</code> · {f.severity}{f.public_exploit && <span className="badge bad">exploit público</span>} · {f.title} <span className="muted">({f.target})</span></li>))}</ul>
+            : <p className="small muted">Nenhum achado explorável conhecido no segundo recurso, na imagem ou no código dele: o salto pesa {path.factors.lateral}.</p>}
         </>
       )}
       <GraphView nodes={nodes} edges={edges} layout="breadthfirst" height={320} />
@@ -102,7 +116,7 @@ export function AttackPathsScreen() {
                 {result.paths.map((p) => (
                   <tr key={p.id} className={p.id === selected ? "clickable selected" : "clickable"} onClick={() => setSelected(p.id)}>
                     <td><span className={p.potential ? "badge" : p.priority >= 60 ? "badge bad" : "badge warn"}>{p.priority}</span></td>
-                    <td className="small">{chain(p)}</td>
+                    <td className="small">{p.lateral && <><span className="badge accent" data-testid="lateral-badge">lateral</span>{" "}</>}{chain(p)}</td>
                     <td>{p.crown_jewel.name}{p.crown_jewel.in_trial && <span className="badge accent">em teste</span>}</td>
                     <td className="small">{p.exploitable_by.length ? p.exploitable_by.map((f) => f.id).join(", ") : p.potential ? "nenhum (potencial)" : "acesso direto"}</td>
                   </tr>))}

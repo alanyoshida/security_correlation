@@ -147,15 +147,27 @@ class Screens(unittest.TestCase):
         page.goto(f"{WEB}/#attack-paths")
         page.wait_for_selector("[data-testid=paths] tbody tr", timeout=30000)
         rows = page.locator("[data-testid=paths] tbody tr")
-        self.assertEqual(rows.count(), 5)
+        self.assertEqual(rows.count(), 6)
         self.assertIn("lb-api-checkout", rows.first.inner_text())
         self.assertIn("80", rows.first.inner_text())
         detail = page.inner_text("[data-testid=path-detail]")
         for expected in ("exploit público", "ACH-SYNT-00001", "sg-0a1b-checkout-443", "acesso write"):
             self.assertIn(expected, detail)
         self.assertIn("Dados de cartão", page.inner_text("[data-testid=jewel]"))
-        rows.nth(3).click()
+        rows.nth(4).click()
         self.assertIn("potencial", page.inner_text("[data-testid=path-detail]"))
+        # lateral-movement 3.2: the lateral path, with its badge, the connection and the fifth factor.
+        lateral = rows.nth(3)
+        self.assertEqual(lateral.locator("[data-testid=lateral-badge]").count(), 1)
+        self.assertIn("api-checkout → api-antifraude", lateral.inner_text())
+        self.assertEqual(page.locator("[data-testid=paths] [data-testid=lateral-badge]").count(), 1)
+        lateral.click()
+        detail = page.inner_text("[data-testid=path-detail]")
+        for expected in ("Prioridade 24", "salto lateral 0.4", "CONNECTS_TO porta 8080/tcp", "1 fluxo(s), 3120 bytes",
+                         "visto de 2026-11-20T03:10:00Z a 2026-11-20T03:10:05Z", "Segundo recurso (salto lateral)"):
+            self.assertIn(expected, detail)
+        self.shot(page, "attack-paths-lateral")
+        rows.first.click()
         self.shot(page, "attack-paths")
 
     # investigation-agent 5.4: the session is scripted (no model); the expansions hit the real API.
@@ -388,11 +400,16 @@ class Screens(unittest.TestCase):
                              "alert": {"type": "NetworkAddress", "value": "10.20.3.17", "at": "2026-11-20T03:12:00Z",
                                        "network": "vpc-pagamentos-prod", "scope": None}, "description": "",
                              "report": {"context": "## Recurso\n**api-checkout**", "unverified_count": 1,
-                                        "attack_paths": {"total": 1, "omitted": 0, "paths": [{
+                                        "attack_paths": {"total": 2, "omitted": 0, "paths": [{
                                             "priority": 80, "potential": False, "crown_jewel": "Dados de cartão",
                                             "factors": {}, "exploitable_by": [{"id": "ACH-SYNT-00001", "public_exploit": True}],
                                             "steps": [{"id": "internet", "name": "internet", "type": "Internet"},
-                                                      {"id": "lb", "name": "lb-api-checkout", "type": "EntryPoint"}]}]},
+                                                      {"id": "lb", "name": "lb-api-checkout", "type": "EntryPoint"}]}, {
+                                            "priority": 24, "potential": False, "lateral": True,
+                                            "crown_jewel": "Dados de cartão", "factors": {}, "exploitable_by": [],
+                                            "steps": [{"id": "app", "name": "api-checkout", "type": "Workload"},
+                                                      {"id": "peer", "name": "api-antifraude", "type": "Workload",
+                                                       "via": "CONNECTS_TO", "port": "8080"}]}]},
                                         "gaps": [
                                  {"kind": "data", "hop": "service", "description": "empty", "source": "server"}],
                                  "hypotheses": [
@@ -408,8 +425,10 @@ class Screens(unittest.TestCase):
         text = report.inner_text()
         for expected in ("api-checkout", "FND-X · não comprovado", "sem evidência", "Rodar T1071 na travessia",
                          "T1567 não existe", "falta de dados", "calculada pelo portal",
-                         "internet → lb-api-checkout · Dados de cartão", "Ver na tela de caminhos de ataque"):
+                         "internet → lb-api-checkout · Dados de cartão", "Ver na tela de caminhos de ataque",
+                         "lateral api-checkout → api-antifraude"):
             self.assertIn(expected, text)
+        self.assertEqual(page.locator("[data-testid=triage-paths] [data-testid=lateral-badge]").count(), 1)
         self.assertEqual(page.locator("[data-testid=triage-report] h2").count(), 1)  # markdown rendered
         self.shot(page, "triage")
         page.click("[data-testid=ask-pattern]")

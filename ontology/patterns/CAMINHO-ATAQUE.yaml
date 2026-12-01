@@ -1,7 +1,8 @@
 # Attack paths: from the internet to the crown jewels
 #
 # Not an ATT&CK technique. It walks from the internet node through what is exposed,
-# what runs there and the identity it acts as, to what that identity reaches.
+# what runs there and the identity it acts as, to what that identity reaches. One lateral step
+# (a connection seen from the exposed compute to another internal compute) may come in between.
 # context/attack_paths.py rebuilds each chain from this traversal, keeps the ones
 # that end at a resource designated in crown_jewels.yaml, marks the exploitable
 # steps from the findings and gives each path a priority.
@@ -42,15 +43,28 @@ hops:
     relationship: ROUTES_TO
     to: Compute
     question: Para quais workloads ou máquinas cada porta de entrada envia o tráfego?
+  # --- One lateral step ---------------------------------------------------
+  # A connection is an observation, not a state: the flow of 03:10 ended before the alert. The
+  # window makes it count when it was seen in the 30 days before the asked time (flow log retention).
+  - id: lateral
+    starts_from:
+      - exposed_compute
+      - routed
+    from: Compute
+    relationship: CONNECTS_TO
+    to: Compute
+    observed_within: P30D
+    question: Com quais outros recursos internos o recurso exposto conversou na rede?
   # --- What runs there ----------------------------------------------------
   - id: image
     starts_from:
       - exposed_compute
       - routed
+      - lateral
     from: Compute
     relationship: RUNS_IMAGE
     to: Image
-    question: Qual imagem roda no recurso exposto?
+    question: Qual imagem roda no recurso exposto, ou no recurso do salto lateral?
   - id: repository
     starts_from: image
     from: Image
@@ -62,10 +76,11 @@ hops:
     starts_from:
       - exposed_compute
       - routed
+      - lateral
     from: Compute
     relationship: USES_IDENTITY
     to: Identity
-    question: Com qual identidade o recurso exposto age?
+    question: Com qual identidade o recurso exposto, ou o do salto lateral, age?
   - id: assumable
     starts_from: identity
     from: Identity
@@ -83,7 +98,7 @@ hops:
     question: O que essas identidades alcançam?
 facts:
   # What makes a step exploitable: findings on the exposed compute, its image and its code,
-  # and on the data exposed directly.
+  # on the resource of the lateral step, and on the data exposed directly.
   - id: exposed_compute_findings
     target: exposed_compute
     from: Finding
@@ -91,6 +106,11 @@ facts:
     to: Resource
   - id: routed_findings
     target: routed
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: lateral_findings
+    target: lateral
     from: Finding
     relationship: AFFECTS
     to: Resource

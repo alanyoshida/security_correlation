@@ -81,6 +81,14 @@ $defs:
         description: Maximum depth when the relationship repeats.
         type: integer
         minimum: 1
+      observed_within:
+        description: >-
+          Observation window, as an ISO 8601 duration in days, hours and minutes (P30D, PT12H).
+          The edge counts when it was seen in the window that ends at the asked time
+          (since at or before that time, until after its start), not only when it is in force
+          at that exact time. For relationships that record observations, such as CONNECTS_TO.
+        type: string
+        pattern: '^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?)?$'
       question:
         description: The question the hop answers, in words.
         type: string

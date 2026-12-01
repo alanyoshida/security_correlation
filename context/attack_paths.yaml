@@ -1,6 +1,6 @@
 # Weights of the attack path priority (context/attack_paths.py).
 #
-# priority = round(100 x exposure x exploitability x impact x access), each factor from 0 to 1.
+# priority = round(100 x exposure x exploitability x impact x access x lateral), each factor from 0 to 1.
 # It orders the paths; it is not a measure of risk. Changing a weight changes every priority,
 # so the walkthrough and the tests name the expected values.
 
@@ -27,3 +27,9 @@ access:                   # the level of the last ACCESSES edge
   write: 0.8
   read: 0.6
   data: 0.6               # a data store open directly counts as read
+
+lateral:                  # a lateral step: the worst open finding on the second compute, its image or its code
+  direct: 1.0             # no lateral step: the priorities of the direct paths do not change
+  public_exploit: 0.9
+  critical: 0.7
+  none: 0.4               # the second compute has no known exploitable finding

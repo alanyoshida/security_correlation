@@ -459,6 +459,12 @@ pattern:
     origin: cogl
     example: |
       name: Application layer protocol
+  observed_within:
+    origin: cogl
+    example: |
+      hops:
+        - {id: lateral, starts_from: routed, from: Compute, relationship: CONNECTS_TO, to: Compute,
+           observed_within: P30D}
   question:
     origin: cogl
     example: |

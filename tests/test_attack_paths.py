@@ -57,6 +57,38 @@ class Units(unittest.TestCase):
         self.assertEqual(chains[("vm", "db")]["exposure"], "public_ip")
         self.assertEqual((chains[(None, "bucket")]["exposure"], chains[(None, "bucket")]["access"]), ("data", "data"))
 
+    def test_lateral_factor_keeps_the_direct_priorities(self):
+        w = ap.weights()
+        self.assertEqual(w["lateral"], {"direct": 1.0, "public_exploit": 0.9, "critical": 0.7, "none": 0.4})
+        self.assertEqual([ap.score(w, *args)[0] for args in (
+            ("load_balancer", "public_exploit", "high", "write"), ("data", "data", "high", "data"),
+            ("load_balancer", "public_exploit", "high", "read"), ("public_ip", "none", "high", "read"))],
+            [80, 60, 60, 11])
+        value, factors = ap.score(w, "load_balancer", "public_exploit", "high", "read", "none")
+        self.assertEqual((value, factors["lateral"]), (24, 0.4))
+
+    def test_lateral_chain_follows_the_second_compute(self):
+        traversal = {
+            "entry": [row("internet", "lb", "EntryPoint", kind="load_balancer")],
+            "routed": [row("lb", "app", "Workload")],
+            "lateral": [row("app", "peer", "Workload", {"source": "vpc_flow", "port": "8080", "flows": 1, "bytes": 3120,
+                                                         "since": "s", "until": "u"}),
+                        row("app", "app", "Workload")],  # a compute that talks to itself is no hop
+            "image": [row("app", "img", "Image"), row("peer", "img-p", "Image")],
+            "repository": [row("img-p", "repo-p", "Repository")],
+            "identity": [row("app", "role-a", "WorkloadIdentity"), row("peer", "role-p", "WorkloadIdentity")],
+            "reach": [row("role-a", "db", "Database", {"level": "write"}), row("role-p", "db", "Database", {"level": "read"})],
+        }
+        chains = ap.rebuild(traversal)
+        self.assertEqual(len(chains), 2)
+        direct, lateral = sorted(chains, key=lambda c: bool(c["lateral"]))
+        self.assertIsNone(direct["lateral"])
+        self.assertEqual([n["id"] for n, _ in lateral["steps"]], ["lb", "app", "peer", "role-p", "db"])
+        self.assertEqual(lateral["steps"][2][1], {"relationship": "CONNECTS_TO", "source": "vpc_flow", "since": "s",
+                                                  "until": "u", "port": "8080", "flows": 1, "bytes": 3120})
+        self.assertEqual((lateral["compute"], lateral["exploit_targets"], lateral["access"]), ("app", ["app", "img"], "read"))
+        self.assertEqual(lateral["lateral"], {"compute": "peer", "exploit_targets": ["peer", "img-p", "repo-p"]})
+
     def test_exploitable_findings(self):
         by_target = {"repo": [{"context": {"id": "F1", "public_exploit": True}, "vulnerability": {"severity": "high"}},
                               {"context": {"id": "F2"}, "vulnerability": {"severity": "medium"}}],
@@ -120,12 +152,14 @@ class OnTheData(unittest.TestCase):
 
     # 3.3
     def test_paths_match_the_answer_key(self):
-        got = [(p["priority"], p["steps"][-1]["node"]["id"],
-                next((s["node"]["id"] for s in p["steps"] if s["node"]["type"] in
-                      ("Workload", "VirtualMachine", "Function")), None),
-                sorted(f["id"] for f in p["exploitable_by"])) for p in self.result["paths"]]
-        expected = [(p["score"], p["target"], p["compute"], p["exploitable_by"]) for p in self.c["attack_paths"]]
-        key = lambda p: (-p[0], p[1], p[2] or "")
+        computes = lambda p: [s["node"]["id"] for s in p["steps"] if s["node"]["type"] in
+                              ("Workload", "VirtualMachine", "Function")] + [None, None]
+        got = [(p["priority"], p["steps"][-1]["node"]["id"], computes(p)[0], computes(p)[1] if p["lateral"] else None,
+                sorted(f["id"] for f in p["exploitable_by"]), sorted(f["id"] for f in p["lateral_exploitable_by"]))
+               for p in self.result["paths"]]
+        expected = [(p["score"], p["target"], p["compute"], p["lateral"], p["exploitable_by"], p["lateral_exploitable_by"])
+                    for p in self.c["attack_paths"]]
+        key = lambda p: (-p[0], p[1], p[2] or "", p[3] or "")
         self.assertEqual(sorted(got, key=key), sorted(expected, key=key))
         self.assertEqual([p[0] for p in got], sorted((p[0] for p in got), reverse=True))
         top = self.result["paths"][0]
@@ -135,6 +169,50 @@ class OnTheData(unittest.TestCase):
         self.assertTrue(top["exploitable_by"][0]["public_exploit"])
         self.assertEqual(top["steps"][1]["edge"]["opened_by"], "sg-0a1b-checkout-443")
 
+    # lateral-movement 2.4
+    def test_lateral_path_of_the_scenario(self):
+        lateral = [p for p in self.result["paths"] if p["lateral"]]
+        self.assertEqual(len(lateral), 1)
+        p = lateral[0]
+        self.assertEqual([s["node"].get("name") for s in p["steps"]],
+                         ["internet", "lb-api-checkout", "api-checkout", "api-antifraude", "api-antifraude-role",
+                          "db-pagamentos"])
+        edge = p["steps"][3]["edge"]
+        self.assertEqual((edge["relationship"], edge["port"], edge["flows"], edge["since"], edge["until"]),
+                         ("CONNECTS_TO", "8080", 1, "2026-11-20T03:10:00Z", "2026-11-20T03:10:05Z"))
+        self.assertEqual((p["priority"], p["factors"]["lateral"], p["lateral_exploitability"], p["lateral_exploitable_by"]),
+                         (24, 0.4, "none", []))
+        self.assertEqual(p["exploitable_by"][0]["id"], "ACH-SYNT-00001")
+        self.assertFalse(p["potential"])
+        self.assertEqual(sorted((q["priority"] for q in self.result["paths"] if not q["lateral"]), reverse=True),
+                         [80, 60, 60, 11, 11])
+        self.assertTrue(all(q["factors"]["lateral"] == 1.0 for q in self.result["paths"] if not q["lateral"]))
+
+    def test_external_destination_is_no_hop(self):
+        # The scenario IP also talks to the C2 (an ExternalEndpoint): that edge exists but never becomes a step.
+        c2 = self.graph.cypher("MATCH (:Entity)-[r:CONNECTS_TO]->(e:Entity:ExternalEndpoint) RETURN count(r) AS n")[0]["n"]
+        self.assertGreater(c2, 0)
+        self.assertFalse(any(s["node"]["type"] == "ExternalEndpoint" for p in self.result["paths"] for s in p["steps"]))
+
+    def test_lateral_path_leaves_the_window(self):
+        later = ap.attack_paths(self.graph, self.facts, "2026-12-21T03:12:00Z")
+        self.assertFalse(any(p["lateral"] for p in later["paths"]))
+        self.assertTrue(later["paths"])
+
+    def test_traverse_window(self):
+        from context import tools
+        hop = {"id": "peer", "starts_from": "start", "from": "Compute", "relationship": "CONNECTS_TO", "to": "Compute"}
+        start = [self.c["expected"]["resource"]]
+        names = lambda h, at: [r["node"]["name"] for r in tools.traverse(self.graph, {"hops": [h]}, start, at)["peer"]]
+        # Without a window the connection that ended at 03:10:05 is not in force at 03:12.
+        self.assertEqual(names(hop, self.c["at"]), [])
+        windowed = {**hop, "observed_within": "P30D"}
+        self.assertEqual(names(windowed, self.c["at"]), ["api-antifraude"])
+        self.assertEqual(names({**hop, "observed_within": "PT1M"}, self.c["at"]), [])
+        self.assertEqual(names(windowed, "2026-11-20T03:09:00Z"), [])  # before it was first seen
+        self.assertEqual(names(windowed, "2026-12-21T03:12:00Z"), [])  # ended before the window
+        self.assertEqual(tools.window_start("2026-11-20T03:12:00Z", "P30D"), "2026-10-21T03:12:00Z")
+
     def test_potential_and_closed(self):
         bastion = [p for p in self.result["paths"] if p["exposure"] == "public_ip"]
         self.assertTrue(bastion and all(p["potential"] and p["priority"] == 11 for p in bastion))
@@ -143,11 +221,11 @@ class OnTheData(unittest.TestCase):
 
     def test_filters_and_limit(self):
         one = ap.attack_paths(self.graph, self.facts, self.c["at"], limit=1)
-        self.assertEqual((len(one["paths"]), one["total"], one["omitted"]), (1, 5, 4))
+        self.assertEqual((len(one["paths"]), one["total"], one["omitted"]), (1, 6, 5))
         none = ap.attack_paths(self.graph, self.facts, self.c["at"], crown_jewel="outro")
         self.assertEqual(none["total"], 0)
         through = ap.attack_paths(self.graph, self.facts, self.c["at"], through=[self.c["expected"]["resource"]])
-        self.assertEqual(through["total"], 2)
+        self.assertEqual(through["total"], 3)
 
     def test_crown_jewel_under_trial(self):
         tmp = Path(tempfile.mkdtemp()) / "ontology"
@@ -163,7 +241,7 @@ class OnTheData(unittest.TestCase):
             self.assertTrue(logs)
             self.assertTrue(all(p["crown_jewel"]["in_trial"] for p in logs))
             self.assertIn("conciliacao-cross-role", [s["node"].get("name") for s in logs[0]["steps"]])
-            self.assertEqual(self.result["total"], 5)
+            self.assertEqual(self.result["total"], 6)
         finally:
             shutil.rmtree(tmp.parent, ignore_errors=True)
 
@@ -193,16 +271,16 @@ class Endpoint(unittest.TestCase):
         r = self.get()
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
-        self.assertEqual([p["priority"] for p in body["paths"]], [80, 60, 60, 11, 11])
+        self.assertEqual([p["priority"] for p in body["paths"]], [80, 60, 60, 24, 11, 11])
         self.assertEqual(body["crown_jewels"][0]["name"], "Dados de cartão")
         self.assertIn("exposure", body["weights"])
         self.assertEqual(self.get(role=None).status_code, 401)
 
     def test_filter_and_limit(self):
         self.assertEqual(self.get(crown_jewel="outro").json()["total"], 0)
-        self.assertEqual(self.get(crown_jewel="dados-de-cartao").json()["total"], 5)
+        self.assertEqual(self.get(crown_jewel="dados-de-cartao").json()["total"], 6)
         one = self.get(limit=1).json()
-        self.assertEqual((len(one["paths"]), one["total"], one["omitted"]), (1, 5, 4))
+        self.assertEqual((len(one["paths"]), one["total"], one["omitted"]), (1, 6, 5))
         self.assertEqual(self.get(crown_jewel="../x").status_code, 422)
 
     def test_crown_jewel_in_an_edit_under_trial(self):

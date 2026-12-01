@@ -118,7 +118,9 @@ TRIAGE_SPECS = [
         "description": ("Returns the attack paths from the internet to the crown jewels (what the organization most "
                         "needs to protect) that pass through any of the given entity IDs, at the given time, ordered "
                         "by priority. Each path lists its steps, the findings that make it exploitable and the "
-                        "factors of its priority. Use it to say whether the alert's resource or identity is on a "
+                        "factors of its priority. A path marked lateral goes from the exposed resource to another "
+                        "internal resource it talked to on the network (a CONNECTS_TO step, with the port) and follows "
+                        "that resource's identity. Use it to say whether the alert's resource or identity is on a "
                         "path to a crown jewel."),
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["entity_ids", "at"],
@@ -555,15 +557,19 @@ class Toolbox:
 
 def compact_path(p):
     """An attack path as the agent and the triage report see it."""
-    return {"priority": p["priority"], "potential": p["potential"], "factors": p["factors"],
-            "crown_jewel": p["crown_jewel"]["name"],
+    return {"priority": p["priority"], "potential": p["potential"], "lateral": p.get("lateral", False),
+            "factors": p["factors"], "crown_jewel": p["crown_jewel"]["name"],
             "steps": [{"id": s["node"]["id"], "name": s["node"].get("name"), "type": s["node"]["type"],
                        **({"via": s["edge"]["relationship"]} if s["edge"] else {}),
                        **({"opened_by": s["edge"]["opened_by"]} if s["edge"] and s["edge"].get("opened_by") else {}),
-                       **({"level": s["edge"]["level"]} if s["edge"] and s["edge"].get("level") else {})}
+                       **({"level": s["edge"]["level"]} if s["edge"] and s["edge"].get("level") else {}),
+                       **({"port": s["edge"]["port"]} if s["edge"] and s["edge"]["relationship"] == "CONNECTS_TO"
+                          and s["edge"].get("port") else {})}
                       for s in p["steps"]],
             "exploitable_by": [{"id": f["id"], "severity": f["severity"], "public_exploit": f["public_exploit"]}
-                               for f in p["exploitable_by"]]}
+                               for f in p["exploitable_by"]],
+            **({"lateral_exploitable_by": [{"id": f["id"], "severity": f["severity"], "public_exploit": f["public_exploit"]}
+                                           for f in p["lateral_exploitable_by"]]} if p.get("lateral") else {})}
 
 
 def summary(d):

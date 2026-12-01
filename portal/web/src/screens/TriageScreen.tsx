@@ -15,8 +15,8 @@ type Call = { round: number; name: string; input: any; is_error: boolean };
 type RunBase = { run: string; status: "complete" | "incomplete"; stop: string; model: string; rounds: number; seconds: number;
   usage: { input_tokens: number; output_tokens: number }; answer: string | null; tool_calls: Call[]; at?: string; person?: string };
 type Alert = { type: string; value: string; at: string | null; network: string | null; scope: string | null };
-type CompactPath = { priority: number; potential: boolean; crown_jewel: string; factors: Record<string, number>;
-  steps: { id: string; name?: string; type: string; via?: string }[]; exploitable_by: { id: string; public_exploit: boolean }[] };
+type CompactPath = { priority: number; potential: boolean; lateral?: boolean; crown_jewel: string; factors: Record<string, number>;
+  steps: { id: string; name?: string; type: string; via?: string; port?: string }[]; exploitable_by: { id: string; public_exploit: boolean }[] };
 type TriageRun = RunBase & { alert: Alert; description: string; pattern: string;
   report: { context: string; hypotheses: Hypothesis[]; gaps: Gap[]; unverified_count: number;
     attack_paths?: { total: number; omitted: number; paths: CompactPath[]; unavailable?: boolean } } | null };
@@ -175,6 +175,7 @@ function Triage({ status, onAskPattern }: { status: any; onAskPattern: (run: str
                     : <ul className="small">{report.attack_paths.paths.map((p, i) => (
                         <li key={i}>
                           <span className={p.potential ? "badge" : "badge bad"}>{p.priority}</span>{" "}
+                          {p.lateral && <><span className="badge accent" data-testid="lateral-badge">lateral</span>{" "}</>}
                           {p.steps.map((s) => s.name ?? s.id).join(" → ")} · <strong>{p.crown_jewel}</strong>
                           {p.exploitable_by.length > 0 && <span className="muted"> · explorável por {p.exploitable_by.map((f) => f.id).join(", ")}</span>}
                           {p.potential && <span className="muted"> · potencial</span>}

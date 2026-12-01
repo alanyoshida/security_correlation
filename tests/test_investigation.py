@@ -395,7 +395,7 @@ class Delegation(SessionHarness):
             text="esse IP é um problema?")
         d = out["delegations"][0]
         self.assertEqual((d["specialist"], d["status"], d["pattern"]), ("triage", "complete", "TRIAGEM-IP"))
-        self.assertEqual([p["priority"] for p in d["report"]["attack_paths"]["paths"]], [80, 60])
+        self.assertEqual([p["priority"] for p in d["report"]["attack_paths"]["paths"]], [80, 60, 24])
         self.assertEqual(out["answer"]["unverified_ids"], ["FND-SO-NO-TEXTO"])
         self.assertEqual(out["usage"]["input_tokens"], 100 * 5)  # the agent's 2 calls and the specialist's 3
         self.assertTrue(self.app.state.results.find(kind="triage", run=d["run"]))

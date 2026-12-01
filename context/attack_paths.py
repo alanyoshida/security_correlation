@@ -10,7 +10,10 @@ edit proposal and is tested by cases like the other patterns. This module:
      or internet -EXPOSES-> data store, in one step;
   3. keeps the chains that end at a resource designated by a crown jewel of the ontology in use
      (crown_jewels.yaml of the folder, so a declaration under trial counts without writing anything);
-  4. marks the exposed compute exploitable from the open findings on it, its image and its code;
+     with, optionally, one lateral step: compute -CONNECTS_TO-> compute seen in the window of the
+     pattern, after which the identity of the second compute is followed;
+  4. marks the exposed compute exploitable from the open findings on it, its image and its code
+     (and the second compute of a lateral step, for the lateral factor);
   5. gives each path a priority from the weights in attack_paths.yaml, with the factors.
 
 Read only. The list is cut at a limit, with the total.
@@ -39,7 +42,8 @@ def node_view(node):
 
 
 def edge_view(relationship, edge):
-    keep = ("source", "since", "until", "port", "protocol", "opened_by", "level", "load_state", "proposal")
+    keep = ("source", "since", "until", "port", "protocol", "opened_by", "level", "flows", "bytes", "load_state",
+            "proposal")
     return {"relationship": relationship, **{k: edge[k] for k in keep if edge and edge.get(k) is not None}}
 
 
@@ -56,9 +60,9 @@ def exploitable_findings(found_by_target, targets):
     return sorted(out, key=lambda f: (not f["public_exploit"], f["severity"] != "critical", f["id"]))
 
 
-def score(w, exposure, exploit, impact, access):
+def score(w, exposure, exploit, impact, access, lateral="direct"):
     factors = {"exposure": w["exposure"][exposure], "exploitability": w["exploitability"][exploit],
-               "impact": w["impact"][impact], "access": w["access"][access]}
+               "impact": w["impact"][impact], "access": w["access"][access], "lateral": w["lateral"][lateral]}
     value = 100
     for f in factors.values():
         value *= f
@@ -92,7 +96,7 @@ def rebuild(traversal):
     """Chains from the traversal rows, before the crown jewels and the facts are looked at."""
     rows = lambda hop: traversal.get(hop, [])
     by_from = {}
-    for hop in ("routed", "image", "repository", "identity", "assumable", "reach"):
+    for hop in ("routed", "lateral", "image", "repository", "identity", "assumable", "reach"):
         for r in rows(hop):
             by_from.setdefault((hop, r["from"]), []).append(r)
 
@@ -104,24 +108,34 @@ def rebuild(traversal):
     for c in rows("exposed_compute"):
         starts.append(([(c["node"], edge_view("EXPOSES", c["edge"]))], "public_ip", c["node"]["id"]))
 
+    def what_runs(compute):
+        image = [r["node"]["id"] for r in by_from.get(("image", compute), [])]
+        return [compute, *image, *(r["node"]["id"] for i in image for r in by_from.get(("repository", i), []))]
+
     chains = []
     for steps, exposure, compute in starts:
-        image = [r["node"]["id"] for r in by_from.get(("image", compute), [])]
-        code = [r["node"]["id"] for i in image for r in by_from.get(("repository", i), [])]
-        for u in by_from.get(("identity", compute), []):
-            identity = u["node"]["id"]
-            via = [([], identity)] + [([(a["node"], {**edge_view("CAN_ASSUME", a["edge"]), "depth": a.get("depth", 1)})],
-                                       a["node"]["id"]) for a in by_from.get(("assumable", identity), [])]
-            for assumed, last in via:
-                for acc in by_from.get(("reach", last), []):
-                    chains.append({
-                        "steps": steps + [(u["node"], edge_view("USES_IDENTITY", u["edge"]))] + assumed
-                                 + [(acc["node"], edge_view("ACCESSES", acc["edge"]))],
-                        "exposure": exposure, "compute": compute, "exploit_targets": [compute, *image, *code],
-                        "target": acc["node"]["id"], "access": (acc["edge"] or {}).get("level") or "read"})
+        # Direct, and with one lateral step to another compute the exposed one talked to (never itself).
+        variants = [(steps, compute, None)] + [
+            (steps + [(c["node"], edge_view("CONNECTS_TO", c["edge"]))], c["node"]["id"],
+             {"compute": c["node"]["id"], "exploit_targets": what_runs(c["node"]["id"])})
+            for c in by_from.get(("lateral", compute), []) if c["node"]["id"] != compute]
+        for before, acting, lateral in variants:
+            for u in by_from.get(("identity", acting), []):
+                identity = u["node"]["id"]
+                via = [([], identity)] + [
+                    ([(a["node"], {**edge_view("CAN_ASSUME", a["edge"]), "depth": a.get("depth", 1)})], a["node"]["id"])
+                    for a in by_from.get(("assumable", identity), [])]
+                for assumed, last in via:
+                    for acc in by_from.get(("reach", last), []):
+                        chains.append({
+                            "steps": before + [(u["node"], edge_view("USES_IDENTITY", u["edge"]))] + assumed
+                                     + [(acc["node"], edge_view("ACCESSES", acc["edge"]))],
+                            "exposure": exposure, "compute": compute, "exploit_targets": what_runs(compute),
+                            "lateral": lateral, "target": acc["node"]["id"],
+                            "access": (acc["edge"] or {}).get("level") or "read"})
     for d in rows("exposed_data"):
         chains.append({"steps": [(d["node"], edge_view("EXPOSES", d["edge"]))], "exposure": "data", "compute": None,
-                       "exploit_targets": [], "target": d["node"]["id"], "access": "data"})
+                       "exploit_targets": [], "lateral": None, "target": d["node"]["id"], "access": "data"})
     return chains
 
 
@@ -163,7 +177,12 @@ def attack_paths(graph, facts, at=None, proposal=None, ontology=None, crown_jewe
                 exploit = "public_exploit"
             else:
                 exploit = "critical" if findings else "none"
-            priority, factors = score(w, chain["exposure"], exploit, highest_impact(jewel), chain["access"])
+            lateral_findings, lateral = [], "direct"
+            if chain["lateral"]:
+                lateral_findings = exploitable_findings(by_target, chain["lateral"]["exploit_targets"])
+                lateral = ("public_exploit" if any(f["public_exploit"] for f in lateral_findings)
+                           else "critical" if lateral_findings else "none")
+            priority, factors = score(w, chain["exposure"], exploit, highest_impact(jewel), chain["access"], lateral)
             steps = [{"node": internet, "edge": None}] + [{"node": node_view(n), "edge": e} for n, e in chain["steps"]]
             ids = [s["node"]["id"] for s in steps]
             if through and not set(through) & set(ids):
@@ -172,6 +191,8 @@ def attack_paths(graph, facts, at=None, proposal=None, ontology=None, crown_jewe
                 "id": "|".join(ids) + f"|{jewel['id']}", "priority": priority, "factors": factors,
                 "exposure": chain["exposure"], "exploitability": exploit,
                 "potential": exploit == "none", "exploitable_by": findings,
+                "lateral": bool(chain["lateral"]), "lateral_exploitability": None if lateral == "direct" else lateral,
+                "lateral_exploitable_by": lateral_findings,
                 "crown_jewel": {k: jewel[k] for k in ("id", "name", "impact", "in_trial")},
                 "access": chain["access"], "steps": steps})
     paths.sort(key=lambda p: (-p["priority"], p["id"]))

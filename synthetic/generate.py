@@ -673,6 +673,8 @@ CROWN_JEWELS = {"dados-de-cartao": {"impact": 1.0, "targets": [("pagamentos-prod
 # The weights of context/attack_paths.yaml, repeated here so that the answer key does not use the code under test.
 EXPOSURE_WEIGHT = {"load_balancer": 1.0, "public_ip": 0.9, None: 1.0}
 ACCESS_WEIGHT = {"admin": 1.0, "write": 0.8, "read": 0.6}
+LATERAL_WEIGHT = {"public_exploit": 0.9, "critical": 0.7, "none": 0.4}
+LATERAL_WINDOW = timedelta(days=30)  # observed_within of the lateral hop of CAMINHO-ATAQUE
 
 
 def expected_attack_paths(g, resources, identities, images, repos, findings):
@@ -692,6 +694,24 @@ def expected_attack_paths(g, resources, identities, images, repos, findings):
                       and f["context"]["target"]["id"] in targets
                       and (f["context"].get("public_exploit") or f["vulnerability"]["severity"] == "critical"))
 
+    # One lateral step: the internal flows from the exposed compute to another compute, seen in the window
+    # that ends at the scenario time (from the flow plan and the address holders, not from the load).
+    window_start = iso(datetime.fromisoformat(SCENARIO_TIME.replace("Z", "+00:00")) - LATERAL_WINDOW)
+    talked_to = {}
+    for r in flow_records(g, resources):
+        source = holder_at(g, f"{r['network']}/{r['src_ip']}", r["start"])
+        peer = holder_at(g, f"{r['network']}/{r['dst_ip']}", r["start"])
+        if source and peer and peer != source and r["start"] <= SCENARIO_TIME and r["end"] > window_start:
+            talked_to.setdefault(source, set()).add(peer)
+
+    def weight(found):
+        return 1.0 if any(f["context"].get("public_exploit") for f in findings
+                          if f["context"]["id"] in found) else (0.7 if found else 0.2)
+
+    def lateral_weight(found):
+        return {1.0: LATERAL_WEIGHT["public_exploit"], 0.7: LATERAL_WEIGHT["critical"],
+                0.2: LATERAL_WEIGHT["none"]}[weight(found)]
+
     paths = []
     for exposure in edges("EXPOSES"):
         reached, node = exposure["to"], g.nodes[exposure["to"]]
@@ -700,23 +720,26 @@ def expected_attack_paths(g, resources, identities, images, repos, findings):
         if reached in jewels:
             cid, impact = jewels[reached]
             paths.append({"crown_jewel": cid, "entry": None, "compute": None, "identity": None, "target": reached,
-                          "exploitable_by": [], "score": round(100 * EXPOSURE_WEIGHT[kind] * 1.0 * impact * 0.6)})
+                          "lateral": None, "exploitable_by": [], "lateral_exploitable_by": [],
+                          "score": round(100 * EXPOSURE_WEIGHT[kind] * 1.0 * impact * 0.6)})
             continue
         computes = [e["to"] for e in edges("ROUTES_TO") if e["from"] == reached] if kind == "load_balancer" \
             else [reached]
         for compute in computes:
-            identity = identities.get(by_key.get(compute))
             found = exploitable(compute)
-            for access in [e for e in edges("ACCESSES") if e["from"] == identity and e["to"] in jewels]:
-                cid, impact = jewels[access["to"]]
-                exploit = 1.0 if any(f["context"].get("public_exploit") for f in findings
-                                     if f["context"]["id"] in found) else (0.7 if found else 0.2)
-                paths.append({"crown_jewel": cid, "entry": reached if kind == "load_balancer" else None,
-                              "compute": compute, "identity": identity, "target": access["to"],
-                              "exploitable_by": found,
-                              "score": round(100 * EXPOSURE_WEIGHT[kind] * exploit * impact
-                                             * ACCESS_WEIGHT[access["props"]["level"]])})
-    return sorted(paths, key=lambda p: (-p["score"], p["target"], p["compute"] or ""))
+            for lateral in [None, *sorted(talked_to.get(compute, ()))]:
+                acting = lateral or compute
+                identity = identities.get(by_key.get(acting))
+                lateral_found = exploitable(lateral) if lateral else []
+                factor = lateral_weight(lateral_found) if lateral else 1.0
+                for access in [e for e in edges("ACCESSES") if e["from"] == identity and e["to"] in jewels]:
+                    cid, impact = jewels[access["to"]]
+                    paths.append({"crown_jewel": cid, "entry": reached if kind == "load_balancer" else None,
+                                  "compute": compute, "lateral": lateral, "identity": identity, "target": access["to"],
+                                  "exploitable_by": found, "lateral_exploitable_by": lateral_found,
+                                  "score": round(100 * EXPOSURE_WEIGHT[kind] * weight(found) * impact
+                                                 * ACCESS_WEIGHT[access["props"]["level"]] * factor)})
+    return sorted(paths, key=lambda p: (-p["score"], p["target"], p["compute"] or "", p["lateral"] or ""))
 
 
 # Network flows (openspec/changes/network-flows): VPC flow records around the alert. The scenario IP talks

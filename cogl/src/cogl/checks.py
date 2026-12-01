@@ -43,6 +43,19 @@ def as_list(value):
     return value if isinstance(value, list) else [value]
 
 
+DURATION = re.compile(r"^P(?!$)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?)?$")
+
+
+def duration(text):
+    """timedelta of an ISO 8601 duration in days, hours and minutes (P30D, PT12H, P1DT6H)."""
+    from datetime import timedelta
+    found = DURATION.match(text or "")
+    if not found:
+        raise ValueError(f"invalid duration: {text!r} (use P30D, PT12H, P1DT6H)")
+    days, hours, minutes = (int(g or 0) for g in found.groups())
+    return timedelta(days=days, hours=hours, minutes=minutes)
+
+
 def sides(hop):
     """(start type, end type) of a hop, according to its direction."""
     if hop.get("direction", "forward") == "reverse":
