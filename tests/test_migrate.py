@@ -46,8 +46,10 @@ def essence_of_old(old):
 
 # Added to the ontology after the conversion, by later changes (they have no counterpart in the old file).
 ADDED_AFTER_CONVERSION = {
-    "types": {"EntryPoint", "Internet", "CrownJewel"},  # attack-paths
-    "relationships": {"EXPOSES", "ROUTES_TO", "DESIGNATES"},  # attack-paths
+    "types": {"EntryPoint", "Internet", "CrownJewel",  # attack-paths
+              "ExternalEndpoint", "NetworkFlow"},  # network-flows
+    "relationships": {"EXPOSES", "ROUTES_TO", "DESIGNATES",  # attack-paths
+                      "CONNECTS_TO", "FLOWS_FROM"},  # network-flows
 }
 
 

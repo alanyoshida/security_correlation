@@ -314,29 +314,13 @@ def run_triage(body: TriageRun, request: Request, person: Person = Depends(requi
         refuse(request, person, 422, f"there is no triage pattern ({TRIAGE_PREFIX}*) for the type {body.type}",
                "run_triage", body.value)
     alert = body.model_dump(exclude={"description"})
-    question = (f"Triagem de um alerta: {alert_text(alert)}.\n\n"
-                f"Descrição: {body.description.strip() or '(sem descrição)'}\n\n"
-                f"Padrão de triagem: {technique}. Comece por ele.")
     client = state.agent_client(s["key"])
     run_id = new_run_id("tri")
 
     def work():
-        r = agent.run_agent(question, toolbox, client, model=s["model"], system=TRIAGE_SYSTEM, tools=TRIAGE_TOOLS,
-                            finish=REPORT_TRIAGE["name"])
-        report = None
-        if r["delivery"] is not None:
-            report = check_report(r["delivery"], r["tool_calls"], {p["technique"] for p in patterns},
-                                  data_gaps(toolbox, technique))
-            report["attack_paths"] = triage_attack_paths(toolbox, technique, body.at)
-        out = {"run": run_id, "kind": TRIAGE_KIND, "status": "complete" if report else "incomplete",
-               "stop": r["stop"], "alert": alert, "description": body.description, "pattern": technique,
-               "question": question, "report": report, "answer": r["answer"], "model": r["model"],
-               "rounds": r["rounds"], "usage": r["usage"], "seconds": r["seconds"],
-               "tool_calls": calls_view(r["tool_calls"])}
-        state.results.save({"kind": TRIAGE_KIND, "run": run_id, "ontology_version": ontology_version(
-            state.workspace.root), "person": person.username, "summary": f"{out['status']} ({r['stop']})",
-            "detail": {**out, "tool_calls": r["tool_calls"], "transcript": r["transcript"]}})
-        return out
+        out = triage_work(state, toolbox, client, s["model"], alert, body.description, technique, patterns,
+                          person.username, run_id)
+        return {k: v for k, v in out.items() if k != "raw_tool_calls"}
 
     return start_job(request, person, "run_triage", run_id, work,
                      params={"type": body.type, "value": body.value, "pattern": technique, "model": s["model"]})
@@ -359,41 +343,74 @@ def run_pattern(body: PatternRun, request: Request, person: Person = Depends(req
         triage = found[0]["detail"]
     sample = body.sample.model_dump() if body.sample else (triage or {}).get("alert")
     toolbox = Toolbox(state.new_graph(), state.new_facts(), None, state.workspace.ontology, sample=sample)
-    question = f"Pedido: {body.request.strip()}"
+    client = state.agent_client(s["key"])
+    run_id = new_run_id("drf")
+
+    def work():
+        out = pattern_work(state, toolbox, client, s["model"], body.request, sample, triage, person.username, run_id)
+        return {k: v for k, v in out.items() if k != "raw_tool_calls"}
+
+    return start_job(request, person, "run_pattern_assistant", run_id, work,
+                     params={"triage_run": body.triage_run, "model": s["model"]})
+
+
+def triage_work(state, toolbox, client, model, alert, description, technique, patterns, person, run_id,
+                max_rounds=agent.MAX_ROUNDS, max_seconds=agent.MAX_SECONDS):
+    """Runs the triage assistant and checks and stores its report (the endpoint and the delegation)."""
+    from portal.api.results import ontology_version
+    question = (f"Triagem de um alerta: {alert_text(alert)}.\n\n"
+                f"Descrição: {(description or '').strip() or '(sem descrição)'}\n\n"
+                f"Padrão de triagem: {technique}. Comece por ele.")
+    r = agent.run_agent(question, toolbox, client, model=model, system=TRIAGE_SYSTEM, tools=TRIAGE_TOOLS,
+                        finish=REPORT_TRIAGE["name"], max_rounds=max_rounds, max_seconds=max_seconds)
+    report = None
+    if r["delivery"] is not None:
+        report = check_report(r["delivery"], r["tool_calls"], {p["technique"] for p in patterns},
+                              data_gaps(toolbox, technique))
+        report["attack_paths"] = triage_attack_paths(toolbox, technique, alert.get("at"))
+    out = {"run": run_id, "kind": TRIAGE_KIND, "status": "complete" if report else "incomplete",
+           "stop": r["stop"], "alert": alert, "description": description, "pattern": technique,
+           "question": question, "report": report, "answer": r["answer"], "model": r["model"],
+           "rounds": r["rounds"], "usage": r["usage"], "seconds": r["seconds"],
+           "tool_calls": calls_view(r["tool_calls"])}
+    state.results.save({"kind": TRIAGE_KIND, "run": run_id, "ontology_version": ontology_version(
+        state.workspace.root), "person": person, "summary": f"{out['status']} ({r['stop']})",
+        "detail": {**out, "tool_calls": r["tool_calls"], "transcript": r["transcript"]}})
+    return {**out, "raw_tool_calls": r["tool_calls"]}
+
+
+def pattern_work(state, toolbox, client, model, request_text, sample, triage, person, run_id,
+                 max_rounds=agent.MAX_ROUNDS, max_seconds=agent.MAX_SECONDS):
+    """Runs the pattern assistant, checks the draft again and stores the run (the endpoint and the delegation)."""
+    from portal.api.results import ontology_version
+    question = f"Pedido: {request_text.strip()}"
     if triage:
         question += ("\n\nRelatório da triagem de origem (" + triage["run"] + "):\n"
                      + json.dumps(triage.get("report") or {"answer": triage.get("answer")}, ensure_ascii=False))
     question += ("\n\nAlerta de exemplo para o ensaio: " + alert_text(sample) if sample
                  else "\n\nNão há alerta de exemplo: o check_pattern só valida, sem ensaio.")
-    client = state.agent_client(s["key"])
-    run_id = new_run_id("drf")
-
-    def work():
-        r = agent.run_agent(question, toolbox, client, model=s["model"], system=PATTERN_SYSTEM, tools=PATTERN_TOOLS,
-                            finish=SUBMIT_PATTERN["name"])
-        d = r["delivery"]
-        check = server_check(toolbox, d["yaml"]) if d else None
-        draft = None
-        if d:
-            draft = {"technique": check.get("technique") or d.get("technique"), "yaml": d["yaml"],
-                     "rationale": d.get("rationale") or "",
-                     "gaps": merge_gaps(trial_gaps(check), d.get("gaps"))}
-            if check.get("technique") and d.get("technique") != check["technique"]:
-                check["warnings"] = [*check["warnings"], f"the delivery names {d.get('technique')!r} but the YAML "
-                                                          f"says {check['technique']!r}; the YAML wins"]
-        out = {"run": run_id, "kind": PATTERN_KIND, "status": "complete" if d else "incomplete", "stop": r["stop"],
-               "request": body.request, "triage_run": body.triage_run, "sample": sample, "draft": draft,
-               "server_check": check, "ready_for_editor": bool(d and not check["errors"]),
-               "last_checked_draft": last_checked_draft(r["tool_calls"]), "answer": r["answer"],
-               "model": r["model"], "rounds": r["rounds"], "usage": r["usage"], "seconds": r["seconds"],
-               "tool_calls": calls_view(r["tool_calls"])}
-        state.results.save({"kind": PATTERN_KIND, "run": run_id, "ontology_version": ontology_version(
-            state.workspace.root), "person": person.username, "summary": f"{out['status']} ({r['stop']})",
-            "detail": {**out, "tool_calls": r["tool_calls"], "transcript": r["transcript"]}})
-        return out
-
-    return start_job(request, person, "run_pattern_assistant", run_id, work,
-                     params={"triage_run": body.triage_run, "model": s["model"]})
+    r = agent.run_agent(question, toolbox, client, model=model, system=PATTERN_SYSTEM, tools=PATTERN_TOOLS,
+                        finish=SUBMIT_PATTERN["name"], max_rounds=max_rounds, max_seconds=max_seconds)
+    d = r["delivery"]
+    check = server_check(toolbox, d["yaml"]) if d else None
+    draft = None
+    if d:
+        draft = {"technique": check.get("technique") or d.get("technique"), "yaml": d["yaml"],
+                 "rationale": d.get("rationale") or "",
+                 "gaps": merge_gaps(trial_gaps(check), d.get("gaps"))}
+        if check.get("technique") and d.get("technique") != check["technique"]:
+            check["warnings"] = [*check["warnings"], f"the delivery names {d.get('technique')!r} but the YAML "
+                                                      f"says {check['technique']!r}; the YAML wins"]
+    out = {"run": run_id, "kind": PATTERN_KIND, "status": "complete" if d else "incomplete", "stop": r["stop"],
+           "request": request_text, "triage_run": (triage or {}).get("run"), "sample": sample, "draft": draft,
+           "server_check": check, "ready_for_editor": bool(d and not check["errors"]),
+           "last_checked_draft": last_checked_draft(r["tool_calls"]), "answer": r["answer"],
+           "model": r["model"], "rounds": r["rounds"], "usage": r["usage"], "seconds": r["seconds"],
+           "tool_calls": calls_view(r["tool_calls"])}
+    state.results.save({"kind": PATTERN_KIND, "run": run_id, "ontology_version": ontology_version(
+        state.workspace.root), "person": person, "summary": f"{out['status']} ({r['stop']})",
+        "detail": {**out, "tool_calls": r["tool_calls"], "transcript": r["transcript"]}})
+    return {**out, "raw_tool_calls": r["tool_calls"]}
 
 
 @router.get("/api/agent/runs")

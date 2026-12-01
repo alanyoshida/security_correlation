@@ -158,7 +158,7 @@ class CycleOnCopy(unittest.TestCase):
         inv = self.find_proposal("compute_inventory", "new_relationship")
         fx = self.find_proposal("source_x", "new_relationship")
         trial.prepare(inv["id"], self.workspace, self.graph, self.facts, relationship_name="USES_IDENTITY")
-        trial.prepare(fx["id"], self.workspace, self.graph, self.facts, relationship_name="CONNECTS_TO")
+        trial.prepare(fx["id"], self.workspace, self.graph, self.facts, relationship_name="QUERIES")
         e = self.scenario["expected"]
         self.assertEqual(self.investigate()["traversal"]["identity"], [])
         with_trial = self.investigate(inv["id"])["traversal"]
@@ -188,19 +188,19 @@ class CycleOnCopy(unittest.TestCase):
         m1 = self.find_proposal("source_x", "mapping", "hx_ref")
         m2 = self.find_proposal("source_x", "mapping", "dbx")
         rel = self.find_proposal("source_x", "new_relationship")
-        trial.prepare(rel["id"], self.workspace, self.graph, self.facts, relationship_name="CONNECTS_TO")
+        trial.prepare(rel["id"], self.workspace, self.graph, self.facts, relationship_name="QUERIES")
         with self.assertRaises(decision.Refusal):
-            decision.approve(rel["id"], REVIEWER, self.workspace, self.graph, self.facts, relationship_name="CONNECTS_TO")
+            decision.approve(rel["id"], REVIEWER, self.workspace, self.graph, self.facts, relationship_name="QUERIES")
         decision.approve(m1["id"], REVIEWER, self.workspace, self.graph, self.facts)
         decision.approve(m2["id"], REVIEWER, self.workspace, self.graph, self.facts)
-        r = decision.approve(rel["id"], REVIEWER, self.workspace, self.graph, self.facts, relationship_name="CONNECTS_TO")
+        r = decision.approve(rel["id"], REVIEWER, self.workspace, self.graph, self.facts, relationship_name="QUERIES")
         self.assertEqual(r["ontology_version"], "0.3.0")
-        edges = self.graph.cypher("MATCH ()-[r:CONNECTS_TO]->() RETURN r.load_state AS state, r.proposal AS p, "
+        edges = self.graph.cypher("MATCH ()-[r:QUERIES]->() RETURN r.load_state AS state, r.proposal AS p, "
                                   "r.ontology_version AS v")
         self.assertEqual(len(edges), 6)
         self.assertEqual({(a["state"], a["p"], a["v"]) for a in edges}, {(None, rel["id"], "0.3.0")})
         pattern = {"technique": "test", "name": "test", "start_type": "Compute", "hops": [
-            {"id": "database", "starts_from": "start", "from": "Compute", "relationship": "CONNECTS_TO", "to": "Database"}]}
+            {"id": "database", "starts_from": "start", "from": "Compute", "relationship": "QUERIES", "to": "Database"}]}
         t = traverse(self.graph, pattern, [self.scenario["expected"]["resource"]], self.scenario["at"])
         self.assertEqual([l["node"]["name"] for l in t["database"]], ["db-pagamentos"])
         self.assertEqual(count(self.graph, self.facts)[1], before)

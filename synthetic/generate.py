@@ -719,6 +719,68 @@ def expected_attack_paths(g, resources, identities, images, repos, findings):
     return sorted(paths, key=lambda p: (-p["score"], p["target"], p["compute"] or ""))
 
 
+# Network flows (openspec/changes/network-flows): VPC flow records around the alert. The scenario IP talks
+# to a documentation-range address (the C2), to another workload of the same network, and, after it was
+# reassigned, to something else (a trap for the time); one flow happens while nobody held the IP.
+C2_DESTINATION = "203.0.113.50"
+
+
+def holder_at(g, address_id, at):
+    """The resource that held the address at the instant (from the generator's own edges)."""
+    for e in g.edges:
+        p = e["props"]
+        if e["relationship"] == "HAS_ADDRESS" and e["to"] == address_id and p["since"] <= at and (
+                p["until"] is None or p["until"] > at):
+            return e["from"]
+    return None
+
+
+def address_of(g, resource, network, at):
+    for e in g.edges:
+        p = e["props"]
+        if (e["relationship"] == "HAS_ADDRESS" and e["from"] == resource and e["to"].startswith(f"{network}/")
+                and p["since"] <= at and (p["until"] is None or p["until"] > at)):
+            return e["to"].split("/", 1)[1]
+    return None
+
+
+def flow_records(g, resources):
+    network = "vpc-pagamentos-prod"
+    antifraude = resources[("pagamentos-prod", "api-antifraude")]
+    peer_ip = address_of(g, antifraude, network, "2026-11-20T03:00:00Z")
+    plan = [  # (flow id, start, seconds, source ip, source port, destination ip, destination port, bytes, packets)
+        ("flow-0001", "2026-11-20T02:50:00Z", 60, SCENARIO_IP, 41012, C2_DESTINATION, 443, 18420, 41),
+        ("flow-0002", "2026-11-20T03:05:00Z", 60, SCENARIO_IP, 41388, C2_DESTINATION, 443, 22105, 52),
+        ("flow-0003", "2026-11-20T03:19:00Z", 60, SCENARIO_IP, 41790, C2_DESTINATION, 443, 19877, 47),
+        ("flow-0004", "2026-11-20T03:10:00Z", 5, SCENARIO_IP, 50110, peer_ip, 8080, 3120, 12),
+        ("flow-0005", "2026-11-20T10:00:00Z", 30, SCENARIO_IP, 44001, "198.51.100.7", 443, 5400, 18),
+        ("flow-0006", "2026-11-19T22:12:00Z", 10, SCENARIO_IP, 39999, "203.0.113.99", 443, 900, 6),
+    ]
+    out = []
+    for flow_id, start, seconds, src, sport, dst, dport, size, packets in plan:
+        end = iso(datetime.fromisoformat(start.replace("Z", "+00:00")) + timedelta(seconds=seconds))
+        out.append({"flow_id": flow_id, "network": network, "src_ip": src, "src_port": sport, "dst_ip": dst,
+                    "dst_port": dport, "protocol": "tcp", "bytes": size, "packets": packets, "start": start,
+                    "end": end, "action": "ACCEPT", "synthetic": True})
+    return out
+
+
+def expected_flows(g, resources, records):
+    """What the flow load must build, from the generator's plan (not from the code under test)."""
+    network = "vpc-pagamentos-prod"
+    owner = lambda r: holder_at(g, f"{network}/{r['src_ip']}", r["start"])
+    c2 = [r for r in records if r["dst_ip"] == C2_DESTINATION]
+    return {
+        "c2": {"resource": owner(c2[0]), "destination": f"external:{C2_DESTINATION}", "port": "443",
+               "flows": len(c2), "bytes": sum(r["bytes"] for r in c2), "since": c2[0]["start"], "until": c2[-1]["end"],
+               "flow_ids": [r["flow_id"] for r in c2]},
+        "internal": {"flow_id": "flow-0004", "resource": owner(records[3]),
+                     "destination": resources[("pagamentos-prod", "api-antifraude")]},
+        "trap": {"flow_id": "flow-0005", "resource": resources[("pagamentos-prod", "api-antifraude")]},
+        "orphans": ["flow-0006"],
+    }
+
+
 def generate(dest):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -727,6 +789,8 @@ def generate(dest):
     findings, incidents, risks = build_facts(rng, g, scopes, resources, images, repos)
     answer_key = build_answer_key(g, scopes, resources, identities, images, repos, findings, incidents, risks)
     raw = raw_sources(rng, g, identities, resources, findings)
+    raw["vpc_flow"] = flow_records(g, resources)
+    answer_key["flows"] = expected_flows(g, resources, raw["vpc_flow"])
 
     def write(name, content):
         (dest / name).write_text(

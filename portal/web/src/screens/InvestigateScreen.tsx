@@ -7,16 +7,60 @@ import type { GEdge, GNode } from "../components/GraphView";
 import { Markdown } from "../components/Markdown";
 import { Shown } from "../components/Shown";
 import { Failure, TrialPicker } from "../components/TrialPicker";
+import { handOff } from "../handoff";
 import { useCan } from "../session";
 
 type Graph = { title: string; nodes: GNode[]; edges: GEdge[]; refused: string[]; not_found: string[]; omitted: number };
 type Query = { tool: string; input: Record<string, any>; error?: string | null; returned?: number; total?: number;
   total_at_least?: number; omitted?: number; truncated?: boolean };
+type Delegation = { specialist: "triage" | "pattern" | "query"; input: Record<string, any>; status: string; stop: string;
+  run?: string | null; seconds: number; rounds: number; usage: { input_tokens: number; output_tokens: number };
+  queries: Query[]; tool_calls: { round: number; name: string; input: any; is_error: boolean }[];
+  report?: { context: string; hypotheses: { technique: string | null; label: string; confidence: string }[];
+    attack_paths?: { total: number } } | null; pattern?: string;
+  draft?: { technique: string; yaml: string; rationale: string } | null; server_check?: { technique: string | null; status: string | null; errors: string[] } | null;
+  ready_for_editor?: boolean; summary?: string | null; notes?: string | null };
+const SPECIALIST: Record<string, string> = { triage: "Triagem", pattern: "Padrão", query: "Consultas" };
+
+function DelegationView({ d }: { d: Delegation }) {
+  const ask = d.specialist === "triage" ? `${d.input.type} ${d.input.value}` : d.specialist === "pattern" ? d.input.request : d.input.question;
+  return (
+    <details className="panel" data-testid="delegation">
+      <summary>
+        <strong>{SPECIALIST[d.specialist]}</strong> · {ask}{" "}
+        <span className={d.status === "complete" ? "badge good" : "badge warn"}>{d.status === "complete" ? "entregue" : `incompleta (${d.stop})`}</span>
+        <span className="small muted"> · {d.rounds} rodada(s) · {d.seconds} s · {d.usage.input_tokens} tokens de entrada</span>
+      </summary>
+      {d.report && (
+        <>
+          <Markdown text={d.report.context} />
+          <ul className="small">{d.report.hypotheses.map((h, i) => <li key={i}><strong>{h.technique ?? "sem técnica"}</strong> {h.label} · confiança {h.confidence}</li>)}</ul>
+          {d.report.attack_paths && <p className="small">Caminhos de ataque pelo alerta: {d.report.attack_paths.total}</p>}
+        </>
+      )}
+      {d.draft && (
+        <>
+          <p>Rascunho <code>{d.draft.technique}</code>{" "}
+            {d.server_check?.errors.length ? <span className="badge bad">{d.server_check.errors.length} erro(s)</span> : <span className="badge good">sem erros</span>}</p>
+          <Markdown text={d.draft.rationale} />
+          {d.ready_for_editor && d.run && d.server_check?.technique && (
+            <button onClick={() => handOff("draft", { run: d.run!, technique: d.server_check!.technique!, path: `patterns/${d.server_check!.technique}.yaml`,
+              text: d.draft!.yaml, status: d.server_check!.status }, "editor")} data-testid="delegation-open-editor">Abrir no editor</button>)}
+        </>
+      )}
+      {d.summary && <Markdown text={d.summary} />}
+      {d.notes && <p className="small muted">{d.notes}</p>}
+      {d.queries.map((q, i) => <QueryLine key={i} q={q} />)}
+      <div className="small muted">{d.tool_calls.map((c, i) => <div key={i}><code>{c.round}. {c.name}</code>{c.is_error && <span className="badge bad">erro</span>}</div>)}</div>
+    </details>
+  );
+}
+
 type Turn = { text?: string | null; reply?: string | null; asked?: { question: string } | null; person: string; at: string;
   status: "answered" | "waiting" | "incomplete"; stop: string; agent_text?: string | null;
   answer: null | { markdown: string; cited_ids: string[]; unverified_ids: string[];
     unanswered: { question: string; gap: string; suggestion: string }[] };
-  ask: null | { question: string; options: string[] }; graphs: Graph[]; queries: Query[];
+  ask: null | { question: string; options: string[] }; graphs: Graph[]; queries: Query[]; delegations?: Delegation[];
   usage: { input_tokens: number; output_tokens: number }; seconds: number; rounds: number };
 type Session = { id: string; title: string; person: string; at?: string | null; proposal?: string | null; state: string;
   usage?: { input_tokens?: number }; turns?: Turn[]; pending?: { question: string; options: string[] } | null };
@@ -58,6 +102,8 @@ function TurnView({ turn, session, onAsk }: { turn: Turn; session: Session; onAs
               <ul>{turn.answer.unanswered.map((u, i) => <li key={i}><span className="badge warn">{GAP[u.gap] ?? u.gap}</span> {u.question} <span className="muted">· {u.suggestion}</span></li>)}</ul></div>)}
         </div>
       )}
+      {(turn.delegations ?? []).length > 0 && (
+        <div data-testid="delegations"><h4>Delegações</h4>{turn.delegations!.map((d, i) => <DelegationView key={i} d={d} />)}</div>)}
       {turn.graphs.map((g, i) => (
         <ExplorableGraph key={i} title={g.title} nodes={g.nodes} edges={g.edges} at={session.at} proposal={session.proposal} onAsk={onAsk}
           notes={(g.omitted > 0 || g.refused.length > 0) && <p className="small">

@@ -11,8 +11,8 @@ import { Failure } from "./TrialPicker";
 type Neighbors = { total: number; shown: number; by_relationship: Record<string, number>; nodes: GNode[]; edges: GEdge[] };
 type FactSummary = { id: string; type?: string; title?: string; severity?: string; state?: string; target?: string };
 type EntityFacts = { by_type: Record<string, { total: number; limit: number; facts: FactSummary[] }> };
-const FACT_RELATIONSHIP: Record<string, string> = { Finding: "AFFECTS", Incident: "INVOLVES", Risk: "REFERS_TO" };
-const TYPE_NAMES: Record<string, string> = { Finding: "achados abertos", Incident: "incidentes", Risk: "riscos" };
+const FACT_RELATIONSHIP: Record<string, string> = { Finding: "AFFECTS", Incident: "INVOLVES", Risk: "REFERS_TO", NetworkFlow: "FLOWS_FROM" };
+const TYPE_NAMES: Record<string, string> = { Finding: "achados abertos", Incident: "incidentes", Risk: "riscos", NetworkFlow: "fluxos" };
 
 export function ExplorableGraph({ title, nodes, edges, at, proposal, onAsk, notes }: {
   title: string; nodes: GNode[]; edges: GEdge[]; at?: string | null; proposal?: string | null;

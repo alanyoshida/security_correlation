@@ -110,6 +110,12 @@ O ciclo de uma proposta:
 2. **em teste**: os dados dela entram no grafo e no Elasticsearch marcados como de teste, e só aparecem quando alguém escolhe a proposta. Dá para rodar os casos com e sem ela;
 3. **aprovada** ou **rejeitada**: a aprovação grava a mudança na ontologia, faz commit e passa a valer na hora. A rejeição guarda o motivo.
 
+### Fluxo de rede
+
+Um **fluxo** é um registro de conversa de rede (como os do VPC Flow Logs): de qual endereço e porta, para qual, com qual protocolo, quantos bytes e quando. O registro só traz endereços. A carga descobre o recurso que tinha o endereço de origem **naquele instante**, com o mesmo raciocínio da travessia, e guarda o fluxo como fato no Elasticsearch.
+
+No grafo, a carga resume os fluxos em arestas `CONNECTS_TO`: uma por origem, destino, porta e protocolo, válida do primeiro ao último fluxo. Um destino fora das redes conhecidas vira um nó `ExternalEndpoint` (`external:<ip>`).
+
 ### Exposição e pote de ouro
 
 - **Exposição** é por onde a internet chega a um recurso. O grafo tem um único nó `internet`, e a aresta `EXPOSES` sai dele até uma porta de entrada (`EntryPoint`: load balancer, ingress, API gateway) ou direto até um recurso com IP público ou um bucket aberto. A aresta guarda a porta, o protocolo, a regra que abre a exposição e o período, como o `HAS_ADDRESS`. A porta de entrada leva ao recurso por `ROUTES_TO`.
@@ -158,6 +164,7 @@ alerta ──► observável (IP + horário)
 - **Usuários:** `reader`, `tester` e `approver`. As senhas estão no `.env`, nas variáveis `PORTAL_READER_PASSWORD`, `PORTAL_TESTER_PASSWORD` e `PORTAL_APPROVER_PASSWORD`.
 - **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 13, para ver o que muda entre os papéis.
 - **Os agentes** (passos 6, 11 e 12) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
+- **Testes automáticos:** a cada push, o GitHub Actions roda as suítes da COGL e do projeto (com o Neo4j e o Elasticsearch carregados com estes dados sintéticos) e a checagem de tipos da interface (`.github/workflows/tests.yml`).
 - **Aprovar ou rejeitar propostas é decisão sua.** O roteiro só põe uma proposta em teste e descarta o teste depois, e isso não muda nada definitivo.
 
 ## 1. Travessia: o IP sem a rede
@@ -243,7 +250,7 @@ Volte ao horário do alerta (`2026-11-20T03:12:00Z`) e a `10.20.3.17` antes de s
 
 Na tela **Travessia**, com o IP, o horário e a rede do alerta, troque o **Padrão** para `TRIAGEM-IP` e clique em **Executar**.
 
-**O que você deve ver:** 15 saltos em vez de 11. Os 11 do `T1071` voltam com os mesmos nós, e há quatro a mais:
+**O que você deve ver:** 17 saltos em vez de 11. Os 11 do `T1071` voltam com os mesmos nós, e há seis a mais:
 
 | Salto novo | Esperado | Por que importa |
 |---|---|---|
@@ -251,10 +258,14 @@ Na tela **Travessia**, com o IP, o horário e a rede do alerta, troque o **Padr�
 | service | vazio | o cenário sintético não tem serviços cadastrados |
 | credentials | vazio | a role da aplicação não tem chave de acesso própria, o que é bom sinal |
 | reach_scope | a conta `222222222201` e a `222222222204` | **o alcance atravessa contas**: um dos recursos alcançados está em outra conta da organização |
+| external_connections | `external:203.0.113.50` | **o destino do C2**: o recurso falava com esse endereço externo na porta 443 entre 02:50 e 03:20, e o alerta é às 03:12 |
+| internal_connections | vazio | a única conexão interna (com o `api-antifraude`, às 03:10) não estava ativa às 03:12 |
 
-Os fatos vêm em 12 grupos em vez de 6. Os 6 de antes têm as mesmas contagens. Os novos são os riscos do recurso e do serviço e os incidentes do endereço, da identidade, das credenciais e dos recursos alcançados. No cenário, só `reach_incidents` traz algo: o mesmo `INC-SYNT-0001`, porque ele também envolve um recurso alcançado.
+Os fatos vêm em 13 grupos em vez de 6. Os 6 de antes têm as mesmas contagens. Os novos são os riscos do recurso e do serviço, os incidentes do endereço, da identidade, das credenciais e dos recursos alcançados, e os fluxos. No cenário, trazem algo:
+- `reach_incidents`: o mesmo `INC-SYNT-0001`, porque ele também envolve um recurso alcançado;
+- `flows`: os 4 fluxos do `api-checkout`, os 3 do C2 e o interno. Ao contrário dos saltos, o grupo de fluxos não filtra pelo horário.
 
-No pé do painel: **16 consultas no grafo e 10 no Elasticsearch**.
+No pé do painel: **18 consultas no grafo e 11 no Elasticsearch**.
 
 Avalie se a triagem daria a um analista, sem saber a técnica, o suficiente para classificar o ataque e escolher o próximo padrão. O que faltar vira salto ou grupo de fatos novo no arquivo `ontology/patterns/TRIAGEM-IP.yaml`.
 
@@ -369,9 +380,17 @@ Na tela **Investigar**, deixe o horário do alerta, clique em **Nova investigaç
 1. **"Quais service accounts o api-checkout de produção usa?"** O agente deve responder `api-checkout-role` e mostrar o grafo com o recurso e a role ligados por `USES_IDENTITY`. Clique na role e em **Expandir vizinhos**: aparecem a `conciliacao-cross-role`, que ela assume, e os recursos que ela acessa, sem nova chamada ao agente.
 2. **"E quais vulnerabilidades o repositório dele tem?"** O agente usa o histórico da conversa. O grafo mostra o repositório e os achados em losango, coloridos pela severidade, com a aresta `AFFECTS` tracejada (os achados vêm do Elasticsearch). Abra **Consultas rodadas** e confira o texto de cada consulta e o "N de M".
 3. **Numa investigação nova, "O que é o 10.20.3.17?"** O agente deve parar e perguntar qual rede, com as duas como opções. Escolha `vpc-pagamentos-prod`, e ele continua a partir dali.
-4. **"Para quais destinos externos o api-checkout se conectou?"** A ontologia não tem fluxos de rede. A resposta deve dizer isso em **O que não foi respondido**, como falta de modelo, sem inventar conexões.
+4. **"Para quais destinos externos o api-checkout se conectou?"** O agente deve achar o `203.0.113.50` na porta 443, pelos fluxos (índice `flows`) ou pelas arestas `CONNECTS_TO`, com os 3 fluxos e os bytes.
 
 Em cada resposta, os IDs em verde vieram das ferramentas. Um ID marcado **não comprovado** foi citado pelo agente sem que nenhuma ferramenta o devolvesse. Clique num nó e em **Perguntar sobre este nó** para continuar a conversa a partir dele.
+
+**Delegação a especialistas.** O agente pode passar uma tarefa a um especialista e continuar com o resultado. Experimente:
+
+- **"Esse IP 10.20.3.17 na vpc-pagamentos-prod é perigoso?"** O agente deve delegar à **triagem**.
+- **"Crie um padrão para investigar exfiltração a partir de um bucket."** Ele delega ao **assistente de padrões**. Na delegação, o botão **Abrir no editor** leva o rascunho ao editor; salvar continua sendo seu.
+- **"Quantos achados críticos abertos existem por unidade de negócio?"** Ele pode delegar ao **especialista em consultas**.
+
+Cada delegação aparece na resposta, em **Delegações**, com o pedido, o resultado, as consultas e as chamadas de ferramenta do especialista, e com o tempo e os tokens que ele gastou. O que o especialista achou pelas ferramentas conta como evidência. O texto escrito por ele não conta.
 
 ## 13. Opcional: uma proposta em teste
 

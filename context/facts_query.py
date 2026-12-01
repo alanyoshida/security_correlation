@@ -22,6 +22,7 @@ AGGS = {
     "terms": {"field", "size", "missing", "order", "min_doc_count"},
     "date_histogram": {"field", "calendar_interval", "min_doc_count", "format"},
     "cardinality": {"field"}, "value_count": {"field"}, "min": {"field"}, "max": {"field"},
+    "missing": {"field"},  # documents without the field (e.g. findings without a business unit)
 }
 
 
@@ -138,6 +139,8 @@ def buckets_view(aggregations):
                                      for b in value["buckets"]]}
             if "sum_other_doc_count" in value:
                 out[name]["other"] = value["sum_other_doc_count"]
+        elif "doc_count" in value and "value" not in value:
+            out[name] = {"count": value["doc_count"]}
         elif "value" in value:
             out[name] = {"value": value.get("value_as_string", value["value"])}
     return out

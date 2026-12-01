@@ -19,14 +19,14 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | ID | Item | Estado | Tamanho | Change |
 |---|---|---|---|---|
 | R1 | Caminhos de ataque: exposição, potes de ouro e caminhos | concluído | G | [attack-paths](../openspec/changes/archive/2026-12-01-attack-paths/proposal.md) |
-| R16 | Agente de investigação generalista | fase 1 concluída; fases 2 e 3 como ideia | G | [investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md) (fase 1 de 3) |
-| R2 | Arquivar as changes prontas e publicar o branch | em andamento (arquivadas; falta publicar) | P | — |
+| R16 | Agente de investigação generalista | fases 1 e 2 concluídas; fase 3 como ideia | G | [investigation-agent](../openspec/changes/archive/2026-12-01-investigation-agent/proposal.md) (fase 1 de 3) |
+| R2 | Arquivar as changes prontas e publicar o branch | concluído | P | — |
 | R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | ideia | M | `adapter-scope-field` |
 | R4 | Limites e totais ("N de M") em todo resultado cortado | concluído | M | [bounded-lists](../openspec/changes/archive/2026-12-01-bounded-lists/proposal.md) |
 | R5 | Cálculos pesados em segundo plano | ideia | M | `background-computations` |
-| R6 | Integração contínua (CI) | ideia | M | `ci` |
+| R6 | Integração contínua (CI) | concluído | M | [ci](../openspec/changes/ci/proposal.md) |
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
-| R8 | Movimento lateral pela rede | ideia | G | `network-flows` |
+| R8 | Fluxos de rede: fatos, destinos externos e conexões | em andamento | G | [network-flows](../openspec/changes/network-flows/proposal.md) |
 | R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
 | R10 | Padrões de triagem para outros observáveis | ideia | M | `more-triage-patterns` |
 | R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
@@ -34,6 +34,9 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R13 | Carga em fluxo | ideia | M | `streaming-load` |
 | R14 | Busca de entidade com índice de texto | ideia | P | `entity-search-index` |
 | R15 | Servidor de linguagem com as gramáticas do projeto | ideia | M | `lsp-registered-grammars` |
+| R17 | Movimento lateral nos caminhos de ataque | ideia | M | `lateral-movement` |
+| R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
+| R19 | Agentes guiados pela ontologia | ideia | M | `ontology-grounded-agents` |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -151,8 +154,8 @@ Isso é arrumação, não precisa de change.
 
 **O primeiro passo** é o ensaio com o Cartography contra o cluster kind, que já existe. Dados reais precisam do aval da segurança.
 
-### R8. Movimento lateral pela rede
-**Estado:** ideia · **Change sugerida:** `network-flows` · **Tamanho:** G · **Depende de:** R1
+### R8. Fluxos de rede
+**Estado:** em andamento · **Change:** [network-flows](../openspec/changes/network-flows/proposal.md) · **Tamanho:** G · O movimento lateral nos caminhos ficou para o R17
 
 **O problema:** a ontologia não tem fluxos de rede.
 
@@ -224,6 +227,35 @@ As sugestões passam pela mesma revisão da edição.
 
 **De onde veio:** a tarefa 4.3 de `attack-paths`.
 
+### R17. Movimento lateral nos caminhos de ataque
+**Estado:** ideia · **Change sugerida:** `lateral-movement` · **Tamanho:** M · **Depende de:** R1, R8
+
+**A ideia:** com as conexões `CONNECTS_TO` do R8, o padrão `CAMINHO-ATAQUE` ganha um salto opcional: de um recurso exposto e explorável para outro recurso com que ele fala. A partir dele seguem a identidade e o alcance desse segundo recurso. A nota precisa de um fator para o salto lateral.
+
+**De onde veio:** ficou fora do escopo do R8.
+
+### R18. Resolução por endereço e instante nos adaptadores da COGL
+**Estado:** ideia · **Change sugerida:** `adapter-time-resolution` · **Tamanho:** M
+
+**O problema:** os adaptadores da COGL resolvem a entidade de um documento por um campo e uma chave, sem tempo. Por isso os fluxos de rede do R8 entram por uma etapa própria (`context/flows.py`), e não por um adaptador declarado.
+
+**A ideia:** uma normalização ou chave do tipo "endereço nesta rede neste instante" na linguagem, para que uma fonte de fluxos ou de logs com IP seja só um adaptador.
+
+**De onde veio:** a decisão de design do R8.
+
+### R19. Agentes guiados pela ontologia
+**Estado:** ideia · **Change sugerida:** `ontology-grounded-agents` · **Tamanho:** M
+
+**O problema:** o agente de investigação e o especialista em consultas usam a ontologia só se o modelo resolver chamar `describe_ontology`. Nas verificações com o modelo real, às vezes ele foi direto ao Cypher. E a ferramenta não diz o bastante para decidir **onde** e **como** consultar: o índice de cada tipo de fato, o campo que liga o fato ao grafo, os atributos e a vigência das arestas, as convenções do Cypher, as descrições inteiras e os padrões. Uma consulta com uma relação que não existe volta vazia, em vez de dar erro.
+
+**A ideia:**
+1. **A ontologia sempre no contexto:** um resumo gerado das declarações (`ontology.yaml`, padrões, potes de ouro) entra no prompt de sistema, na parte cacheada. Ele acompanha cada aprovação e, com uma edição em teste, mostra a ontologia editada.
+2. **Planejar antes de consultar:** o agente declara quais tipos e relações a pergunta envolve, em qual base cada um está e qual caminho usa (um padrão, a travessia, o Cypher ou a busca nos fatos). O plano aparece na resposta.
+3. **Conferir a consulta contra a ontologia antes de rodar:** rótulos e relações do Cypher, e índices e campos da busca, checados contra as declarações. Um nome desconhecido volta como erro, com a sugestão do nome certo.
+4. **O mesmo para os especialistas.**
+
+**De onde veio:** a conversa de 2026-12-01, depois da delegação.
+
 ---
 
 ## Concluído
@@ -238,3 +270,5 @@ As sugestões passam pela mesma revisão da edição.
 | Caminhos de ataque: exposição, potes de ouro e caminhos (R1) | `attack-paths` (arquivada) | 2026-12-01 |
 | Totais em todo resultado cortado (R4) | `bounded-lists` (arquivada) | 2026-12-01 |
 | Agente de investigação, fase 1 (R16) | `investigation-agent` (arquivada) | 2026-12-01 |
+| Integração contínua (R6) | `ci` | 2026-12-01 |
+| Agente de investigação, fase 2: delegação a especialistas (R16) | `investigation-delegation` | 2026-12-01 |

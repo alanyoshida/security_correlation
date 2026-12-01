@@ -177,7 +177,21 @@ class Screens(unittest.TestCase):
                                            "source": "compute_inventory"}], "refused": [], "not_found": [], "omitted": 0}],
                     "queries": [{"tool": "search_facts_query", "input": {"index": "findings", "query": None, "aggs": None,
                                                                          "size": 50},
-                                 "returned": 50, "total": 214, "omitted": 164}]}
+                                 "returned": 50, "total": 214, "omitted": 164}],
+                    "delegations": [
+                        {"specialist": "triage", "input": {"type": "NetworkAddress", "value": "10.20.3.17"},
+                         "status": "complete", "stop": "delivered", "run": "tri-ui", "seconds": 20, "rounds": 3,
+                         "usage": {"input_tokens": 900, "output_tokens": 200}, "queries": [], "tool_calls": [],
+                         "pattern": "TRIAGEM-IP", "report": {"context": "Recurso **api-checkout**.",
+                                                             "hypotheses": [{"technique": "T1071", "label": "C2",
+                                                                             "confidence": "medium"}],
+                                                             "attack_paths": {"total": 2}}},
+                        {"specialist": "pattern", "input": {"request": "padrão de exfiltração"}, "status": "complete",
+                         "stop": "delivered", "run": "drf-ui", "seconds": 30, "rounds": 4,
+                         "usage": {"input_tokens": 1500, "output_tokens": 400}, "queries": [], "tool_calls": [],
+                         "draft": {"technique": "TRIAGEM-UI2", "yaml": "technique: TRIAGEM-UI2\n", "rationale": "por quê"},
+                         "server_check": {"technique": "TRIAGEM-UI2", "status": "new", "errors": []},
+                         "ready_for_editor": True}]}
         waiting = {"text": "o que é o 10.20.3.17?", "person": "tester", "at": "2026-12-01T10:05:00Z", "status": "waiting",
                    "stop": "waiting", "rounds": 1, "seconds": 3, "usage": {"input_tokens": 900, "output_tokens": 80},
                    "answer": None, "graphs": [], "queries": [],
@@ -225,6 +239,14 @@ class Screens(unittest.TestCase):
         page.click("[data-testid=ask-option] >> nth=0")
         page.wait_for_function("() => true")
         self.assertEqual(sent[-1], {"reply": "vpc-pagamentos-prod"})
+        # Delegations: the triage summary, and a pattern draft that opens in the editor.
+        delegations = page.locator("[data-testid=delegation]")
+        self.assertEqual(delegations.count(), 2)
+        self.assertIn("Triagem", delegations.nth(0).inner_text())
+        delegations.nth(1).locator("summary").click()
+        page.click("[data-testid=delegation-open-editor]")
+        page.wait_for_selector("[data-testid=draft-notice]", timeout=30000)
+        self.assertIn("patterns/TRIAGEM-UI2.yaml", page.inner_text("[data-testid=draft-notice]"))
 
     # bounded-lists 3.2
     def test_cut_lists_say_how_much_is_shown(self):

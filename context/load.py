@@ -20,13 +20,13 @@ import json
 import sys
 from pathlib import Path
 
-from context import cascade, crown_jewels, verify
+from context import cascade, crown_jewels, flows, verify
 from context.adapt import EntityIndex, apply
 from context.stores import Facts, Graph
 from ontology import validate
 
 BATCH = 500
-FACT_ROOTS = ("Finding", "Incident", "Risk")
+FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow")
 
 FACTS_MAPPING = {
     "dynamic": True,
@@ -271,6 +271,10 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
 
     load_graph(graph, nodes, data["graph"]["edges"] + extra_edges + adapter_edges, model)
     jewels = load_crown_jewels(graph, ontology, model)
+    flow_docs, flow_nodes, flow_edges, flow_summary = flows.build(graph, data["raw"].get(flows.SOURCE, []), model.version)
+    flows.write_graph(graph, model, flow_nodes, flow_edges)
+    if flow_docs:
+        by_index.setdefault(model.index_of("NetworkFlow"), []).extend(flow_docs)
     raw_count = load_raw(facts, data["raw"])
     facts_count = load_facts(facts, by_index, model)
     Path(source_dir, "pending.json").write_text(
@@ -286,6 +290,7 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
         "derived_from_spreadsheet": {"nodes": len(extra_nodes), "edges": len(extra_edges)},
         "adapter_edges": len(adapter_edges),
         "crown_jewels": {"nodes": jewels["nodes"], "edges": jewels["edges"]},
+        "flows": {k: v for k, v in flow_summary.items() if k != "orphan_ids"},
         "neo4j": {"nodes": in_database["nodes"], "edges": in_database["edges"]},
         "elasticsearch": {i: facts.call("GET", f"{i}/_count")["count"]
                           for i in {**facts_count, **raw_count}},
@@ -299,8 +304,9 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
     }
     if jewels["missing"]:
         summary["crown_jewel_targets_missing"] = jewels["missing"]
-    expected = {"nodes": len(nodes) + jewels["nodes"],
-                "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges) + jewels["edges"]}
+    expected = {"nodes": len(nodes) + jewels["nodes"] + len(flow_nodes),
+                "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges) + jewels["edges"]
+                + len(flow_edges)}
     summary["consistent"] = summary["neo4j"] == expected and summary["elasticsearch"] == {**facts_count, **raw_count}
     return summary
 
@@ -338,6 +344,13 @@ def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
     for index in fact_indices(model):
         facts.call("POST", f"{index}/_delete_by_query?refresh=true&ignore_unavailable=true",
                    {"query": condition})
+    if source == flows.SOURCE:  # flows resolve by address and time, not through an adapter
+        records = read_index(facts, raw_index(source))
+        docs, nodes, edges, summary = flows.build(graph, records, model.version)
+        flows.write_graph(graph, model, nodes, edges)
+        if docs:
+            facts.bulk_write(fact_index(model, "NetworkFlow"), docs, fact_id)
+        return {"source": source, "edges": len(edges), "facts": len(docs), "flows": summary}
     if not ad:
         return {"source": source, "edges": 0, "facts": 0}
     docs = read_index(facts, raw_index(source))

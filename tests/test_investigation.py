@@ -48,6 +48,10 @@ class Validator(unittest.TestCase):
                     fq.check(query, aggs, size)
                 self.assertTrue(str(refused.exception).startswith(where + ":"), str(refused.exception))
 
+    def test_missing_aggregation(self):
+        fq.check(None, {"sem_bu": {"missing": {"field": "context.business_unit"}}}, 0)
+        self.assertEqual(fq.buckets_view({"sem_bu": {"doc_count": 11}}), {"sem_bu": {"count": 11}})
+
     def test_buckets_view_keeps_the_other_count(self):
         view = fq.buckets_view({"sev": {"sum_other_doc_count": 7, "buckets": [{"key": "high", "doc_count": 3}]},
                                 "n": {"value": 4}})
@@ -106,8 +110,9 @@ class History(unittest.TestCase):
         self.assertIn("cache_control", inv.tools()[-1])
 
 
-@unittest.skipUnless(stores_ready(), "stores with the synthetic data are not up")
-class Sessions(unittest.TestCase):
+class SessionHarness(unittest.TestCase):
+    """An app with an in-memory session store and a scripted model (shared by the main agent and the specialists)."""
+
     @classmethod
     def setUpClass(cls):
         cls.c = json.loads(SCENARIO.read_text(encoding="utf-8"))
@@ -139,6 +144,10 @@ class Sessions(unittest.TestCase):
         self.assertEqual(job["state"], "ok", job.get("error"))
         return job["result"]
 
+
+
+@unittest.skipUnless(stores_ready(), "stores with the synthetic data are not up")
+class Sessions(SessionHarness):
     def identities_query(self):
         return ("MATCH (w:Entity:Workload {name: 'api-checkout', scope_name: 'pagamentos-prod'})"
                 "-[u:USES_IDENTITY]->(i) RETURN w, u, i")
@@ -285,3 +294,83 @@ class Sessions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(stores_ready(), "stores with the synthetic data are not up")
+class Delegation(SessionHarness):
+    """Delegation to specialists (openspec/changes/investigation-delegation, task 2.3)."""
+
+    def answer(self, id_, cited):
+        return response("tool_use", tool("answer", id_, markdown="m", cited_ids=cited, unanswered=[]))
+
+    def test_triage_delegated_and_what_counts_as_evidence(self):
+        sid = self.open().json()["id"]
+        report = {"context": "Ver também FND-SO-NO-TEXTO.", "gaps": [], "hypotheses": [
+            {"technique": "T1071", "label": "C2", "confidence": "medium", "evidence_ids": [self.e["resource"]],
+             "next_pattern": "T1071", "reasoning": "saída"}]}
+        out = self.say(sid, [
+            response("tool_use", tool("delegate_triage", "d1", type="NetworkAddress", value=self.c["ip"],
+                                      network=self.e["network"], scope=None, description="saída estranha")),
+            # the triage specialist
+            response("tool_use", tool("traverse", "t1", pattern="TRIAGEM-IP", start=[self.e["address"]], at=self.c["at"])),
+            response("tool_use", tool("attack_paths", "t2", entity_ids=[self.e["resource"]], at=self.c["at"])),
+            response("tool_use", tool("report_triage", "t3", **report)),
+            # back to the investigation agent
+            self.answer("a1", ["ACH-SYNT-00001", "FND-SO-NO-TEXTO"])],
+            text="esse IP é um problema?")
+        d = out["delegations"][0]
+        self.assertEqual((d["specialist"], d["status"], d["pattern"]), ("triage", "complete", "TRIAGEM-IP"))
+        self.assertEqual([p["priority"] for p in d["report"]["attack_paths"]["paths"]], [80, 60])
+        self.assertEqual(out["answer"]["unverified_ids"], ["FND-SO-NO-TEXTO"])
+        self.assertEqual(out["usage"]["input_tokens"], 100 * 5)  # the agent's 2 calls and the specialist's 3
+        self.assertTrue(self.app.state.results.find(kind="triage", run=d["run"]))
+
+    def test_pattern_delegated_is_stored_for_the_editor(self):
+        from tests.test_portal_assistants import COPY
+        sid = self.open().json()["id"]
+        out = self.say(sid, [
+            response("tool_use", tool("delegate_pattern", "d1", request="cópia da triagem", sample_type="NetworkAddress",
+                                      sample_value=self.c["ip"], sample_network=self.e["network"], sample_scope=None)),
+            response("tool_use", tool("submit_pattern", "s1", technique="TRIAGEM-COPIA", yaml=COPY, rationale="r",
+                                      gaps=[])),
+            self.answer("a1", [])],
+            text="crie um padrão")
+        d = out["delegations"][0]
+        self.assertEqual((d["specialist"], d["status"], d["ready_for_editor"]), ("pattern", "complete", True))
+        self.assertEqual(d["server_check"]["errors"], [])
+        self.assertTrue(self.app.state.results.find(kind="pattern_draft", run=d["run"]))
+
+    def test_query_delegated_with_totals_and_round_limit(self):
+        sid = self.open().json()["id"]
+        query = {"bool": {"filter": [{"term": {"context.state": "open"}}]}}
+        aggs = {"bu": {"terms": {"field": "context.business_unit", "size": 2}}}
+        out = self.say(sid, [
+            response("tool_use", tool("delegate_query", "d1", question="achados abertos por unidade de negócio")),
+            response("tool_use", tool("search_facts_query", "q1", index="findings", query=query, aggs=aggs, size=0)),
+            response("tool_use", tool("query_result", "q2", summary="Pagamentos lidera.",
+                                      queries=[{"tool": "search_facts_query", "query": "{}"}], notes="")),
+            self.answer("a1", [])],
+            text="quantos achados abertos por BU?")
+        d = out["delegations"][0]
+        self.assertEqual((d["specialist"], d["status"], d["summary"]), ("query", "complete", "Pagamentos lidera."))
+        self.assertGreater(d["queries"][0]["total"], 0)
+        with mock.patch.object(inv, "DELEGATION_ROUNDS", 1):
+            out = self.say(sid, [
+                response("tool_use", tool("delegate_query", "d2", question="outra")),
+                response("tool_use", tool("describe_ontology", "q1")),
+                response("tool_use", tool("describe_ontology", "q2")),
+                self.answer("a2", [])],
+                text="e outra?")
+        self.assertEqual((out["delegations"][0]["status"], out["delegations"][0]["stop"]), ("incomplete", "round_limit"))
+        self.assertEqual(out["status"], "answered")
+
+    def test_no_time_left_and_one_level_only(self):
+        from portal.api import assistants
+        for tools in (assistants.TRIAGE_TOOLS, assistants.PATTERN_TOOLS, inv.QUERY_TOOLS):
+            self.assertFalse([t["name"] for t in tools if t["name"].startswith("delegate_")])
+        sid = self.open().json()["id"]
+        with mock.patch.object(inv, "MESSAGE_SECONDS", 10):
+            out = self.say(sid, [response("tool_use", tool("delegate_query", "d1", question="x")), self.answer("a1", [])],
+                           text="x")
+        self.assertEqual(out["delegations"], [])
+        self.assertTrue(next(c for c in out["tool_calls"] if c["name"] == "delegate_query")["is_error"])

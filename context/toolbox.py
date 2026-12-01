@@ -149,18 +149,20 @@ INVESTIGATION_SPECS = [
     },
     {
         "name": "search_facts_query",
-        "description": ("Searches the fact indices in Elasticsearch (findings, incidents, risks) with a closed "
+        "description": ("Searches the fact indices in Elasticsearch (findings, incidents, risks, flows) with a closed "
                         "subset of the query language: bool, term, terms, range, match, exists, ids, match_all; "
-                        "aggregations terms, date_histogram, cardinality, value_count, min, max. Useful fields: "
+                        "aggregations terms, date_histogram, cardinality, value_count, min, max, missing. Useful fields: "
                         "context.id, context.type, context.state (open, fixed), context.target.id, "
                         "context.target.type, context.business_unit, context.owner, context.public_exploit, "
-                        "vulnerability.severity, vulnerability.id, title, @timestamp. At most 50 documents and "
+                        "vulnerability.severity, vulnerability.id, title, @timestamp; in flows also flow.src_ip, "
+                        "flow.dst_ip, flow.dst_port, flow.protocol, flow.bytes, flow.start, flow.end, flow.network and "
+                        "destination.id (a resource, or external:<ip>). At most 50 documents and "
                         "50 buckets; 'total' is the real number of matching documents, and 'other' in a terms "
                         "aggregation counts the documents outside the returned buckets."),
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["index", "query", "aggs", "size"],
             "properties": {
-                "index": {"type": "string", "enum": ["findings", "incidents", "risks"]},
+                "index": {"type": "string", "enum": ["findings", "incidents", "risks", "flows"]},
                 "query": {"type": ["object", "null"], "description": "The query, or null for all documents."},
                 "aggs": {"type": ["object", "null"], "description": "Named aggregations, or null."},
                 "size": {"type": "integer", "description": "Documents to return, 0 to 50."},
@@ -316,7 +318,7 @@ class Toolbox:
     def search_facts_query(self, index, query=None, aggs=None, size=10):
         """A search in a fact index with the closed subset of context/facts_query.py."""
         from context import facts_query as fq
-        indices = {self.model.index_of(t) for t in ("Finding", "Incident", "Risk")}
+        indices = {self.model.index_of(t) for t in ("Finding", "Incident", "Risk", "NetworkFlow")}
         if index not in indices:
             raise ToolError(f"index must be one of {', '.join(sorted(indices))}")
         try:
@@ -360,7 +362,7 @@ class Toolbox:
                           **{k: e[k] for k in ("source", "since", "until", "level", "load_state", "opened_by", "port")
                              if e.get(k) is not None}})
         fact_ids = [i for i in accepted if i not in nodes]
-        relation = {"Finding": "AFFECTS", "Incident": "INVOLVES", "Risk": "REFERS_TO"}
+        relation = {"Finding": "AFFECTS", "Incident": "INVOLVES", "Risk": "REFERS_TO", "NetworkFlow": "FLOWS_FROM"}
         for root, rel in relation.items():
             if not fact_ids:
                 break
@@ -555,4 +557,7 @@ def summary(d):
         "state": c.get("state"), "public_exploit": c.get("public_exploit"),
         "fixed_in_version": c.get("fixed_in_version"), "target": (c.get("target") or {}).get("id"),
         "business_unit": c.get("business_unit"), "owner": c.get("owner"), "description": d.get("description"),
-        "resolution": d.get("resolution")}.items() if v is not None}
+        "resolution": d.get("resolution"),
+        **({"flow": {k: d["flow"].get(k) for k in ("network", "src_ip", "dst_ip", "dst_port", "protocol", "bytes",
+                                                    "start", "end")},
+            "destination": (d.get("destination") or {}).get("id")} if d.get("flow") else {})}.items() if v is not None}

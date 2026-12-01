@@ -36,6 +36,9 @@ enums:
       ingress: {description: Kubernetes Ingress or gateway.}
       api_gateway: {}
       public_ip: {}
+  EndpointKind:
+    description: What identifies an endpoint outside the known networks.
+    permissible_values: {ip: {}, domain: {}}
   ImpactLevel:
     description: How much the loss of a crown jewel hurts, for one of confidentiality, integrity or availability.
     permissible_values: {high: {}, medium: {}, low: {}}
@@ -114,6 +117,16 @@ types:
       starts from it (EXPOSES).
     attributes:
       name: {required: true}
+  ExternalEndpoint:
+    storage: graph
+    key: fixed_id
+    description: >
+      An address outside every known network (the internet side of a connection). The ID is
+      "external:<value>". It is created by the flow load, from the destinations it cannot resolve.
+    attributes:
+      name: {required: true}
+      value: {required: true}
+      kind: {range: EndpointKind, required: true}
   CrownJewel:
     storage: graph
     key: declaration_id
@@ -221,6 +234,13 @@ types:
   PostureFinding: {is_a: Finding, description: CSPM.}
   InfraVulnerability: {is_a: Finding, description: Vulnerability in a host or image.}
   Incident: {storage: facts, index: incidents, key: incident_id}
+  NetworkFlow:
+    storage: facts
+    index: flows
+    key: flow_id
+    description: >
+      One network flow record (source and destination address and port, protocol, bytes, packets,
+      start and end). The target is the resource that held the source address at the start of the flow.
   Risk: {storage: facts, index: risks, key: risk_id}
 
 relationships:
@@ -297,6 +317,17 @@ relationships:
     from: [EntryPoint]
     to: [Compute]
     description: The entry point sends traffic to this compute.
+  - name: CONNECTS_TO
+    from: [Resource, ExternalEndpoint]
+    to: [Resource, ExternalEndpoint]
+    attributes:
+      port: {description: Destination port.}
+      protocol: {description: "tcp, udp or icmp."}
+      bytes: {range: integer, description: Bytes of all the flows summed.}
+      flows: {range: integer, description: How many flows the edge summarises.}
+    description: >
+      The source talked to the destination. One edge sums the flows of a source, destination, port and
+      protocol: since is the first flow, until the last. Built by the flow load (context/flows.py).
   - name: DESIGNATES
     from: [CrownJewel]
     to: [Resource]
@@ -310,6 +341,10 @@ relationships:
   - name: INVOLVES
     from: [Incident]
     to: [Identity, Credential, Resource, NetworkAddress]
+    storage: facts
+  - name: FLOWS_FROM
+    from: [NetworkFlow]
+    to: [Resource]
     storage: facts
   - name: REFERS_TO
     from: [Risk]

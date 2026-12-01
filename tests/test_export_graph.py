@@ -29,8 +29,9 @@ class ExportGraph(unittest.TestCase):
             n_nodes, n_edges = export_graph.export(self.graph.cypher, path)
             # 132 nodes and 236 edges of the inventory, plus, from attack-paths: the internet node and two entry
             # points (EXPOSES, ROUTES_TO, LOCATED_IN and the owner and business unit cascade: 12 edges) and the
-            # crown jewel declaration (1 node, 2 DESIGNATES).
-            self.assertEqual((n_nodes, n_edges), (136, 250))
+            # crown jewel declaration (1 node, 2 DESIGNATES); and, from network-flows, two external endpoints and
+            # three CONNECTS_TO edges summarising the flows.
+            self.assertEqual((n_nodes, n_edges), (138, 253))
             nodes, edges = cli.read_graph_file(path)
             self.assertEqual(verify.verify(validate.load_model(), nodes, edges), [])
 
