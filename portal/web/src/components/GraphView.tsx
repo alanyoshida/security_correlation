@@ -1,10 +1,27 @@
 // Graph component shared by the neighbourhood, the traversal and the Cypher result (design P9).
 // Final edges are solid; edges under trial are dashed and coloured; highlighted nodes are the current hop.
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type GNode = { id: string; type?: string | null; name?: string | null; props?: Record<string, unknown> };
 export type GEdge = { id?: string; from: string; to: string; relationship: string; in_trial?: boolean; [k: string]: unknown };
+
+const MIN_ZOOM = 0.05, MAX_ZOOM = 3;
+// Fitting a small graph would blow it up to MAX_ZOOM; the automatic fit stops here (the person can still zoom in).
+const FIT_ZOOM = 1.2;
+
+function fit(c: Core) {
+  c.fit(undefined, 20);
+  if (c.zoom() > FIT_ZOOM) { c.zoom(FIT_ZOOM); c.center(); }
+}
+// The zoom bar is logarithmic: each step of the bar multiplies the zoom by the same factor.
+const toBar = (z: number) => Math.round(100 * Math.log(z / MIN_ZOOM) / Math.log(MAX_ZOOM / MIN_ZOOM));
+const fromBar = (v: number) => MIN_ZOOM * Math.pow(MAX_ZOOM / MIN_ZOOM, v / 100);
+// How each layout spreads the nodes: breadthfirst (the traversal, one level per hop) kept compact.
+const LAYOUTS = {
+  cose: { name: "cose" },
+  breadthfirst: { name: "breadthfirst", directed: true, spacingFactor: 0.85, avoidOverlap: true },
+};
 
 const TYPE_COLORS: Record<string, string> = {
   Workload: "#0f766e", VirtualMachine: "#0f766e", Function: "#0f766e", Cluster: "#155e75", Image: "#6d28d9",
@@ -24,14 +41,14 @@ export function GraphView(props: {
   const cy = useRef<Core | null>(null);
   const handlers = useRef(props);
   handlers.current = props;
+  const [bar, setBar] = useState(50);
 
   useEffect(() => {
     const fg = css("--fg"), muted = css("--muted"), trial = css("--trial"), accent = css("--accent");
     cy.current = cytoscape({
       container: box.current!,
-      wheelSensitivity: 0.3,
-      maxZoom: 1.6,
-      minZoom: 0.2,
+      maxZoom: MAX_ZOOM,
+      minZoom: MIN_ZOOM,
       style: [
         { selector: "node", style: { label: "data(label)", "font-size": 10, color: fg, "text-valign": "bottom",
           "text-margin-y": 4, "background-color": "data(color)", width: 22, height: 22, "text-wrap": "ellipsis",
@@ -46,6 +63,7 @@ export function GraphView(props: {
     });
     cy.current.on("tap", "node", (e) => handlers.current.onNode?.(e.target.data("raw")));
     cy.current.on("tap", "edge", (e) => handlers.current.onEdge?.(e.target.data("raw")));
+    cy.current.on("zoom", () => setBar(toBar(cy.current!.zoom())));
     return () => cy.current?.destroy();
   }, []);
 
@@ -61,10 +79,30 @@ export function GraphView(props: {
     ];
     c.elements().remove();
     c.add(elements);
-    c.layout({ name: props.layout ?? "cose", animate: false, padding: 20, nodeDimensionsIncludeLabels: true } as any).run();
+    c.layout({ ...LAYOUTS[props.layout ?? "cose"], animate: false, fit: false, nodeDimensionsIncludeLabels: true } as any).run();
+    fit(c);
+    setBar(toBar(c.zoom()));
   }, [props.nodes, props.edges, props.highlight, props.layout]);
 
-  return <div ref={box} className="graph" style={props.height ? { height: props.height } : undefined} />;
+  // Zoom around the centre of the view (the buttons and the bar), so the graph does not slide away.
+  function zoomTo(level: number) {
+    const c = cy.current;
+    if (!c) return;
+    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, level));
+    c.zoom({ level: z, renderedPosition: { x: c.width() / 2, y: c.height() / 2 } });
+  }
+
+  return (
+    <div className="graph-wrap">
+      <div ref={box} className="graph" style={props.height ? { height: props.height } : undefined} />
+      <div className="zoom" data-testid="graph-zoom">
+        <button type="button" title="Diminuir o zoom" aria-label="Diminuir o zoom" onClick={() => zoomTo((cy.current?.zoom() ?? 1) / 1.4)} data-testid="zoom-out">−</button>
+        <input type="range" min={0} max={100} value={bar} aria-label="Nível de zoom" onChange={(e) => zoomTo(fromBar(Number(e.target.value)))} data-testid="zoom-bar" />
+        <button type="button" title="Aumentar o zoom" aria-label="Aumentar o zoom" onClick={() => zoomTo((cy.current?.zoom() ?? 1) * 1.4)} data-testid="zoom-in">+</button>
+        <button type="button" title="Mostrar o grafo inteiro" onClick={() => cy.current && fit(cy.current)} data-testid="zoom-fit">Ajustar</button>
+      </div>
+    </div>
+  );
 }
 
 export function EdgeDetails({ edge }: { edge: GEdge | null }) {

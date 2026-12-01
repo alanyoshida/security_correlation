@@ -66,6 +66,46 @@ class Edits(unittest.TestCase):
             return r.status_code, r.json()
         return 202, self.app.state.jobs.wait(r.json()["job_id"], timeout=60)
 
+    # triage-and-pattern-assistant 5.3
+    def draft_run(self, run="drf-0123456789"):
+        self.results.save({"kind": "pattern_draft", "run": run, "person": "tester", "summary": "complete",
+                           "detail": {"run": run, "model": "claude-opus-5-5", "draft": {
+                               "technique": "T1071", "gaps": [
+                                   {"kind": "model", "description": "faltam fluxos de rede", "hop": None,
+                                    "source": "agent"},
+                                   {"kind": "data", "description": "salto vazio", "hop": "service",
+                                    "source": "server"}]}}})
+        return run
+
+    def test_edit_from_a_draft_records_its_origin(self):
+        run = self.draft_run()
+        r = self.client.post("/api/edits", json={"summary": "T1071 sem alcance", "drafted_by": run,
+                                                 "files": {"patterns/T1071.yaml": self.without_reach()}},
+                             headers=self.keys.header("tester"))
+        self.assertEqual(r.status_code, 201, r.text)
+        p = self.workspace.read(r.json()["id"])
+        self.assertEqual(language.check_shape(p, "proposal"), [])
+        self.assertEqual(p["created_by"], "Test Tester <tester@portal.test>")
+        origin = p["evidence"]["drafted_by"]
+        self.assertEqual((origin["run"], origin["model"]), (run, "claude-opus-5-5"))
+        self.assertEqual([g["kind"] for g in origin["gaps"]], ["model", "data"])
+        self.assertEqual(self.audit.records[-1]["params"]["drafted_by"], run)
+
+    def test_unknown_origin_is_refused_and_nothing_is_created(self):
+        before = tree_hash(self.tmp / "proposals")
+        r = self.client.post("/api/edits", json={"summary": "x", "drafted_by": "drf-missing",
+                                                 "files": {"patterns/T1071.yaml": self.without_reach()}},
+                             headers=self.keys.header("tester"))
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("drf-missing", r.json()["detail"]["message"])
+        self.assertEqual(tree_hash(self.tmp / "proposals"), before)
+        self.assertEqual(self.audit.records[-1]["result"], "refused")
+
+    def test_edit_without_origin_has_no_drafted_by(self):
+        r = self.save({"patterns/T1071.yaml": self.without_reach()})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertNotIn("drafted_by", self.workspace.read(r.json()["id"])["evidence"])
+
     # 6.1 / 6.4
     def test_valid_edit_becomes_a_pending_proposal(self):
         before = (self.tmp / "ontology" / "ontology.yaml").read_text(encoding="utf-8")

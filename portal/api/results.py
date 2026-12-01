@@ -16,7 +16,8 @@ from context.stores import Facts, StoreError
 
 INDEX = "portal-tests"
 MAPPING = {"dynamic": "strict", "properties": {
-    "kind": {"type": "keyword"}, "case": {"type": "keyword"}, "proposal": {"type": "keyword"},
+    "kind": {"type": "keyword"}, "case": {"type": "keyword"}, "run": {"type": "keyword"},
+    "proposal": {"type": "keyword"},
     "ontology_version": {"type": "keyword"}, "person": {"type": "keyword"}, "at": {"type": "date"},
     "passed": {"type": "boolean"}, "passed_without": {"type": "boolean"}, "passed_with": {"type": "boolean"},
     "summary": {"type": "text"}, "detail": {"type": "object", "enabled": False}}}
@@ -57,6 +58,8 @@ class ElasticResults:
         except StoreError as error:
             if "resource_already_exists_exception" not in str(error):
                 raise
+            # An index made before a field was added (e.g. run, of the assistants) gets the new fields.
+            self.facts.call("PUT", f"{self.index}/_mapping", {"properties": MAPPING["properties"]})
 
     def save(self, run):
         run = {k: v for k, v in {**run, "at": run.get("at") or now()}.items() if v is not None}

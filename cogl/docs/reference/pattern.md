@@ -325,9 +325,9 @@ facts:
 
 **Onde aparece:** `technique`
 
-- **Descrição:** MITRE ATT&CK technique ID, the same as the file name.
+- **Descrição:** ID of the pattern, the same as the file name. An ATT&CK technique (T1071, T1078.004) or a local ID for what ATT&CK does not cover, such as a triage before the attack is known (TRIAGEM-IP). Uppercase letters and digits, groups joined by "." or "-".
 - **Valor:** texto
-- **Valores aceitos:** —
+- **Valores aceitos:** segue `^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$`
 - **Obrigatória:** sim
 
 **Exemplo:**

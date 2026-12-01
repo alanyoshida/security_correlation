@@ -123,7 +123,7 @@ def neighbors(request: Request, id: str = Query(min_length=1, max_length=500), r
 
 # --- traversal -----------------------------------------------------------------------------------
 class TraversalRequest(BaseModel):
-    technique: str = Field("T1071", pattern=r"^T\d{4}(\.\d{3})?$")
+    technique: str = Field("T1071", pattern=checks.PATTERN_ID, max_length=checks.PATTERN_ID_MAX)
     value: str = Field(min_length=1, max_length=500)
     at: str | None = Field(None, max_length=40)
     scope: str | None = Field(None, max_length=500)

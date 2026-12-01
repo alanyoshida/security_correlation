@@ -1,0 +1,348 @@
+# Roteiro: uma investigação completa no portal
+
+Este roteiro percorre o fluxo inteiro do portal sobre o cenário sintético, do alerta à resposta do agente. Leva cerca de 30 minutos. Os resultados esperados foram conferidos pela API em 30/11/2026, com a carga normal de `data/synthetic`: 132 nós e 168 achados.
+
+## O alerta
+
+> O IDS da VPC `vpc-pagamentos-prod` registrou, em **20/11/2026 às 03:12 UTC**, tráfego de comando e controle (técnica **T1071**, protocolo de camada de aplicação) saindo do endereço **10.20.3.17**.
+>
+> Perguntas do analista: quem era esse IP naquele horário, quem é o dono, a que dados ele alcança e quais vulnerabilidades e incidentes já conhecidos estão no caminho.
+
+## Os conceitos
+
+Antes do passo a passo, o vocabulário que o portal usa. Cada passo do roteiro volta a um destes conceitos.
+
+### Duas bases, dois papéis
+
+O projeto guarda os dados em dois lugares, cada um com uma função:
+
+- **O grafo (Neo4j)** guarda **o que existe e como se liga**: recursos, contas, identidades, imagens, repositórios, donos. É onde a correlação acontece.
+- **O Elasticsearch** guarda **o que foi observado sobre essas coisas**: os achados do Snyk e do Tenable, os riscos e os incidentes. São muitos documentos, que mudam todo dia.
+
+O grafo responde "quem é e com quem se liga". O Elasticsearch responde "o que já se sabe de ruim sobre ele".
+
+### Entidade (nó)
+
+Uma coisa do ambiente que tem identidade própria e aparece no grafo como um nó: um deployment, uma conta AWS, uma role do IAM, uma imagem de contêiner, um repositório, uma unidade de negócio, um endereço IP numa rede.
+
+Cada entidade tem um **tipo** declarado na ontologia (`Workload`, `Scope`, `Identity`, `Image`, `Repository`, `BusinessUnit`, `NetworkAddress` e outros). Um IP sozinho não é entidade: a entidade é o IP **dentro de uma rede** (`vpc-pagamentos-prod/10.20.3.17`), porque o mesmo IP privado existe em várias redes.
+
+### Relação (aresta)
+
+Uma ligação entre duas entidades, com um nome: `HAS_ADDRESS` (o recurso tem o endereço), `LOCATED_IN` (está na conta), `RUNS_IMAGE`, `BUILT_FROM`, `USES_IDENTITY`, `CAN_ASSUME`, `ACCESSES` e outras.
+
+Toda aresta carrega duas informações que o portal mostra no painel **Aresta**:
+
+- **a fonte** (`source`): de onde veio a ligação, por exemplo o inventário da AWS, a planilha das BUs ou uma derivação;
+- **o período** (`since` e `until`): quando a ligação valia. Sem `until`, ainda vale.
+
+É o período que permite perguntar "quem tinha este IP **às 03:12 do dia 20**", e não só "quem tem este IP hoje".
+
+### Ontologia
+
+O contrato que diz quais tipos de entidade existem, quais relações podem ligar quais tipos, que propriedades cada um tem e quais são obrigatórias. Fica em `ontology/ontology.yaml`, escrita na linguagem COGL.
+
+A ontologia também traz os **adaptadores** (`ontology/adapters/`): um por fonte de dados, dizendo que campo do documento bruto identifica qual entidade. Por exemplo, no Snyk, `project.name` identifica um `Repository`. É assim que um achado bruto vira um fato ligado a um nó do grafo.
+
+Quando os dados carregados desobedecem a ontologia (um tipo não declarado, uma aresta sem fonte, um valor fora da lista), o portal chama isso de **defeito do grafo**.
+
+### Observável
+
+O dado concreto que chega no alerta e serve de ponto de partida: um IP com horário, uma chave de acesso, um nome de usuário. O portal **resolve** o observável, isto é, encontra a entidade que ele representava naquele momento.
+
+Se mais de uma entidade casa (o mesmo IP em duas redes), o observável é **ambíguo**, e o portal pede para você escolher em vez de adivinhar.
+
+### Padrão de investigação
+
+Um roteiro declarativo para um tipo de ataque, identificado pela técnica do MITRE ATT&CK. Fica em `ontology/patterns/`, um arquivo por técnica. O padrão `T1071` (comunicação de comando e controle) diz:
+
+- **de que tipo de entidade começa** (`NetworkAddress`);
+- **que saltos dar** a partir dela, e a pergunta que cada salto responde;
+- **que fatos buscar** sobre os nós encontrados.
+
+Um padrão novo para outro ataque é só um arquivo novo: o código da travessia é o mesmo. O `T1078.004` (credencial de nuvem roubada), por exemplo, começa por uma chave de acesso.
+
+O padrão não precisa ser do ATT&CK. O ID é o nome do arquivo: letras maiúsculas e dígitos, em grupos ligados por `.` ou `-`. Ele cobre o que o MITRE não cobre e, principalmente, o caso em que **ainda não se sabe qual é o ataque**. Para isso existe o **padrão de triagem** `TRIAGEM-IP`: a partir de um IP e de um horário, ele levanta tudo o que o grafo sabe em volta do recurso, sem pressupor técnica nenhuma. Depois de classificar o ataque, o padrão da técnica aprofunda.
+
+### Salto
+
+Um passo da travessia: a partir dos nós de um salto anterior, segue uma relação e chega a outros nós. Cada salto tem um nome (`resource`, `scope`, `owner`, `reach` e outros) e uma pergunta. O salto `reach`, por exemplo, segue `ACCESSES` a partir das identidades e responde "o que um atacante neste recurso consegue alcançar?".
+
+Alguns saltos andam mais de uma vez pela mesma relação, até um limite: a cadeia de contas e pastas acima (`hierarchy`, até 5) ou as roles que uma role pode assumir (`assumable_identities`, até 3).
+
+### Travessia
+
+A execução de um padrão a partir de um observável e de um horário: o portal dá todos os saltos em ordem, **considerando só as arestas que valiam naquele horário**, e devolve os nós de cada salto. É a resposta a "quem é, de quem é, onde está e o que alcança".
+
+A travessia é sempre somente leitura.
+
+### Fato
+
+Um registro do Elasticsearch ligado a um nó da travessia. Há três tipos:
+
+- **achado** (`Finding`): uma vulnerabilidade ou falha de configuração vinda do Snyk, do Tenable ou do CSPM, com gravidade e estado (aberto ou corrigido);
+- **risco** (`Risk`): um risco cadastrado para uma unidade de negócio;
+- **incidente** (`Incident`): um incidente anterior que envolveu o recurso.
+
+O padrão agrupa os fatos pelo nó a que se ligam: os achados do próprio recurso, os da imagem, os do repositório, os dos recursos alcançados, e assim por diante. O portal só busca fatos abertos, mais graves primeiro.
+
+A correlação não acontece no Elasticsearch: o grafo já decidiu quais são os nós, e o Elasticsearch só recebe um filtro "fatos destes IDs".
+
+### Caso
+
+Uma investigação salva com o resultado que você aprovou como certo: o padrão, o observável, o horário, os nós esperados em cada salto e os fatos esperados em cada grupo. Fica em `cases/<id>.yaml`, com commit no nome de quem salvou.
+
+O caso é um **teste de regressão da ontologia**. Ao rodá-lo, o portal refaz a travessia e confere se cada nó esperado ainda aparece. Nó a mais é listado, mas não reprova. Antes de aprovar qualquer mudança na ontologia, todos os casos precisam ter rodado com ela.
+
+### Proposta
+
+Uma mudança sugerida para a ontologia, gerada pela **descoberta automática**. A descoberta lê os índices brutos, mede quantos valores de cada campo casam com entidades do grafo e propõe o que encontrou. O identificador diz o tipo da proposta:
+
+- `map-…`, **mapeamento**: um campo de uma fonte identifica um tipo de entidade (por exemplo, `tenable_vm.cloud.account.id` identifica `Scope`), o que liga mais fatos ao grafo;
+- `reg-…`, **regra**: uma relação que pode ser derivada dos dados (por exemplo, `LOCATED_IN` a partir da conta do documento);
+- `rel-…`, **relação nova**: dois tipos que aparecem juntos com frequência e ainda não têm relação declarada.
+
+Cada proposta vem com a **evidência** (amostras que casam e contraexemplos) e o **impacto** (quantos fatos e arestas ela muda).
+
+O ciclo de uma proposta:
+
+1. **pendente**: só existe como sugestão;
+2. **em teste**: os dados dela entram no grafo e no Elasticsearch marcados como de teste, e só aparecem quando alguém escolhe a proposta. Dá para rodar os casos com e sem ela;
+3. **aprovada** ou **rejeitada**: a aprovação grava a mudança na ontologia, faz commit e passa a valer na hora. A rejeição guarda o motivo.
+
+### Papéis
+
+O portal autentica pelo Keycloak e tem três papéis:
+
+- **`reader`**: vê tudo, não muda nada;
+- **`tester`**: além de ver, roda Cypher de leitura, salva e roda casos, põe propostas em teste e registra julgamentos;
+- **`approver`**: o único que aprova ou rejeita propostas.
+
+### Agente e servidor MCP
+
+O **servidor MCP** expõe três ferramentas somente leitura sobre o grafo e o Elasticsearch: `resolve_observable`, `traverse` e `search_facts`. São as mesmas funções que o portal usa.
+
+O **agente** é um modelo de linguagem que recebe só a pergunta do analista e decide sozinho quais ferramentas chamar. Comparar a resposta dele com a do caso mostra se as ferramentas bastam para chegar à mesma conclusão sem o roteiro.
+
+### Como os conceitos se encadeiam
+
+```
+alerta ──► observável (IP + horário)
+              │ resolver (pode ser ambíguo)
+              ▼
+           entidade de partida
+              │ travessia: os saltos do padrão, só arestas válidas no horário
+              ▼
+           nós de cada salto ──► fatos do Elasticsearch ligados a esses nós
+              │
+              ▼
+           caso salvo (o esperado) ──► roda contra cada proposta antes de aprová-la
+```
+
+## Antes de começar
+
+- **Portal:** `http://127.0.0.1:5173`. A API (porta 8010) e o front (porta 5173) já estão no ar, e o Keycloak, o Neo4j e o Elasticsearch rodam no Docker.
+- **Usuários:** `reader`, `tester` e `approver`. As senhas estão no `.env`, nas variáveis `PORTAL_READER_PASSWORD`, `PORTAL_TESTER_PASSWORD` e `PORTAL_APPROVER_PASSWORD`.
+- **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 11, para ver o que muda entre os papéis.
+- **Os agentes** (passos 6 e 10) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
+- **Aprovar ou rejeitar propostas é decisão sua.** O roteiro só põe uma proposta em teste e descarta o teste depois, e isso não muda nada definitivo.
+
+## 1. Travessia: o IP sem a rede
+
+Tela **Travessia**.
+
+> **Conceitos deste passo:** observável, entidade e padrão. O IP com o horário é o observável; o padrão `T1071` diz que a partida é um `NetworkAddress`; resolver é achar qual entidade o IP era naquela hora.
+
+1. Preencha os campos:
+   - Padrão: `T1071`
+   - Observável: `10.20.3.17`
+   - Horário (UTC): `2026-11-20T03:12:00Z`
+   - Rede e Escopo: vazios. A tela abre com a Rede já preenchida (`vpc-pagamentos-prod`); **apague esse campo**, senão o portal vai direto para a `api-checkout` e a ambiguidade não aparece.
+2. Clique em **Executar**.
+
+**O que você deve ver:** o portal avisa que o observável é ambíguo. Dois recursos tinham esse IP naquela hora, em redes diferentes:
+
+- `etl-vendas`, no GKE do GCP (`vpc-synt-analytics-prod`);
+- `api-checkout`, no EKS da AWS (`vpc-pagamentos-prod`).
+
+IP privado se repete entre redes, e o portal não escolhe por você. Esta é a primeira coisa a avaliar: ele mostra a ambiguidade em vez de adivinhar?
+
+3. Clique em **Escolher** na linha da `api-checkout`. A rede vem do próprio alerta.
+
+## 2. Percorrer salto a salto
+
+> **Conceitos deste passo:** travessia, salto e aresta. Os 11 saltos abaixo são os declarados em `ontology/patterns/T1071.yaml`, na mesma ordem.
+
+Use **avançar ▶** e **◀ voltar**, ou clique direto em cada salto. Cada salto mostra a pergunta que responde, a relação usada e os nós encontrados. Clique numa aresta do desenho para ver, no painel **Aresta**, a fonte e o período em que ela vale (`since` e `until`).
+
+| # | Salto | Esperado |
+|---|---|---|
+| 1 | resource | `api-checkout` (deployment no EKS), com o pod `api-checkout-7c9f8-x2k4q` entre 19/11 22:15 e 20/11 09:40 |
+| 2 | scope | `pagamentos-prod` (conta AWS 222222222201) |
+| 3 | hierarchy | `ou-producao` e `org-sintetica-aws` |
+| 4 | business_unit | Pagamentos |
+| 5 | owner | `time-pagamentos@exemplo.test` |
+| 6 | cluster | `eks-pagamentos` |
+| 7 | image | `registro.exemplo.test/api-checkout` |
+| 8 | repository | `api-checkout` (GitHub, `org-sintetica`) |
+| 9 | identity | `api-checkout-role` |
+| 10 | assumable_identities | `conciliacao-cross-role`, que a identidade pode assumir |
+| 11 | reach | `db-pagamentos`, `comprovantes-pagamentos` e `logs-centralizados` |
+
+Vale olhar com atenção os saltos 10 e 11. A identidade da aplicação alcança um banco, um bucket de comprovantes e o bucket de logs centralizados. Este último interessa a quem quer apagar rastros.
+
+## 3. Os fatos
+
+> **Conceito deste passo:** fato. Os grupos abaixo são os declarados na seção `facts` do padrão: cada um diz de que tipo é o fato e a qual salto ele se liga.
+
+No painel lateral, em **Fatos**, aparecem os achados, riscos e incidentes ligados aos nós da travessia. O que se espera em cada grupo:
+
+| Grupo | Quantidade | O que é |
+|---|---|---|
+| resource_findings | 2 | vulnerabilidades do próprio recurso |
+| image_findings | 3 | da imagem do contêiner |
+| repository_findings | 14 | do código (Snyk), em ordem de gravidade: os críticos primeiro |
+| reach_findings | 3 | dos recursos que a identidade alcança |
+| business_unit_risks | 2 | riscos registrados para a BU Pagamentos |
+| previous_incidents | 1 | `INC-SYNT-0001`, um incidente anterior no mesmo caminho |
+
+No pé do painel, o portal informa quantas consultas fez: **12 no grafo e 6 no Elasticsearch**. A correlação acontece no grafo. O Elasticsearch só recebe filtros pelos IDs encontrados.
+
+## 4. O tempo importa: os mesmos campos em outros horários
+
+> **Conceito deste passo:** o período das arestas (`since` e `until`). A travessia só usa as arestas que valiam no horário pedido.
+
+Na tela **Travessia**, mantenha a rede `vpc-pagamentos-prod` e troque só o horário:
+
+| Horário (UTC) | Esperado | Por quê |
+|---|---|---|
+| `2026-11-19T12:00:00Z` | `worker-conciliacao` | o IP pertencia a outro workload antes |
+| `2026-11-19T22:12:00Z` | nada encontrado | entre 22:10 e 22:15 o IP não estava com ninguém |
+| `2026-11-20T15:00:00Z` | `api-antifraude` | o IP foi reaproveitado depois |
+
+Troque também o observável para `10.99.99.99`, de volta no horário do alerta. O esperado é "Nenhuma entidade encontrada". Isso responde se a investigação depende do horário certo e se o portal admite quando não sabe.
+
+Volte ao horário do alerta (`2026-11-20T03:12:00Z`) e a `10.20.3.17` antes de seguir.
+
+## 5. Quando o tipo de ataque ainda não é conhecido: a triagem
+
+> **Conceito deste passo:** padrão de triagem. Nem todo alerta diz que é comando e controle. Muitas vezes só se sabe que um IP interno fez algo estranho.
+
+Na tela **Travessia**, com o IP, o horário e a rede do alerta, troque o **Padrão** para `TRIAGEM-IP` e clique em **Executar**.
+
+**O que você deve ver:** 15 saltos em vez de 11. Os 11 do `T1071` voltam com os mesmos nós, e há quatro a mais:
+
+| Salto novo | Esperado | Por que importa |
+|---|---|---|
+| addresses | `10.20.3.17` e `10.20.3.100` | outros endereços do recurso na mesma hora, para procurar nos logs também |
+| service | vazio | o cenário sintético não tem serviços cadastrados |
+| credentials | vazio | a role da aplicação não tem chave de acesso própria, o que é bom sinal |
+| reach_scope | a conta `222222222201` e a `222222222204` | **o alcance atravessa contas**: um dos recursos alcançados está em outra conta da organização |
+
+Os fatos vêm em 12 grupos em vez de 6. Os 6 de antes têm as mesmas contagens. Os novos são os riscos do recurso e do serviço e os incidentes do endereço, da identidade, das credenciais e dos recursos alcançados. No cenário, só `reach_incidents` traz algo: o mesmo `INC-SYNT-0001`, porque ele também envolve um recurso alcançado.
+
+No pé do painel: **16 consultas no grafo e 10 no Elasticsearch**.
+
+Avalie se a triagem daria a um analista, sem saber a técnica, o suficiente para classificar o ataque e escolher o próximo padrão. O que faltar vira salto ou grupo de fatos novo no arquivo `ontology/patterns/TRIAGEM-IP.yaml`.
+
+**Quando o alerta aponta um recurso, e não um IP.** Escolha o padrão `TRIAGEM-RECURSO` (o seletor mostra em que tipo cada padrão começa). O campo passa a pedir o ID ou o nome do recurso e sugere entidades enquanto você digita, e o campo **Rede** some. Digite `api-checkout` e clique em **Executar**: o nome existe em produção e em desenvolvimento, então o portal lista os dois candidatos com a conta de cada um. Escolha o de `pagamentos-prod`. Os saltos são os do `TRIAGEM-IP` a partir do recurso, mais `accessed_by` (quem consegue chegar a ele), e os achados, riscos e incidentes do próprio recurso vêm nos grupos com `target: start`.
+
+Volte o **Padrão** para `T1071` antes de seguir: o caso do passo 8 é salvo com o padrão da técnica.
+
+## 6. Triagem com o agente e rascunho de padrão
+
+> **Conceitos deste passo:** agente de triagem e assistente de padrões. O passo 5 deixou o analista ler a triagem sozinho; aqui o agente lê por ele, propõe hipóteses e, quando falta um padrão, rascunha um. O portal confere tudo o que o agente afirma.
+
+Precisa da chave da API (`ANTHROPIC_API_KEY`). Cada execução leva até 3 minutos e envia as respostas das ferramentas para a API da Anthropic. Os testes automáticos dessa tela não chamam a API: usam respostas roteirizadas.
+
+**A triagem.** Na tela **Triagem**, aba **Triagem**, deixe o alerta como está (o IP, o horário e a rede do cenário), escreva uma descrição curta, como "conexão de saída para um destino desconhecido", e clique em **Rodar a triagem**. Confira:
+
+- **O contexto** cita o recurso `api-checkout`, a conta, a identidade, o alcance (inclusive a conta `222222222204`) e o `INC-SYNT-0001`.
+- **As hipóteses.** Cada uma tem técnica, confiança, evidência e próximo passo. Os IDs em verde apareceram nas respostas das ferramentas. Um ID marcado **não comprovado** foi citado pelo agente sem que nenhuma ferramenta o devolvesse: é o sinal de que o modelo inventou.
+- **O próximo passo.** Uma hipótese com padrão existente (como `T1071`) tem o botão **Rodar na travessia**, que abre a tela Travessia já preenchida. Uma hipótese sem padrão tem **Pedir padrão**.
+- **As lacunas.** Os saltos vazios, como `service`, aparecem como **falta de dados (calculada pelo portal)**. O que o agente achar que a ontologia não tem aparece como **falta de modelo (apontada pelo agente)**.
+- **Abrir para salvar como caso** leva à Travessia com o padrão escolhido; o caso é salvo lá, no passo 8. A triagem sozinha não cria caso.
+
+Rode também sem a rede: o agente deve dizer que o IP é ambíguo, listar os dois candidatos e pedir a rede, sem escolher.
+
+**O rascunho de padrão.** Clique em **Pedir padrão** numa hipótese sem padrão, ou vá à aba **Padrão** e escreva um pedido, como "um padrão para exfiltração a partir de um IP interno". Com uma triagem de origem, o alerta dela serve de exemplo para o ensaio. Clique em **Rascunhar o padrão** e confira:
+
+- **A conferência feita pelo portal**, refeita sobre o texto entregue, e não a que o agente diz ter feito: erros, avisos, se o padrão é novo ou altera um existente, e o alcance de cada salto no alerta de exemplo.
+- **As lacunas.** Um salto que o pedido precisaria e que a ontologia não permite (por exemplo, fluxos de rede) deve aparecer como **falta de modelo**, e não como um salto inventado.
+- **Abrir no editor** só aparece sem erros. Ele abre o rascunho no editor da COGL, num arquivo novo ou, para um padrão existente, com o botão **Ver a diferença**.
+
+Salvar no editor cria uma proposta `edt-` pendente, com você como autor e a origem do rascunho na evidência. A ontologia vigente não muda, mas a proposta é gravada e entra num commit. Se não quiser isso agora, feche o editor sem salvar.
+
+## 7. Conferir no grafo e no Cypher
+
+> **Conceitos deste passo:** entidade e aresta, vistas direto no grafo, sem o padrão no meio. A consulta Cypher mostra as três arestas `HAS_ADDRESS` do mesmo endereço, cada uma com o seu período.
+
+1. Na tela **Grafo**, busque `api-checkout`. Aparecem duas entidades com esse nome: o deployment (Workload) e o repositório. Abra o Workload e clique nos nós vizinhos para expandir.
+2. Na tela **Cypher**, rode a consulta abaixo e confira a tabela:
+
+   ```cypher
+   MATCH (r)-[e:HAS_ADDRESS]->(a {id: 'vpc-pagamentos-prod/10.20.3.17'})
+   RETURN r.name AS recurso, e.pod AS pod, e.since AS desde, e.until AS ate
+   ORDER BY desde
+   ```
+
+   Devem vir três linhas: `worker-conciliacao` até 19/11 22:10, `api-checkout` de 22:15 até 20/11 09:40, e `api-antifraude` a partir de 09:45, ainda vigente.
+
+3. Tente uma escrita, por exemplo `MATCH (n) DETACH DELETE n`. O portal recusa com "the portal only runs read queries", e o grafo não muda.
+
+## 8. Salvar a investigação como caso
+
+> **Conceito deste passo:** caso. Você está transformando esta investigação num teste da ontologia.
+
+De volta à tela **Travessia**, com a investigação do alerta na tela:
+
+1. No painel **Salvar como caso**, preencha os campos:
+   - Título: `C2 a partir do IP 10.20.3.17 na VPC de pagamentos`
+   - Pergunta para o agente: `Em 2026-11-20T03:12:00Z o IDS da vpc-pagamentos-prod viu tráfego C2 (T1071) saindo de 10.20.3.17. Quem era esse IP, quem é o dono, o que ele alcança e quais vulnerabilidades e incidentes conhecidos estão no caminho?`
+2. Se discordar de algum nó, abra **Retirar nós do esperado**. Para o roteiro, deixe tudo.
+3. Clique em **Salvar caso**.
+
+O caso guarda o resultado de agora como o esperado. Daqui em diante, qualquer mudança na ontologia pode ser testada contra ele.
+
+## 9. Rodar o caso
+
+Na tela **Casos**, clique em **Rodar** no caso salvo. O esperado é o resultado igual ao salvo, com a tabela de comparação salto a salto e por grupo de fatos.
+
+## 10. O agente
+
+> **Conceito deste passo:** agente e servidor MCP. O agente não segue o padrão: ele decide sozinho o que chamar.
+
+Na tela **Agente**, escolha o caso e clique em **Rodar o agente**. Leva até 3 minutos.
+
+O agente recebe só a pergunta do caso e usa as mesmas ferramentas somente leitura do servidor MCP: `resolve_observable`, `traverse` e `search_facts`. Avalie:
+
+- se a resposta chega à mesma identidade, ao mesmo dono e ao mesmo alcance da travessia;
+- se ele trata a ambiguidade do IP usando a rede;
+- se cita os achados críticos;
+- em **Chamadas de ferramenta**, quantas chamadas e quantas rodadas ele usou, e se alguma deu erro.
+
+## 11. Opcional: uma proposta em teste
+
+> **Conceitos deste passo:** proposta, o ciclo pendente → em teste → aprovada ou rejeitada, e papéis. `map-9ad743701e` é um mapeamento: diz que um campo do Tenable identifica uma conta.
+
+As propostas pendentes vieram da descoberta automática. Testar uma delas mostra o ciclo de mudança na ontologia sem alterar nada definitivo.
+
+1. Na tela **Propostas**, abra `map-9ad743701e`: "tenable_vm.cloud.account.id identifies Scope". Leia a evidência e o impacto.
+2. Clique em **Pôr em teste** e espere terminar. Os dados da proposta entram marcados como em teste e só aparecem quando a proposta é escolhida.
+3. Na tela **Casos**, escolha a proposta em **Comparar com a proposta** e rode o caso de novo. Compare as colunas "Sem a proposta" e "Com a proposta". Esta proposta liga achados a contas, não ao caminho do IP, então o esperado é **nenhuma diferença** no caso.
+4. Se quiser, registre um julgamento ("faz sentido" ou "não faz sentido", com comentário).
+5. Volte em **Propostas** e clique em **Descartar teste**.
+
+Não aprove a proposta se não quiser mudar a ontologia: a aprovação grava, faz commit e passa a valer na hora.
+
+**Para ver a diferença entre os papéis:** clique em **Sair** e entre com o `reader`. Ele vê tudo, mas não tem a tela Cypher nem os botões de salvar, rodar e pôr em teste. O `approver` é o único que vê **Aprovar** e **Rejeitar**.
+
+## O que observar no conjunto
+
+- **A investigação inteira começa por um IP e um horário.** Nenhum outro dado do alerta foi preciso, além da rede.
+- **Cada aresta diz de onde veio e quando vale.** O painel Aresta mostra isso.
+- **O resultado muda com o horário,** e o portal diz quando não encontra nada.
+- **O que você aprovou como esperado vira teste** para as próximas mudanças da ontologia.
+- **O agente chega à mesma resposta,** ou não, só com as ferramentas.
+
+Anote o que estranhar, o que faltou e o que demorou: isso orienta os próximos passos.

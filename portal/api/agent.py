@@ -21,7 +21,7 @@ import os
 import time
 
 from context.stores import config
-from context.toolbox import Toolbox, spec  # noqa: F401  (Toolbox is used by the endpoints and the checks)
+from context.toolbox import Toolbox, spec  # noqa: F401  (Toolbox and spec are used by the endpoints and tests)
 
 DEFAULT_MODEL = "claude-opus-5-5"
 MAX_ROUNDS = 15
@@ -82,13 +82,20 @@ def usage_dict(usage):
 
 
 def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROUNDS, max_seconds=MAX_SECONDS,
-              clock=time.monotonic):
-    """Runs the tool loop. Returns {answer, stop, rounds, tool_calls, usage, transcript, model, seconds}."""
+              clock=time.monotonic, system=SYSTEM, tools=None, finish=None):
+    """Runs the tool loop. Returns {answer, stop, rounds, tool_calls, usage, transcript, model, seconds, delivery}.
+
+    tools: the tool definitions offered (default: the three of the case agent). finish: the name of
+    the delivery tool among them; calling it ends the run and its input becomes `delivery`. Without
+    that call, delivery is None (the run is incomplete for the assistants).
+    """
+    tools = TOOLS if tools is None else tools
+    names = {t["name"] for t in tools}
     start = clock()
     messages = [{"role": "user", "content": question}]
     transcript, tool_calls = [], []
     totals = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
-    rounds, answer, stop = 0, None, None
+    rounds, answer, stop, delivery = 0, None, None, None
     extra = {"betas": [FALLBACK_BETA], "fallbacks": "default"} if model in FALLBACK_MODELS else {}
     while True:
         remaining = max_seconds - (clock() - start)
@@ -96,7 +103,7 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
             stop = "time_limit"
             break
         response = client.beta.messages.create(
-            model=model, max_tokens=MAX_TOKENS, system=SYSTEM, tools=TOOLS, messages=messages,
+            model=model, max_tokens=MAX_TOKENS, system=system, tools=tools, messages=messages,
             output_config={"effort": EFFORT}, timeout=max(remaining, 1.0), **extra)
         usage = usage_dict(getattr(response, "usage", None))
         for k in totals:
@@ -126,10 +133,15 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
                 continue
             call = {"round": rounds, "name": block.name, "input": block.input}
             try:
-                if block.name not in TOOL_NAMES:
+                if block.name not in names:
                     raise ValueError(f"unknown tool {block.name}")
-                output = toolbox.run(block.name, dict(block.input))
-                text, is_error = json.dumps(output, ensure_ascii=False, default=str), False
+                if block.name == finish:
+                    if delivery is None:
+                        delivery = dict(block.input)
+                    text, is_error = "received", False
+                else:
+                    output = toolbox.run(block.name, dict(block.input))
+                    text, is_error = json.dumps(output, ensure_ascii=False, default=str), False
             except Exception as error:  # the agent sees the error and may try again
                 text, is_error = f"Error: {error}", True
             call.update(output=text, is_error=is_error)
@@ -140,8 +152,12 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
         transcript.append({"role": "user", "tool_results": [{"name": c["name"], "input": c["input"],
                                                              "output": c["output"], "is_error": c["is_error"]}
                                                             for c in tool_calls if c["round"] == rounds]})
+        if delivery is not None:
+            stop = "delivered"
+            answer = "\n".join(b.text for b in content if getattr(b, "type", None) == "text").strip() or None
+            break
     return {"answer": answer, "stop": stop, "rounds": rounds, "tool_calls": tool_calls, "usage": totals,
-            "transcript": transcript, "model": model, "seconds": round(clock() - start, 1)}
+            "transcript": transcript, "model": model, "seconds": round(clock() - start, 1), "delivery": delivery}
 
 
 # --- endpoints -----------------------------------------------------------------------------------

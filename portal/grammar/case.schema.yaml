@@ -19,7 +19,8 @@ properties:
   pattern:
     description: Technique of the investigation pattern (ontology/patterns/<technique>.yaml).
     type: string
-    pattern: '^T\d{4}(\.\d{3})?$'
+    pattern: '^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$'  # the same as cogl.checks.PATTERN_ID
+    maxLength: 64
   observable:
     description: Value the investigation starts from (an IP, an ID).
     type: string

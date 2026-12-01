@@ -4,13 +4,27 @@ validation of a whole ontology folder (ontology.yaml, adapters/, patterns/).
 Each check first runs the grammar of the file; meaning is checked only when the
 shape is right. Errors are strings in the form "file: element: reason".
 """
+import re
 from pathlib import Path
 
 from cogl import language, model as ontology_model, normalizations
 from cogl.problems import Problem
 
+# ID of a pattern, which is also its file name: an ATT&CK technique (T1071, T1078.004) or a
+# local ID for what ATT&CK does not cover (TRIAGEM-IP). No slash and no "..", so it never
+# leaves the patterns folder.
+PATTERN_ID = r"^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$"
+PATTERN_ID_MAX = 64
+
+
+def valid_pattern_id(technique):
+    return isinstance(technique, str) and len(technique) <= PATTERN_ID_MAX and bool(re.fullmatch(PATTERN_ID, technique))
+
 
 def load_pattern(technique, directory):
+    """The pattern in patterns/<technique>.yaml. An ID out of PATTERN_ID is treated as missing."""
+    if not valid_pattern_id(technique):
+        raise FileNotFoundError(f"invalid pattern id: {technique!r}")
     return language.read(Path(directory) / "patterns" / f"{technique}.yaml", "pattern")
 
 

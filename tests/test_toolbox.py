@@ -1,12 +1,15 @@
 """The shared investigation tools (context/toolbox.py): contract, limits and errors."""
 import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from context import toolbox
 from context.stores import Facts, Graph
 from context.toolbox import LIMITS, ToolError, Toolbox, check_arguments, fit
 from tests.test_portal_graph import SCENARIO, stores_ready
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class Contract(unittest.TestCase):
@@ -78,6 +81,79 @@ class OnTheData(unittest.TestCase):
             self.traverse(), self.traverse()
         self.assertNotIn(first, self.box.traversals)
         self.assertEqual(len(self.box.traversals), 2)
+
+
+@unittest.skipUnless(stores_ready(), "stores with the synthetic data are not up")
+class AuthorTools(unittest.TestCase):
+    """describe_ontology and check_pattern (triage-and-pattern-assistant 2.2 to 2.4)."""
+
+    def setUp(self):
+        self.c = json.loads(SCENARIO.read_text(encoding="utf-8"))
+        self.e = self.c["expected"]
+        sample = {"type": "NetworkAddress", "value": self.c["ip"], "at": self.c["at"], "network": self.e["network"],
+                  "scope": None}
+        self.box = Toolbox(Graph(), Facts(), sample=sample)
+        self.triage = (ROOT / "ontology" / "patterns" / "TRIAGEM-IP.yaml").read_text(encoding="utf-8")
+        self.copy = self.triage.replace("technique: TRIAGEM-IP", "technique: TRIAGEM-COPIA")
+
+    def check(self, text):
+        return self.box.run("check_pattern", {"yaml": text})
+
+    def test_mcp_keeps_its_four_tools(self):
+        self.assertEqual(toolbox.MCP_TOOLS, ("list_patterns", "resolve_observable", "traverse", "search_facts"))
+        for name in ("describe_ontology", "check_pattern"):
+            with self.assertRaises(ToolError):
+                check_arguments(name, {})
+            self.assertFalse(toolbox.spec(name)["input_schema"]["additionalProperties"])
+
+    def test_describe_ontology(self):
+        d = self.box.run("describe_ontology", {})
+        relationships = {r["name"]: r for r in d["relationships"]}
+        self.assertEqual((relationships["HAS_ADDRESS"]["from"], relationships["AUTHENTICATES_AS"]["to"]),
+                         (["Resource"], ["Identity"]))
+        self.assertIn("Resource", {t["name"] for t in d["types"]})
+        self.assertIn("regex", d["pattern_id"])
+
+    def test_copy_of_the_triage_pattern_passes_and_reaches_the_same(self):
+        r = self.check(self.copy)
+        self.assertEqual((r["technique"], r["status"], r["errors"]), ("TRIAGEM-COPIA", "new", []))
+        original = self.box.run("traverse", {"pattern": "TRIAGEM-IP", "start": [self.e["address"]],
+                                             "at": self.c["at"]})
+        reached = {h["hop"]: len(h["reached"]) for h in original["hops"]}
+        self.assertEqual({h["hop"]: h["reached"] for h in r["trial"]["hops"]}, reached)
+        facts = {f["group"]: f for f in r["trial"]["facts"]}
+        self.assertEqual(facts["reach_incidents"]["sample_ids"], ["INC-SYNT-0001"])
+        self.assertEqual(self.check(self.triage)["status"], "changes_existing")
+
+    def test_unknown_relationship_is_an_error_without_trial(self):
+        r = self.check(self.copy.replace("relationship: PART_OF", "relationship: TALKS_TO"))
+        self.assertTrue(any("TALKS_TO" in e for e in r["errors"]))
+        self.assertIsNone(r["trial"])
+
+    def test_bad_id_and_bad_yaml(self):
+        r = self.check(self.copy.replace("TRIAGEM-COPIA", "../ontology"))
+        self.assertIn("not a valid pattern id", r["errors"][0])
+        self.assertIsNone(r["status"])
+        self.assertTrue(self.check("a: [b")["errors"])
+        with self.assertRaises(ToolError):
+            self.check("x" * (toolbox.MAX_DRAFT_CHARS + 1))
+
+    def test_deep_draft_is_not_dry_run(self):
+        r = self.check(self.copy.replace("max_depth: 5", "max_depth: 9"))
+        self.assertEqual(r["errors"], [])
+        self.assertIn("max_depth above 6", r["trial"]["skipped"])
+
+    def test_nothing_is_written(self):
+        from tests.test_incident_mcp import tree
+        graph, facts = Graph(), Facts()
+        count = lambda: graph.cypher("MATCH (n) WITH count(n) AS n MATCH ()-[r]->() RETURN n, count(r) AS r")[0]
+        docs = lambda: {i: facts.call("GET", f"{i}/_count")["count"] for i in ("findings", "incidents", "risks")}
+        state = lambda: (count(), docs(), tree(ROOT / "ontology"), tree(ROOT / "proposals"))
+        before = state()
+        self.check(self.copy)
+        self.check(self.triage)
+        self.box.run("describe_ontology", {})
+        self.assertEqual(state(), before)
 
 
 if __name__ == "__main__":

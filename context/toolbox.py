@@ -9,6 +9,12 @@ that refuses unknown fields), so both expose exactly the same contract.
   traverse            a pattern from those entities, hop by hop
   search_facts        the findings, risks and incidents of a traversal
 
+The pattern assistant of the portal (portal/api/assistants.py) also gets two tools that
+the MCP server does not list (AUTHOR_SPECS):
+
+  describe_ontology   the types and relationships of the ontology in force
+  check_pattern       a draft pattern checked with the COGL checks and dry-run on a sample alert
+
 Everything is read only. The proposal under trial and the ontology folder are fixed
 when the Toolbox is created, never by the caller. Responses are bounded (LIMITS).
 """
@@ -26,9 +32,10 @@ LIMITS = {"facts_per_group": 50, "nodes_per_hop": 200, "response_bytes": 200_000
 TOOL_SPECS = [
     {
         "name": "list_patterns",
-        "description": ("Lists the investigation patterns (ATT&CK techniques) this graph supports: the type each one "
-                        "starts from and its hops, each with the question it answers. Call it first to choose "
-                        "the pattern for traverse."),
+        "description": ("Lists the investigation patterns this graph supports: ATT&CK techniques (such as T1071) "
+                        "and triage patterns (such as TRIAGEM-IP) for when the attack type is not known yet. Each "
+                        "comes with the type it starts from and its hops, each with the question it answers. Call it "
+                        "first to choose the pattern for traverse."),
         "input_schema": {"type": "object", "additionalProperties": False, "required": [], "properties": {}},
     },
     {
@@ -50,13 +57,14 @@ TOOL_SPECS = [
     },
     {
         "name": "traverse",
-        "description": ("Runs an investigation pattern (an ATT&CK technique such as T1071) on the graph from the "
+        "description": ("Runs an investigation pattern (an ATT&CK technique such as T1071, or a triage pattern "
+                        "such as TRIAGEM-IP) on the graph from the "
                         "given entity IDs and returns the hops in order, each with the entities reached. "
                         "Returns a traversal_id for search_facts."),
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["pattern", "start", "at"],
             "properties": {
-                "pattern": {"type": "string", "description": "Technique of the pattern, e.g. T1071."},
+                "pattern": {"type": "string", "description": "ID of the pattern, e.g. T1071 or TRIAGEM-IP."},
                 "start": {"type": "array", "items": {"type": "string"},
                           "description": "IDs to start from: for an IP, the address id that resolve_observable "
                                          "returned (network/ip); otherwise the entity id."},
@@ -78,20 +86,54 @@ TOOL_SPECS = [
     },
 ]
 TOOL_NAMES = [t["name"] for t in TOOL_SPECS]
+# The MCP server exposes exactly these; the pattern assistant's tools below stay out of it.
+MCP_TOOLS = tuple(TOOL_NAMES)
+
+# Tools of the pattern assistant of the portal (still read only).
+AUTHOR_SPECS = [
+    {
+        "name": "describe_ontology",
+        "description": ("Describes the ontology in force: each type with its parent, key and attributes, and each "
+                        "relationship with the types it goes from and to and where it is stored (graph or facts). "
+                        "Use it to write hops and fact groups that the ontology accepts."),
+        "input_schema": {"type": "object", "additionalProperties": False, "required": [], "properties": {}},
+    },
+    {
+        "name": "check_pattern",
+        "description": ("Checks a draft investigation pattern (the YAML text of one patterns/<ID>.yaml file) with "
+                        "the same COGL checks as the ontology folder, without saving anything. Returns the errors, "
+                        "warnings, whether the ID is new or changes an existing pattern and, when there are no "
+                        "errors, a dry run on the sample alert: how many entities each hop reached and how many "
+                        "facts each group found, with up to 5 sample IDs each. Fix every error before submitting."),
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["yaml"],
+            "properties": {"yaml": {"type": "string", "description": "The full YAML text of the draft pattern."}},
+        },
+    },
+]
+ALL_SPECS = TOOL_SPECS + AUTHOR_SPECS
+ALL_NAMES = [t["name"] for t in ALL_SPECS]
+MAX_DRAFT_CHARS = 50_000
+MAX_TRIAL_HOPS = 40
+MAX_TRIAL_DEPTH = 6
+SAMPLE_IDS = 5
 _TRAVERSALS_LOCK = threading.Lock()
 
 
 def spec(name):
-    return next(t for t in TOOL_SPECS if t["name"] == name)
+    return next(t for t in ALL_SPECS if t["name"] == name)
 
 
 class ToolError(ValueError):
     """A tool call that cannot be answered; the message is meant for the agent."""
 
 
-def check_arguments(name, args):
-    """Refuses unknown tools, unknown fields and missing required fields (the schemas are closed)."""
-    if name not in TOOL_NAMES:
+def check_arguments(name, args, allowed=None):
+    """Refuses unknown tools, unknown fields and missing required fields (the schemas are closed).
+
+    allowed: the tool names accepted here; by default the four of the MCP server.
+    """
+    if name not in (allowed if allowed is not None else TOOL_NAMES):
         raise ToolError(f"unknown tool {name}")
     if not isinstance(args, dict):
         raise ToolError("arguments must be an object")
@@ -131,20 +173,103 @@ def fit(output, limit=None):
 class Toolbox:
     """The read-only tools, with the proposal and the ontology fixed at creation."""
 
-    def __init__(self, graph, facts, proposal=None, ontology=None, traversals=None):
-        """traversals: a store shared by several toolboxes (the MCP server makes one per call)."""
+    def __init__(self, graph, facts, proposal=None, ontology=None, traversals=None, sample=None):
+        """traversals: a store shared by several toolboxes (the MCP server makes one per call).
+
+        sample: the alert check_pattern dry-runs on ({type, value, at, network, scope}), fixed by the server.
+        """
         self.graph, self.facts = graph, facts
         self.proposal = proposal
         self.ontology = ontology
         self.model = validate.load_model(ontology)
         self.traversals = traversals if traversals is not None else OrderedDict()
+        self.sample = sample
 
     def run(self, name, args):
-        check_arguments(name, args)
+        check_arguments(name, args, ALL_NAMES)
         return fit(getattr(self, name)(**args))
 
+    def folder(self):
+        return Path(self.ontology) if self.ontology else validate.ROOT
+
+    def describe_ontology(self):
+        m = self.model
+        types = [{k: v for k, v in {
+            "name": t.name, "parent": t.parent, "abstract": t.abstract or None, "storage": t.storage, "key": t.key,
+            "attributes": sorted(t.attributes) or None,
+            "description": (t.description or "").strip().split("\n")[0] or None}.items() if v is not None}
+            for t in m.types.values()]
+        relationships = [{k: v for k, v in {
+            "name": r.name, "from": list(r.sources), "to": list(r.targets), "storage": r.storage,
+            "transitive": r.transitive or None,
+            "description": (r.description or "").strip().split("\n")[0] or None}.items() if v is not None}
+            for r in m.relationships.values()]
+        from cogl import checks
+        return {"version": m.version, "types": types, "relationships": relationships,
+                "pattern_id": {"regex": checks.PATTERN_ID, "max_length": checks.PATTERN_ID_MAX,
+                               "file": "patterns/<technique>.yaml"}}
+
+    def check_pattern(self, yaml):
+        """Checks a draft pattern and dry-runs it on the sample alert. Writes nothing."""
+        from cogl import checks, language
+        if not isinstance(yaml, str) or len(yaml) > MAX_DRAFT_CHARS:
+            raise ToolError(f"the draft must be a text of at most {MAX_DRAFT_CHARS} characters")
+        out = {"technique": None, "status": None, "errors": [], "warnings": [], "trial": None}
+        try:
+            data = language.load_yaml(yaml)
+        except language.LanguageError as error:
+            out["errors"] = [str(e) for e in error.errors]
+            return out
+        if not isinstance(data, dict):
+            out["errors"] = ["the draft must be a YAML mapping with technique, start_type, hops and facts"]
+            return out
+        technique = data.get("technique")
+        if not checks.valid_pattern_id(technique):
+            out["errors"] = [f"technique {technique!r} is not a valid pattern id: it must match "
+                             f"{checks.PATTERN_ID} and have at most {checks.PATTERN_ID_MAX} characters"]
+            return out
+        out["technique"] = technique
+        out["status"] = "changes_existing" if (self.folder() / "patterns" / f"{technique}.yaml").exists() else "new"
+        out["errors"] = [str(e) for e in checks.validate_pattern(self.model, data, f"{technique}.yaml")]
+        if out["errors"]:
+            return out
+        out["warnings"] = [f"{technique}.yaml: hop {h['id']} has no question" for h in data["hops"]
+                           if not h.get("question")]
+        if not data.get("name"):
+            out["warnings"].append(f"{technique}.yaml: the pattern has no name")
+        out["trial"] = self.trial(data)
+        return out
+
+    def trial(self, pattern):
+        """Dry run of a valid pattern on the sample alert: counts and sample IDs per hop and per fact group."""
+        hops = pattern["hops"]
+        deep = [h["id"] for h in hops if (h.get("max_depth") or 1) > MAX_TRIAL_DEPTH]
+        if len(hops) > MAX_TRIAL_HOPS:
+            return {"skipped": f"the draft has {len(hops)} hops; the dry run takes at most {MAX_TRIAL_HOPS}"}
+        if deep:
+            return {"skipped": f"max_depth above {MAX_TRIAL_DEPTH} in hop(s) {', '.join(deep)}; lower it to dry run"}
+        s = self.sample
+        if not s:
+            return {"skipped": "no sample alert was given"}
+        candidates = self.resolve_observable(s["type"], s["value"], s.get("at"), s.get("network"),
+                                             s.get("scope"))["candidates"]
+        if not candidates:
+            return {"sample": s, "candidates": 0, "skipped": "the sample alert resolves to no entity"}
+        by_address = pattern["start_type"] == "NetworkAddress"
+        start = sorted({c["address"] if by_address and c.get("address") else c["id"] for c in candidates})
+        result = investigation.traverse(self.graph, pattern, start, s.get("at"), proposal=self.proposal)
+        found, totals = investigation.search_facts_with_totals(self.facts, self.model, pattern, result,
+                                                               limit=SAMPLE_IDS, proposal=self.proposal)
+        return {"sample": s, "candidates": len(candidates), "start": start,
+                "hops": [{"hop": h["id"], "reached": len(result.get(h["id"], [])),
+                          "sample_ids": [r["node"]["id"] for r in result.get(h["id"], [])[:SAMPLE_IDS]]}
+                         for h in hops],
+                "facts": [{"group": g, "total": max(totals.get(g, 0), len(docs)),
+                           "sample_ids": [(d.get("context") or {}).get("id") for d in docs[:SAMPLE_IDS]]}
+                          for g, docs in found.items()]}
+
     def list_patterns(self):
-        folder = Path(self.ontology) if self.ontology else validate.ROOT
+        folder = self.folder()
         out = []
         for path in sorted((folder / "patterns").glob("*.yaml")):
             p = validate.load_pattern(path.stem, self.ontology)

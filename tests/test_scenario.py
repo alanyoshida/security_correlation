@@ -114,6 +114,50 @@ class Scenario(unittest.TestCase):
         self.assertEqual([l["node"]["name"] for l in t["reach"]], ["comprovantes-pagamentos"])
         self.assertEqual([l["node"]["name"] for l in t["business_unit"]], ["Pagamentos"])
 
+    def test_triage_pattern_covers_the_technique_and_goes_wider(self):
+        # TRIAGEM-IP is not an ATT&CK technique: it is the first look when the attack type is unknown.
+        # It must reach everything T1071 reaches, plus what is around: other addresses, the accounts reached.
+        triage = validate.load_pattern("TRIAGEM-IP")
+        t = traverse(self.graph, triage, [self.e["address"]], self.c["at"])
+        for hop, rows in self.traversal.items():
+            self.assertEqual(ids(t[hop]), ids(rows), hop)
+        self.assertIn(self.e["address"], ids(t["addresses"]))
+        self.assertIn(self.e["scope"], ids(t["reach_scope"]))
+        found = search_facts(self.facts, self.model, triage, t)
+        for group, expected in self.e["facts"].items():
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), expected, group)
+
+    def test_resource_by_name_and_resource_triage(self):
+        # Any resource can start an investigation: by ID or, when no ID matches, by its exact name.
+        by_name = resolve_observable(self.graph, "Resource", "api-checkout", self.c["at"])
+        self.assertEqual(sorted(r["scope"] for r in by_name), ["pagamentos-dev", "pagamentos-prod"])
+        self.assertEqual({r["method"] for r in by_name}, {"exact_name"})
+        picked = resolve_observable(self.graph, "Resource", "api-checkout", self.c["at"], scope="pagamentos-prod")
+        self.assertEqual([r["id"] for r in picked], [self.e["resource"]])
+        by_id = resolve_observable(self.graph, "Resource", self.e["resource"], self.c["at"])
+        self.assertEqual([r["method"] for r in by_id], ["exact_id"])
+        # TRIAGEM-RECURSO from the resource reaches what TRIAGEM-IP reaches after its first hop,
+        # and the facts about the resource itself come through target: start.
+        pattern = validate.load_pattern("TRIAGEM-RECURSO")
+        t = traverse(self.graph, pattern, [self.e["resource"]], self.c["at"])
+        for hop in ("scope", "cluster", "image", "repository", "identity"):
+            self.assertEqual(ids(t[hop]), [self.e[hop]], hop)
+        self.assertEqual(ids(t["reach"]), self.e["reach"])
+        self.assertIn(self.e["address"], ids(t["addresses"]))
+        found = search_facts(self.facts, self.model, pattern, t)
+        for group in ("resource_findings", "previous_incidents", "repository_findings"):
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), self.e["facts"][group], group)
+        self.assertNotIn("start", traverse(self.graph, self.pattern, [self.e["address"]], self.c["at"]))
+
+    def test_pattern_ids_never_leave_the_patterns_folder(self):
+        from cogl import checks
+        for good in ("T1071", "T1078.004", "TRIAGEM-IP"):
+            self.assertTrue(checks.valid_pattern_id(good), good)
+        for bad in ("../ontology", "A/B", "X..Y", "t1071", "", "-X", None):
+            self.assertFalse(checks.valid_pattern_id(bad), bad)
+            with self.assertRaises(FileNotFoundError):
+                validate.load_pattern(bad)
+
     # --- search_facts ---------------------------------------------------
     def test_facts_return_the_answer_key(self):
         found = search_facts(self.facts, self.model, self.pattern, self.traversal)

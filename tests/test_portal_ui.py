@@ -69,8 +69,9 @@ class Screens(unittest.TestCase):
 
     # 7.1
     def test_each_role_sees_only_its_actions(self):
-        expected = {"reader": ["Grafo", "Travessia", "Ontologia", "Editor", "Propostas", "Casos"],
-                    "tester": ["Grafo", "Travessia", "Cypher", "Ontologia", "Editor", "Propostas", "Casos", "Agente"]}
+        expected = {"reader": ["Grafo", "Travessia", "Ontologia", "Editor", "Propostas", "Casos", "Triagem"],
+                    "tester": ["Grafo", "Travessia", "Cypher", "Ontologia", "Editor", "Propostas", "Casos", "Agente",
+                               "Triagem"]}
         expected["approver"] = expected["tester"]
         names = {"reader": "leitor", "tester": "testador", "approver": "aprovador"}
         for role in ROLES:
@@ -105,6 +106,18 @@ class Screens(unittest.TestCase):
         self.assertIn("RUNS_ON", relationships)
         self.assertGreater(page.locator("canvas").count(), 0)
         self.shot(page, "graph")
+        # Zoom buttons and bar: each button moves the bar, and the bar moves the zoom.
+        bar = lambda: int(page.input_value("[data-testid=zoom-bar]"))
+        start = bar()
+        page.click("[data-testid=zoom-in]")
+        page.wait_for_function(f"() => +document.querySelector('[data-testid=zoom-bar]').value > {start}")
+        page.click("[data-testid=zoom-out]")
+        page.click("[data-testid=zoom-out]")
+        page.wait_for_function(f"() => +document.querySelector('[data-testid=zoom-bar]').value < {start}")
+        page.fill("[data-testid=zoom-bar]", "90")
+        self.assertEqual(bar(), 90)
+        page.click("[data-testid=zoom-fit]")
+        page.wait_for_function("() => +document.querySelector('[data-testid=zoom-bar]').value !== 90")
 
     # 7.3 (without saving the case)
     def test_traversal_hop_by_hop_and_ambiguous(self):
@@ -120,10 +133,29 @@ class Screens(unittest.TestCase):
         page.click("text=◀ voltar")
         self.assertIn("resource", page.inner_text("[data-testid=hop-detail]"))
         self.shot(page, "traversal")
+        page.locator("[data-testid=hops] button", has_text="reach (").click()
+        self.shot(page, "traversal-reach")
         page.fill("[data-testid=traversal-network]", "")
         page.click("[data-testid=run-traversal]")
         page.wait_for_selector("text=O observável é ambíguo")
         self.assertEqual(page.locator("text=Escolher").count(), 2)
+
+    def test_traversal_from_a_resource_by_name(self):
+        page = self.login("reader")
+        page.goto(f"{WEB}/#traversal")
+        page.select_option("[data-testid=traversal-pattern]", "TRIAGEM-RECURSO")
+        self.assertEqual(page.locator("[data-testid=traversal-network]").count(), 0)
+        page.fill("[data-testid=traversal-value]", "api-check")
+        page.wait_for_function("() => document.querySelectorAll('#traversal-suggestions option').length > 0")
+        page.fill("[data-testid=traversal-value]", "api-checkout")
+        page.click("[data-testid=run-traversal]")
+        page.wait_for_selector("text=O observável é ambíguo")
+        self.assertIn("pagamentos-dev", page.inner_text("main"))
+        page.locator("div.row", has_text="pagamentos-prod").locator("[data-testid=choose-candidate]").click()
+        page.wait_for_selector("[data-testid=hops]")
+        self.assertIn("1. scope (1)", page.locator("[data-testid=hops] button").all_inner_texts())
+        self.assertIn("INC-SYNT-0001", page.inner_text("aside"))
+        self.shot(page, "traversal-resource")
 
     # 7.4
     def test_cypher_and_ontology(self):
@@ -201,6 +233,113 @@ class Screens(unittest.TestCase):
         page.wait_for_selector("[data-testid=agent-off]")
         self.assertIn("ANTHROPIC_API_KEY", page.inner_text("[data-testid=agent-off]"))
         self.assertTrue(page.locator("[data-testid=run-agent]").is_disabled())
+
+    # triage-and-pattern-assistant 6.4: the screens with scripted runs (the browser answers /api/agent/*
+    # and /api/jobs/* itself, so no model is called and nothing is saved).
+    def scripted(self, page, result):
+        import json
+        status = {"enabled": True, "model": "claude-opus-5-5", "reason": None, "max_rounds": 15, "max_seconds": 180,
+                  "sends_data_to": "Anthropic API (synthetic data only)"}
+        reply = lambda route, body, code=200: route.fulfill(status=code, content_type="application/json",
+                                                            body=json.dumps(body))
+        page.route("**/api/agent/status", lambda r: reply(r, status))
+        page.route("**/api/agent/runs?*", lambda r: reply(r, {"runs": []}))
+        page.route("**/api/agent/triage", lambda r: reply(r, {"job_id": "job-ui", "state": "running"}, 202))
+        page.route("**/api/agent/pattern", lambda r: reply(r, {"job_id": "job-ui", "state": "running"}, 202))
+        page.route("**/api/jobs/job-ui", lambda r: reply(r, {"id": "job-ui", "action": "x", "target": "x",
+                                                            "state": "ok", "result": result}))
+
+    RUN = {"status": "complete", "stop": "delivered", "model": "claude-opus-5-5", "rounds": 3, "seconds": 20.5,
+           "usage": {"input_tokens": 1000, "output_tokens": 300}, "answer": None, "tool_calls": []}
+
+    def test_triage_report(self):
+        page = self.login("tester")
+        self.scripted(page, {**self.RUN, "run": "tri-ui", "kind": "triage", "pattern": "TRIAGEM-IP",
+                             "alert": {"type": "NetworkAddress", "value": "10.20.3.17", "at": "2026-11-20T03:12:00Z",
+                                       "network": "vpc-pagamentos-prod", "scope": None}, "description": "",
+                             "report": {"context": "## Recurso\n**api-checkout**", "unverified_count": 1, "gaps": [
+                                 {"kind": "data", "hop": "service", "description": "empty", "source": "server"}],
+                                 "hypotheses": [
+                                     {"technique": "T1071", "label": "C2", "confidence": "medium",
+                                      "evidence_ids": ["res-1"], "unverified_ids": [], "no_evidence": False,
+                                      "next_pattern": "T1071", "reasoning": "saída"},
+                                     {"technique": "T1567", "label": "exfiltração", "confidence": "low",
+                                      "evidence_ids": ["FND-X"], "unverified_ids": ["FND-X"], "no_evidence": True,
+                                      "next_pattern": None, "next_pattern_missing": "T1567", "reasoning": "?"}]}})
+        page.goto(f"{WEB}/#triage")
+        page.click("[data-testid=run-triage]")
+        report = page.wait_for_selector("[data-testid=triage-report]", timeout=15000)
+        text = report.inner_text()
+        for expected in ("api-checkout", "FND-X · não comprovado", "sem evidência", "Rodar T1071 na travessia",
+                         "T1567 não existe", "falta de dados", "calculada pelo portal"):
+            self.assertIn(expected, text)
+        self.assertEqual(page.locator("[data-testid=triage-report] h2").count(), 1)  # markdown rendered
+        self.shot(page, "triage")
+        page.click("[data-testid=ask-pattern]")
+        self.assertIn("T1567", page.input_value("[data-testid=pattern-request]"))
+        page.click("[data-testid=tab-triage]")
+        page.click("[data-testid=run-next-pattern]", timeout=15000)
+        page.wait_for_selector("[data-testid=handoff-note]", timeout=15000)
+        self.assertIn("#traversal", page.url)
+
+    def draft_result(self, yaml_text, errors):
+        return {**self.RUN, "run": "drf-ui", "kind": "pattern_draft", "request": "x", "triage_run": None,
+                "sample": None, "last_checked_draft": None, "ready_for_editor": not errors,
+                "server_check": {"technique": "TRIAGEM-UI", "status": "new", "errors": errors, "warnings": [],
+                                 "trial": {"skipped": "no sample alert was given"}},
+                "draft": {"technique": "TRIAGEM-UI", "yaml": yaml_text, "rationale": "por quê",
+                          "gaps": [{"kind": "model", "hop": None, "description": "faltam fluxos", "source": "agent"}]}}
+
+    def test_draft_with_errors_cannot_go_to_the_editor(self):
+        page = self.login("tester")
+        self.scripted(page, self.draft_result("technique: TRIAGEM-UI\n", ["hops.x: unknown relationship TALKS_TO"]))
+        page.goto(f"{WEB}/#triage")
+        page.click("[data-testid=tab-pattern]")
+        page.fill("[data-testid=pattern-request]", "um padrão")
+        page.click("[data-testid=run-pattern]")
+        page.wait_for_selector("[data-testid=check-errors]", timeout=15000)
+        self.assertIn("TALKS_TO", page.inner_text("[data-testid=pattern-draft]"))
+        self.assertEqual(page.locator("[data-testid=open-in-editor]").count(), 0)
+
+    def test_valid_draft_opens_in_the_editor(self):
+        from pathlib import Path
+        text = (Path(__file__).resolve().parent.parent / "ontology" / "patterns" / "TRIAGEM-IP.yaml").read_text(
+            encoding="utf-8").replace("technique: TRIAGEM-IP", "technique: TRIAGEM-UI")
+        page = self.login("tester")
+        self.scripted(page, self.draft_result(text, []))
+        page.goto(f"{WEB}/#triage")
+        page.click("[data-testid=tab-pattern]")
+        page.fill("[data-testid=pattern-request]", "um padrão")
+        page.click("[data-testid=run-pattern]")
+        page.click("[data-testid=open-in-editor]", timeout=15000)
+        page.wait_for_selector("[data-testid=draft-notice]", timeout=30000)
+        self.assertIn("patterns/TRIAGEM-UI.yaml", page.inner_text("[data-testid=draft-notice]"))
+        self.assertIn("TRIAGEM-UI", page.input_value("[data-testid=edit-summary]"))
+        self.assertTrue(page.locator("button", has_text="patterns/TRIAGEM-UI.yaml").count())
+        value = page.evaluate("() => window.__coglEditor.getModel().getValue()")
+        self.assertIn("technique: TRIAGEM-UI", value)
+        self.shot(page, "draft-in-editor")
+
+    def test_draft_over_an_existing_pattern_shows_the_diff(self):
+        from pathlib import Path
+        text = (Path(__file__).resolve().parent.parent / "ontology" / "patterns" / "TRIAGEM-IP.yaml").read_text(
+            encoding="utf-8").replace("Qual recurso tinha este endereço", "Que recurso tinha o endereço")
+        result = self.draft_result(text, [])
+        result["server_check"].update(technique="TRIAGEM-IP", status="changes_existing")
+        page = self.login("tester")
+        self.scripted(page, result)
+        page.goto(f"{WEB}/#triage")
+        page.click("[data-testid=tab-pattern]")
+        page.fill("[data-testid=pattern-request]", "ajuste")
+        page.click("[data-testid=run-pattern]")
+        page.click("[data-testid=open-in-editor]", timeout=15000)
+        page.wait_for_selector("[data-testid=draft-notice]", timeout=30000)
+        self.assertIn("sobre o padrão existente", page.inner_text("[data-testid=draft-notice]"))
+        page.click("[data-testid=toggle-diff]")
+        page.wait_for_selector("[data-testid=draft-diff] .monaco-diff-editor", timeout=15000)
+        page.wait_for_selector("[data-testid=draft-diff] .line-insert, [data-testid=draft-diff] .char-insert",
+                               timeout=15000)
+        self.shot(page, "draft-diff")
 
 
 if __name__ == "__main__":

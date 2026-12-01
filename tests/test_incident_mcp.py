@@ -117,12 +117,12 @@ class Stdio(unittest.TestCase):
         g = Graph()
         count = lambda: g.cypher("MATCH (n) WITH count(n) AS n MATCH ()-[r]->() RETURN n, count(r) AS r")[0]
         docs = lambda: {i: Facts().call("GET", f"{i}/_count")["count"] for i in ("findings", "incidents", "risks")}
-        before = (count(), docs(), tree(ROOT / "ontology"), tree(ROOT / "proposals"))
+        state = lambda: (count(), docs(), tree(ROOT / "ontology"), tree(ROOT / "proposals"), tree(ROOT / "cases"))
+        before = state()
         self.investigate()
         call(self.env, tool("list_patterns", {}),
              tool("search_facts", {"pattern": "T1071", "traversal_id": "tr-missing"}))
-        self.assertEqual((count(), docs(), tree(ROOT / "ontology"), tree(ROOT / "proposals")), before)
-        self.assertFalse((ROOT / "cases").exists())
+        self.assertEqual(state(), before)
 
     def test_errors_keep_the_session(self):
         missing, patterns = call(self.env, tool("search_facts", {"pattern": "T1071", "traversal_id": "tr-missing"}),

@@ -3,6 +3,7 @@ import { monaco } from "../monaco";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api";
 import { Failure } from "../components/TrialPicker";
+import { take, type DraftHandoff } from "../handoff";
 import { CoglClient, ROOT } from "../lsp";
 import { useCan } from "../session";
 
@@ -21,6 +22,9 @@ export function EditorScreen() {
   const [summary, setSummary] = useState("");
   const [saved, setSaved] = useState<{ id: string; commit: string; files: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<DraftHandoff | null>(null);
+  const [showDiff, setShowDiff] = useState(false);
+  const diffBox = useRef<HTMLDivElement>(null);
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 
   useEffect(() => {
@@ -44,8 +48,23 @@ export function EditorScreen() {
         originals.current.set(f.path, f.text);
         monaco.editor.createModel(f.text, "yaml", monaco.Uri.parse(`${ROOT}/ontology/${f.path}`));
       });
-      setFiles(r.files);
-      show("ontology.yaml", r.files);
+      // A draft of the pattern assistant, opened from the triage screen: new file or over the existing one.
+      const draft = take<DraftHandoff>("draft");
+      let list = r.files;
+      if (draft) {
+        const uri = monaco.Uri.parse(`${ROOT}/ontology/${draft.path}`);
+        const existing = monaco.editor.getModel(uri);
+        if (existing) existing.setValue(draft.text);
+        else {
+          monaco.editor.createModel(draft.text, "yaml", uri);
+          originals.current.set(draft.path, "");
+          list = [...r.files, { path: draft.path, text: "", editable: true, reason: null }];
+        }
+        setDraft(draft);
+        setSummary(`${draft.technique}: rascunho do assistente de padrões (${draft.run})`);
+      }
+      setFiles(list);
+      show(draft?.path ?? "ontology.yaml", list);
       await c.connect();
       if (!alive) return;
       c.registerProviders();
@@ -77,9 +96,20 @@ export function EditorScreen() {
     setError(null); setSaved(null);
     const edited = changed();
     if (!Object.keys(edited).length) { setError("Nada mudou."); return; }
-    try { setSaved(await api("/api/edits", { body: { summary, files: edited } })); }
+    try { setSaved(await api("/api/edits", { body: { summary, files: edited, drafted_by: draft?.run ?? null } })); }
     catch (e) { setError(errorText(e)); }
   }
+
+  // The difference between the pattern in force and the draft, in a diff editor made only when opened.
+  useEffect(() => {
+    if (!showDiff || !draft || !diffBox.current) return;
+    const original = monaco.editor.createModel(originals.current.get(draft.path) ?? "", "yaml");
+    const modified = monaco.editor.getModel(monaco.Uri.parse(`${ROOT}/ontology/${draft.path}`));
+    const diff = monaco.editor.createDiffEditor(diffBox.current, { theme: dark ? "vs-dark" : "vs", readOnly: true,
+      automaticLayout: true, minimap: { enabled: false }, fontSize: 12, renderSideBySide: true });
+    if (modified) diff.setModel({ original, modified });
+    return () => { diff.dispose(); original.dispose(); };
+  }, [showDiff, draft]);
 
   const file = files.find((f) => f.path === current);
   return (
@@ -93,6 +123,13 @@ export function EditorScreen() {
       <div className="tabs">
         {files.map((f) => <button key={f.path} className={f.path === current ? "on" : ""} onClick={() => show(f.path)}>{f.path}{f.editable ? "" : " 🔒"}</button>)}
       </div>
+      {draft && (
+        <div className="notice small" data-testid="draft-notice">
+          Rascunho do assistente de padrões ({draft.run}) aberto em <code>{draft.path}</code>
+          {draft.status === "changes_existing" ? ", sobre o padrão existente" : ", como padrão novo"}. Revise antes de salvar: ao salvar, você é o autor da proposta, e a evidência registra a origem do rascunho.
+          {draft.status === "changes_existing" && <button onClick={() => setShowDiff(!showDiff)} data-testid="toggle-diff">{showDiff ? "Esconder a diferença" : "Ver a diferença"}</button>}
+        </div>)}
+      {showDiff && <div ref={diffBox} className="editor" data-testid="draft-diff" />}
       {file && !file.editable && <div className="notice small">{file.reason ?? "Somente leitura para o seu papel."}</div>}
       {!canSave && <div className="notice small">Você pode ler e ver os erros. Salvar uma edição como proposta exige o papel testador.</div>}
       <div ref={box} className="editor" data-testid="editor" />

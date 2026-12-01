@@ -32,9 +32,21 @@ def resolve_observable(graph, type_, value, at=None, scope=None, network=None, p
     types returns the entity itself.
     """
     if type_ != "NetworkAddress":
-        rows = graph.cypher(f"MATCH (n:Entity:`{type_}` {{id: $value}}) RETURN n", value=value)
-        return [{"id": l["n"]["id"], "type": l["n"]["type"], "name": l["n"].get("name"),
-                 "method": "exact_id"} for l in rows]
+        # Exact ID first; when nothing has that ID, the entities of that type with exactly that name
+        # (a name can repeat, e.g. the same deployment in prod and dev: then they all come back).
+        found = []
+        for method, where in (("exact_id", "n.id = $value"), ("exact_name", "n.name = $value")):
+            found = graph.cypher(
+                f"MATCH (n:Entity:`{type_}`) WHERE {where} "
+                "OPTIONAL MATCH (n)-[:LOCATED_IN]->(sc:Entity:Scope) "
+                "WITH n, sc WHERE $scope IS NULL OR sc.name = $scope OR sc.id = $scope "
+                "RETURN n, sc ORDER BY n.id", value=value, scope=scope)
+            if found:
+                break
+        return [{k: v for k, v in {"id": l["n"]["id"], "type": l["n"]["type"], "name": l["n"].get("name"),
+                                   "scope": (l["sc"] or {}).get("name"), "cloud": l["n"].get("cloud_provider"),
+                                   "method": method}.items() if v is not None or k in ("id", "type", "method")}
+                for l in found]
     if not at:
         raise ValueError("a network address can only be resolved with a time")
     rows = graph.cypher(
@@ -91,6 +103,12 @@ def traverse(graph, pattern, start, at, pin=None, proposal=None):
             rows = [l for l in rows if l["node"]["id"] in pin[hop["id"]]]
         result[hop["id"]] = rows
         arrival[hop["id"]] = sorted({l["node"]["id"] for l in rows})
+    # A fact group can be about the starting entities themselves (target: start), as in a pattern that
+    # starts from a resource. Only then are they read, so the other patterns cost no extra query.
+    if any(f["target"] == "start" for f in pattern.get("facts") or []):
+        result["start"] = [{"from": None, "node": l["node"], "edge": None, "depth": 0} for l in graph.cypher(
+            f"MATCH (n:Entity:`{pattern['start_type']}`) WHERE n.id IN $ids RETURN n AS node ORDER BY n.id",
+            ids=sorted(set(start)))]
     return result
 
 

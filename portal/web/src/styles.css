@@ -64,6 +64,11 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 tr.clickable { cursor: pointer; } tr.clickable:hover, tr.selected { background: var(--soft); }
 
+.graph-wrap { position: relative; }
+.zoom { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; align-items: center; padding: 4px 6px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; z-index: 2; }
+.zoom button { min-width: 28px; padding: 2px 6px; }
+.zoom input[type=range] { width: 120px; padding: 0; border: 0; }
 .graph { height: 520px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .hops { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .hops button.on { background: var(--accent); color: var(--accent-fg); }
@@ -74,3 +79,21 @@ tr.clickable { cursor: pointer; } tr.clickable:hover, tr.selected { background: 
 .tabs button.on { background: var(--accent-soft); font-weight: 600; }
 .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; word-break: break-word; }
+
+/* Agent answers rendered from markdown */
+.markdown { line-height: 1.6; max-width: 80ch; overflow-wrap: anywhere; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4 { margin: 1.2em 0 .4em; line-height: 1.3; font-weight: 650; }
+.markdown h1 { font-size: 1.2rem; } .markdown h2 { font-size: 1.1rem; } .markdown h3 { font-size: 1rem; } .markdown h4 { font-size: .95rem; color: var(--muted); }
+.markdown p, .markdown ul, .markdown ol, .markdown blockquote, .markdown table, .markdown pre { margin: 0 0 .8em; }
+.markdown ul, .markdown ol { padding-left: 1.4em; }
+.markdown ul { list-style: disc; } .markdown ol { list-style: decimal; } .markdown ul ul { list-style: circle; }
+.markdown li + li { margin-top: .2em; }
+.markdown code { background: var(--code); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.markdown pre code { border: 0; padding: 0; background: none; }
+.markdown blockquote { border-left: 3px solid var(--accent); padding: 2px 12px; color: var(--muted); }
+.markdown table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
+.markdown th, .markdown td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+.markdown th { background: var(--soft); }
+.markdown hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
