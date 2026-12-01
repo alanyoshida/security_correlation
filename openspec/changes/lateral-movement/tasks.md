@@ -34,5 +34,5 @@
 ## 4. Documentação e verificação
 
 - [x] 4.1 Atualizar o roteiro (o passo dos caminhos de ataque), a página do padrão na COGL e o R17 no roadmap.
-- [ ] 4.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.
+- [x] 4.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.
 - [x] 4.3 Medir o tempo dos caminhos no teste de volume (escala 10), antes e depois, e registrar.
