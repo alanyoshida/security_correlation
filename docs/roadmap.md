@@ -37,6 +37,11 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R17 | Movimento lateral nos caminhos de ataque | concluído | M | [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) |
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
+| R20 | Mapa de cobertura do ATT&CK | implementado | M | [attack-coverage](../openspec/changes/attack-coverage/proposal.md) |
+| R21 | Padrões das técnicas cobertas do ATT&CK | ideia | M | `attack-covered-patterns` |
+| R22 | Logs de acesso a dados | ideia | M | `data-access-logs` |
+| R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
+| R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -173,6 +178,8 @@ Isso é arrumação, não precisa de change.
 
 **A ideia:** uma ferramenta somente leitura que consulta os eventos do Google SecOps no período do alerta, guiada pela seção `activity`. Precisa de acesso ao SecOps e do aval da segurança. Pode começar com eventos sintéticos.
 
+**No mapa de cobertura do ATT&CK** ([cobertura-attack.md](cobertura-attack.md)), os eventos do SecOps são três dos dados que faltam: eventos de API da cloud (`cloud_api_events`, de que 58 técnicas da matriz de cloud dependem), eventos de autenticação (`auth_events`) e telemetria de host (`host_telemetry`). Os eventos de API são a fonte que mais destrava técnicas.
+
 **De onde veio:** a conversa sobre o agente de triagem.
 
 ### R10. Padrões de triagem para outros observáveis
@@ -255,6 +262,41 @@ As sugestões passam pela mesma revisão da edição.
 4. **O mesmo para os especialistas.**
 
 **De onde veio:** a conversa de 2026-12-01, depois da delegação.
+
+### R20. Mapa de cobertura do ATT&CK
+**Estado:** implementado em 2026-12-01, change ainda não arquivada · **Change:** [attack-coverage](../openspec/changes/attack-coverage/proposal.md) · **Tamanho:** M
+
+**A ideia:** classificar cada técnica da matriz de cloud (IaaS) do ATT&CK pelo que o grafo e os fatos conseguem investigar (coberta, só contexto ou precisa de dados) e dizer quais dados faltam. O mapa fica em `docs/attack-coverage/coverage.yaml`, e a página [cobertura-attack.md](cobertura-attack.md) é gerada dele e conferida no CI.
+
+**De onde veio:** a pergunta de 2026-12-01 sobre escrever padrões para todas as técnicas do ATT&CK.
+
+### R21. Padrões das técnicas cobertas do ATT&CK
+**Estado:** ideia · **Change sugerida:** `attack-covered-patterns` · **Tamanho:** M · **Depende de:** R20
+
+**A ideia:** escrever, em lotes, os padrões das técnicas que o mapa marca como cobertas ou de contexto útil, cada um com um caso de teste e o valor esperado no gabarito, como os padrões de triagem. Os primeiros candidatos são `T1190`, `T1048`, `T1552.001`, `T1530` e `T1021`. Se o cenário sintético não tiver dados para uma técnica, isso aparece na hora, e decidimos se vale gerar dados.
+
+**De onde veio:** o R20, etapa 2.
+
+### R22. Logs de acesso a dados
+**Estado:** ideia · **Change sugerida:** `data-access-logs` · **Tamanho:** M
+
+**A ideia:** carregar leituras e escritas em buckets e bancos (S3 access logs, Data Access logs, auditoria de banco) como fatos ligados ao recurso e à identidade. É o dado que falta para dizer se alguém de fato leu um pote de ouro (`T1530`, `T1213`, `T1485`).
+
+**De onde veio:** o mapa de cobertura (R20), dado `data_access_logs`.
+
+### R23. Configuração de recursos e do provedor de identidade
+**Estado:** ideia · **Change sugerida:** `resource-config` · **Tamanho:** G
+
+**A ideia:** trazer a configuração e o histórico de configuração dos recursos (AWS Config, Asset Inventory: logs ligados, gatilhos, snapshots, backups, região) e a do provedor de identidade (MFA, acesso condicional, federação). Pede tipos novos na ontologia, como cofre de segredos, snapshot e backup, que o mapa lista como lacunas de modelo.
+
+**De onde veio:** o mapa de cobertura (R20), dados `resource_config` e `identity_provider_config`.
+
+### R24. Métricas de uso e de custo
+**Estado:** ideia · **Change sugerida:** `usage-metrics` · **Tamanho:** M
+
+**A ideia:** métricas de CPU, rede e custo por recurso, para as técnicas de impacto que só aparecem no consumo: negação de serviço e uso indevido de recursos (`T1496`, `T1498`, `T1499`).
+
+**De onde veio:** o mapa de cobertura (R20), dado `metrics`.
 
 ---
 

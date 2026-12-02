@@ -1,0 +1,312 @@
+# Coverage of the MITRE ATT&CK techniques by the ontology and the loaded data
+# (openspec/changes/attack-coverage). The page docs/cobertura-attack.md is generated from
+# this file: python -m context.attack_coverage (and --check, in the CI).
+#
+# status of each technique:
+#   covered       the signal that characterizes the technique is in our graph or facts
+#   context_only  the graph answers who, where and what it reaches, but the signal is in missing data
+#   needs_data    without the missing data, the graph barely helps
+# uses: relationships of the ontology the investigation would walk.
+# missing: keys of `data` below. patterns: investigation patterns that exist in ontology/patterns/.
+# model_gaps: types or relationships the ontology lacks for the technique.
+#
+# Technique names are ATT&CK's (MITRE ATT&CK, open license with attribution); the classification
+# and the notes are ours.
+
+source:
+  matrix: Enterprise, Cloud, IaaS
+  version: "20"
+  url: https://attack.mitre.org/matrices/enterprise/cloud/iaas/
+  read_at: "2026-12-01"
+  entries: 101
+
+data:
+  cloud_api_events:
+    description: Eventos de API do provedor (CloudTrail, Cloud Audit Logs, Activity Log) — quem chamou o quê, de onde e quando.
+    roadmap: R9
+  auth_events:
+    description: Logins, MFA, emissão de tokens e eventos do provedor de identidade.
+    roadmap: R9
+  host_telemetry:
+    description: Processos, comandos, arquivos e conexões locais nos hosts e containers (EDR, auditd, runtime de container).
+    roadmap: R9
+  data_access_logs:
+    description: Leituras e escritas em buckets e bancos (S3 access logs, Data Access logs, auditoria de banco).
+    roadmap: R22
+  resource_config:
+    description: Configuração e histórico de configuração dos recursos (AWS Config, Asset Inventory) — logs ligados, gatilhos, snapshots, backups, regiões.
+    roadmap: R23
+  identity_provider_config:
+    description: Configuração do provedor de identidade — MFA, acesso condicional, federação, chaves SSH.
+    roadmap: R23
+  metrics:
+    description: Métricas de uso (CPU, rede) e de custo dos recursos.
+    roadmap: R24
+
+techniques:
+  # --- Initial Access ----------------------------------------------------------------------------
+  - {id: T1190, name: Exploit Public-Facing Application, tactics: [Initial Access], matrix: iaas, status: covered,
+     uses: [EXPOSES, ROUTES_TO, RUNS_IMAGE, BUILT_FROM, AFFECTS], patterns: [CAMINHO-ATAQUE],
+     note: "Recurso exposto à internet com achado crítico ou de exploit público no recurso, na imagem ou no código: é o que o CAMINHO-ATAQUE já marca como explorável."}
+  - {id: T1199, name: Trusted Relationship, tactics: [Initial Access], matrix: iaas, status: context_only,
+     uses: [CAN_ASSUME, ACCESSES, LOCATED_IN, CHILD_OF], missing: [cloud_api_events],
+     note: "O grafo mostra as identidades que assumem roles entre contas e o que alcançam; o uso dessa confiança por terceiros está nos eventos de API."}
+  - {id: T1078, name: Valid Accounts, tactics: [Initial Access, Persistence, Privilege Escalation, Stealth], matrix: iaas,
+     status: context_only, uses: [AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY], missing: [auth_events, cloud_api_events],
+     patterns: [T1078.004, TRIAGEM-IDENTIDADE, TRIAGEM-CREDENCIAL],
+     note: "Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas."}
+  - {id: T1078.001, name: Default Accounts, tactics: [Initial Access, Persistence, Privilege Escalation, Stealth], matrix: iaas,
+     status: needs_data, missing: [identity_provider_config, auth_events], model_gaps: [atributo de conta padrão ou root na Identity],
+     note: "A ontologia não distingue contas padrão (root, admin de fábrica)."}
+  - {id: T1078.004, name: Cloud Accounts, tactics: [Initial Access, Persistence, Privilege Escalation, Stealth], matrix: iaas,
+     status: context_only, uses: [AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, LOCATED_IN], missing: [auth_events, cloud_api_events],
+     patterns: [T1078.004, TRIAGEM-CREDENCIAL],
+     note: "O padrão T1078.004 segue a credencial até o que ela alcança; confirmar o uso indevido exige os eventos."}
+  # --- Execution ---------------------------------------------------------------------------------
+  - {id: T1651, name: Cloud Administration Command, tactics: [Execution], matrix: iaas, status: context_only,
+     uses: [ACCESSES, USES_IDENTITY], missing: [cloud_api_events],
+     note: "O grafo mostra quais identidades têm acesso admin às máquinas; o comando rodado (SSM, Run Command) está nos eventos."}
+  - {id: T1059, name: Command and Scripting Interpreter, tactics: [Execution], matrix: iaas, status: needs_data,
+     missing: [host_telemetry, cloud_api_events], note: "A técnica-mãe é sobre interpretadores no host; a subtécnica de cloud é a T1059.009."}
+  - {id: T1059.009, name: Cloud API, tactics: [Execution], matrix: iaas, status: context_only,
+     uses: [AUTHENTICATES_AS, CAN_ASSUME, ACCESSES], missing: [cloud_api_events],
+     note: "O que a identidade poderia fazer pela API vem do grafo; as chamadas feitas, dos eventos."}
+  - {id: T1648, name: Serverless Execution, tactics: [Execution], matrix: iaas, status: context_only,
+     uses: [USES_IDENTITY, ACCESSES, LOCATED_IN], missing: [cloud_api_events],
+     note: "Funções (Function) e a identidade delas estão no grafo; criação e invocação suspeitas, nos eventos."}
+  - {id: T1204, name: User Execution, tactics: [Execution], matrix: iaas, status: needs_data, missing: [host_telemetry],
+     note: "Depende de execução feita por uma pessoa num host."}
+  - {id: T1204.003, name: Malicious Image, tactics: [Execution], matrix: iaas, status: context_only,
+     uses: [RUNS_IMAGE, BUILT_FROM, AFFECTS], missing: [host_telemetry], patterns: [TRIAGEM-IMAGEM],
+     note: "Onde a imagem roda, de qual código vem e os achados do scanner estão nos dados; uma imagem sem repositório de origem é suspeita. O comportamento malicioso em execução vem do runtime."}
+  # --- Persistence -------------------------------------------------------------------------------
+  - {id: T1098, name: Account Manipulation, tactics: [Persistence, Privilege Escalation], matrix: iaas, status: context_only,
+     uses: [AUTHENTICATES_AS, CAN_ASSUME, ACCESSES], missing: [cloud_api_events],
+     note: "Credenciais e permissões novas aparecem no grafo como arestas com since recente entre duas cargas; quem fez a mudança está nos eventos."}
+  - {id: T1098.001, name: Additional Cloud Credentials, tactics: [Persistence, Privilege Escalation], matrix: iaas,
+     status: context_only, uses: [AUTHENTICATES_AS], missing: [cloud_api_events],
+     note: "Uma credencial nova de uma identidade aparece como AUTHENTICATES_AS com since recente."}
+  - {id: T1098.003, name: Additional Cloud Roles, tactics: [Persistence, Privilege Escalation], matrix: iaas,
+     status: context_only, uses: [CAN_ASSUME, ACCESSES], missing: [cloud_api_events],
+     note: "Um papel ou acesso novo aparece como CAN_ASSUME ou ACCESSES com since recente."}
+  - {id: T1098.004, name: SSH Authorized Keys, tactics: [Persistence, Privilege Escalation], matrix: iaas, status: needs_data,
+     missing: [host_telemetry, resource_config], note: "As chaves autorizadas ficam no host ou nos metadados da máquina."}
+  - {id: T1136, name: Create Account, tactics: [Persistence], matrix: iaas, status: context_only,
+     uses: [LOCATED_IN, ACCESSES], missing: [cloud_api_events], note: "Uma identidade nova aparece no inventário; quem a criou está nos eventos."}
+  - {id: T1136.003, name: Cloud Account, tactics: [Persistence], matrix: iaas, status: context_only,
+     uses: [LOCATED_IN, ACCESSES, AUTHENTICATES_AS], missing: [cloud_api_events],
+     note: "Como na técnica-mãe, para contas e service accounts de cloud."}
+  - {id: T1546, name: Event Triggered Execution, tactics: [Persistence, Privilege Escalation], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], model_gaps: [gatilhos e regras de evento],
+     note: "Os gatilhos (regras de evento, triggers de função) não estão na ontologia."}
+  - {id: T1525, name: Implant Internal Image, tactics: [Persistence], matrix: iaas, status: context_only,
+     uses: [RUNS_IMAGE, BUILT_FROM, AFFECTS], missing: [cloud_api_events], patterns: [TRIAGEM-IMAGEM],
+     note: "Uma imagem que roda sem BUILT_FROM para um repositório conhecido é o sinal mais forte que temos; o push no registro está nos eventos."}
+  - {id: T1556, name: Modify Authentication Process, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
+     status: needs_data, missing: [identity_provider_config, auth_events], note: "Depende da configuração do provedor de identidade."}
+  - {id: T1556.006, name: Multi-Factor Authentication, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
+     status: needs_data, missing: [identity_provider_config, auth_events], note: "MFA não está na ontologia."}
+  - {id: T1556.007, name: Hybrid Identity, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
+     status: needs_data, missing: [identity_provider_config], note: "A federação com o diretório local não está na ontologia."}
+  - {id: T1556.009, name: Conditional Access Policies, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
+     status: needs_data, missing: [identity_provider_config], note: "Políticas de acesso condicional não estão na ontologia."}
+  # --- Privilege Escalation ----------------------------------------------------------------------
+  - {id: T1548, name: Abuse Elevation Control Mechanism, tactics: [Privilege Escalation], matrix: iaas, status: context_only,
+     uses: [CAN_ASSUME, ACCESSES], missing: [cloud_api_events], note: "As cadeias de CAN_ASSUME mostram até onde uma identidade pode subir."}
+  - {id: T1548.005, name: Temporary Elevated Cloud Access, tactics: [Privilege Escalation], matrix: iaas, status: context_only,
+     uses: [CAN_ASSUME, ACCESSES], missing: [cloud_api_events],
+     note: "Quem pode assumir quem, e o alcance de cada role, vêm do grafo; a elevação feita está nos eventos."}
+  # --- Stealth -----------------------------------------------------------------------------------
+  - {id: T1211, name: Exploitation for Stealth, tactics: [Stealth], matrix: iaas, status: needs_data,
+     missing: [host_telemetry, cloud_api_events], note: "Achados nas ferramentas de segurança ajudariam, mas elas não estão no inventário."}
+  - {id: T1535, name: Unused/Unsupported Cloud Regions, tactics: [Stealth], matrix: iaas, status: context_only,
+     uses: [LOCATED_IN], missing: [resource_config, cloud_api_events], model_gaps: [região como atributo do recurso],
+     note: "A região está no ARN dos recursos, mas não é atributo; com ela, um recurso numa região não usada apareceria no inventário."}
+  # --- Defense Impairment ------------------------------------------------------------------------
+  - {id: T1685, name: Disable or Modify Tools, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], note: "As ferramentas de segurança e o estado delas não estão na ontologia."}
+  - {id: T1685.002, name: Disable or Modify Cloud Log, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], note: "Se os logs estão ligados é configuração; quem desligou está nos eventos."}
+  - {id: T1687, name: Exploitation for Defense Impairment, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
+     missing: [host_telemetry, cloud_api_events], note: "Como a T1211."}
+  - {id: T1578, name: Modify Cloud Compute Infrastructure, tactics: [Defense Impairment], matrix: iaas, status: context_only,
+     uses: [LOCATED_IN, USES_IDENTITY, ACCESSES], missing: [cloud_api_events, resource_config],
+     note: "Mudanças no inventário de computação aparecem no grafo pelos períodos das arestas; o autor e o momento exato estão nos eventos."}
+  - {id: T1578.001, name: Create Snapshot, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], model_gaps: [tipo Snapshot], note: "Snapshots não estão na ontologia."}
+  - {id: T1578.002, name: Create Cloud Instance, tactics: [Defense Impairment], matrix: iaas, status: context_only,
+     uses: [LOCATED_IN, USES_IDENTITY, ACCESSES], missing: [cloud_api_events],
+     note: "Uma máquina nova aparece no inventário, com a identidade e o alcance dela."}
+  - {id: T1578.003, name: Delete Cloud Instance, tactics: [Defense Impairment], matrix: iaas, status: context_only,
+     uses: [LOCATED_IN, HAS_ADDRESS], missing: [cloud_api_events],
+     note: "Uma máquina que some do inventário fecha as arestas (until); o grafo ainda responde o que ela era e o que alcançava."}
+  - {id: T1578.004, name: Revert Cloud Instance, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], note: "Depende do histórico de snapshots e de configuração."}
+  - {id: T1578.005, name: Modify Cloud Compute Configurations, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], note: "Cotas e configurações da conta não estão na ontologia."}
+  - {id: T1666, name: Modify Cloud Resource Hierarchy, tactics: [Defense Impairment], matrix: iaas, status: context_only,
+     uses: [CHILD_OF, LOCATED_IN], missing: [cloud_api_events],
+     note: "CHILD_OF tem período: uma conta que muda de OU ou sai da organização aparece entre duas cargas; quem mudou está nos eventos."}
+  # --- Credential Access -------------------------------------------------------------------------
+  - {id: T1110, name: Brute Force, tactics: [Credential Access], matrix: iaas, status: needs_data, missing: [auth_events],
+     note: "Tentativas de login estão nos eventos de autenticação."}
+  - {id: T1110.001, name: Password Guessing, tactics: [Credential Access], matrix: iaas, status: needs_data, missing: [auth_events],
+     note: "Como a técnica-mãe."}
+  - {id: T1110.003, name: Password Spraying, tactics: [Credential Access], matrix: iaas, status: needs_data, missing: [auth_events],
+     note: "Como a técnica-mãe."}
+  - {id: T1110.004, name: Credential Stuffing, tactics: [Credential Access], matrix: iaas, status: needs_data, missing: [auth_events],
+     note: "Como a técnica-mãe."}
+  - {id: T1555, name: Credentials from Password Stores, tactics: [Credential Access], matrix: iaas, status: needs_data,
+     missing: [cloud_api_events, data_access_logs], model_gaps: [tipo SecretStore],
+     note: "Cofres de segredo não são um tipo da ontologia; com o tipo, ACCESSES diria quem pode ler cada cofre."}
+  - {id: T1555.006, name: Cloud Secrets Management Stores, tactics: [Credential Access], matrix: iaas, status: needs_data,
+     missing: [cloud_api_events, data_access_logs], model_gaps: [tipo SecretStore], note: "Como a técnica-mãe."}
+  - {id: T1606, name: Forge Web Credentials, tactics: [Credential Access], matrix: iaas, status: needs_data,
+     missing: [auth_events, identity_provider_config], note: "Credenciais forjadas aparecem nos eventos de autenticação."}
+  - {id: T1606.001, name: Web Cookies, tactics: [Credential Access], matrix: iaas, status: needs_data, missing: [auth_events],
+     note: "Como a técnica-mãe."}
+  - {id: T1606.002, name: SAML Tokens, tactics: [Credential Access], matrix: iaas, status: needs_data,
+     missing: [auth_events, identity_provider_config], note: "Depende dos certificados e da federação do provedor de identidade."}
+  - {id: T1621, name: Multi-Factor Authentication Request Generation, tactics: [Credential Access], matrix: iaas, status: needs_data,
+     missing: [auth_events], note: "Pedidos de MFA estão nos eventos de autenticação."}
+  - {id: T1040, name: Network Sniffing, tactics: [Credential Access, Discovery], matrix: iaas, status: needs_data,
+     missing: [resource_config, host_telemetry], note: "Espelhamento de tráfego e captura no host não estão nos dados."}
+  - {id: T1528, name: Steal Application Access Token, tactics: [Credential Access], matrix: iaas, status: needs_data,
+     missing: [auth_events, cloud_api_events], note: "Consentimentos e tokens de aplicação não estão na ontologia."}
+  - {id: T1552, name: Unsecured Credentials, tactics: [Credential Access], matrix: iaas, status: context_only,
+     uses: [AFFECTS, AUTHENTICATES_AS, INVOLVES], missing: [host_telemetry],
+     note: "Achados de segredo e incidentes de credencial exposta estão nos fatos; credenciais em memória ou no host, não."}
+  - {id: T1552.001, name: Credentials In Files, tactics: [Credential Access], matrix: iaas, status: covered,
+     uses: [AFFECTS, BUILT_FROM, RUNS_IMAGE, INVOLVES],
+     note: "Achados de segredo no código ou na imagem (SAST, scanner de imagem) e incidentes de credencial exposta são o sinal; o grafo diz onde o código roda e o que a identidade alcança."}
+  - {id: T1552.005, name: Cloud Instance Metadata API, tactics: [Credential Access], matrix: iaas, status: context_only,
+     uses: [EXPOSES, ROUTES_TO, AFFECTS, USES_IDENTITY, ACCESSES], missing: [resource_config, cloud_api_events],
+     note: "Recurso exposto com achado de SSRF e o alcance da identidade dele vêm dos dados; a configuração do serviço de metadados (IMDSv2) e o uso da credencial de fora, não."}
+  # --- Discovery ---------------------------------------------------------------------------------
+  - {id: T1087, name: Account Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events], note: "O grafo diz o que a identidade poderia listar; a listagem feita, os eventos."}
+  - {id: T1087.004, name: Cloud Account, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events], note: "Como a técnica-mãe."}
+  - {id: T1580, name: Cloud Infrastructure Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME, LOCATED_IN], missing: [cloud_api_events], note: "Como a T1087."}
+  - {id: T1538, name: Cloud Service Dashboard, tactics: [Discovery], matrix: iaas, status: needs_data,
+     missing: [auth_events, cloud_api_events], note: "O acesso ao console está nos eventos de autenticação."}
+  - {id: T1526, name: Cloud Service Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events], note: "Como a T1087."}
+  - {id: T1619, name: Cloud Storage Object Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME, EXPOSES], missing: [data_access_logs, cloud_api_events],
+     note: "Quem alcança cada bucket e quais estão expostos vêm do grafo; as listagens, dos logs de acesso."}
+  - {id: T1680, name: Local Storage Discovery, tactics: [Discovery], matrix: iaas, status: needs_data, missing: [host_telemetry],
+     note: "Acontece dentro da máquina."}
+  - {id: T1654, name: Log Enumeration, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events, data_access_logs],
+     note: "O grafo diz quem alcança os buckets de log (como os logs-centralizados); a leitura, os logs de acesso."}
+  - {id: T1046, name: Network Service Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [CONNECTS_TO, FLOWS_FROM], missing: [host_telemetry],
+     note: "Varredura aparece nos fluxos como muitas portas ou destinos a partir de um recurso; tentativas recusadas e varredura local, não."}
+  - {id: T1201, name: Password Policy Discovery, tactics: [Discovery], matrix: iaas, status: needs_data,
+     missing: [cloud_api_events, identity_provider_config], note: "Leitura da política de senha está nos eventos."}
+  - {id: T1069, name: Permission Groups Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events], note: "Como a T1087."}
+  - {id: T1069.003, name: Cloud Groups, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events], model_gaps: [grupos de identidade],
+     note: "Grupos de identidade não são um tipo; a pertença a grupo seria uma relação nova."}
+  - {id: T1518, name: Software Discovery, tactics: [Discovery], matrix: iaas, status: needs_data, missing: [host_telemetry],
+     note: "Acontece dentro da máquina."}
+  - {id: T1518.001, name: Security Software Discovery, tactics: [Discovery], matrix: iaas, status: needs_data,
+     missing: [host_telemetry, cloud_api_events], note: "Como a técnica-mãe, e consultas aos serviços de segurança da cloud."}
+  - {id: T1082, name: System Information Discovery, tactics: [Discovery], matrix: iaas, status: needs_data, missing: [host_telemetry],
+     note: "Acontece dentro da máquina."}
+  - {id: T1614, name: System Location Discovery, tactics: [Discovery], matrix: iaas, status: needs_data, missing: [host_telemetry],
+     note: "Acontece dentro da máquina (por exemplo, consulta ao serviço de metadados)."}
+  - {id: T1049, name: System Network Connections Discovery, tactics: [Discovery], matrix: iaas, status: needs_data,
+     missing: [host_telemetry], note: "Acontece dentro da máquina."}
+  # --- Lateral Movement --------------------------------------------------------------------------
+  - {id: T1021, name: Remote Services, tactics: [Lateral Movement], matrix: iaas, status: context_only,
+     uses: [CONNECTS_TO, FLOWS_FROM, USES_IDENTITY, ACCESSES], missing: [auth_events, host_telemetry],
+     patterns: [CAMINHO-ATAQUE],
+     note: "Conexões entre recursos internos, com a porta, vêm dos fluxos, e o salto lateral do CAMINHO-ATAQUE as usa; o login no serviço remoto, não."}
+  - {id: T1021.007, name: Cloud Services, tactics: [Lateral Movement], matrix: iaas, status: context_only,
+     uses: [AUTHENTICATES_AS, CAN_ASSUME, ACCESSES], missing: [auth_events, cloud_api_events],
+     note: "O que a identidade alcança vem do grafo; o login nos serviços, dos eventos."}
+  - {id: T1021.008, name: Direct Cloud VM Connections, tactics: [Lateral Movement], matrix: iaas, status: context_only,
+     uses: [ACCESSES, USES_IDENTITY], missing: [cloud_api_events],
+     note: "Quem tem acesso admin às máquinas vem do grafo; a conexão pelo console serial ou pelo Instance Connect, dos eventos."}
+  - {id: T1550, name: Use Alternate Authentication Material, tactics: [Lateral Movement], matrix: iaas, status: needs_data,
+     missing: [auth_events, cloud_api_events], note: "Uso de tokens e cookies roubados está nos eventos."}
+  - {id: T1550.001, name: Application Access Token, tactics: [Lateral Movement], matrix: iaas, status: needs_data,
+     missing: [auth_events, cloud_api_events], note: "Como a técnica-mãe."}
+  - {id: T1550.004, name: Web Session Cookie, tactics: [Lateral Movement], matrix: iaas, status: needs_data,
+     missing: [auth_events], note: "Como a técnica-mãe."}
+  # --- Collection --------------------------------------------------------------------------------
+  - {id: T1119, name: Automated Collection, tactics: [Collection], matrix: iaas, status: needs_data,
+     missing: [data_access_logs, cloud_api_events, host_telemetry], note: "A coleta em si está nos logs de acesso e nos eventos."}
+  - {id: T1530, name: Data from Cloud Storage, tactics: [Collection], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME, EXPOSES, AFFECTS, DESIGNATES], missing: [data_access_logs],
+     patterns: [CAMINHO-ATAQUE],
+     note: "Quem alcança cada bucket e banco, os expostos direto, os achados de postura (bucket público) e os potes de ouro vêm dos dados; a leitura feita, dos logs de acesso."}
+  - {id: T1213, name: Data from Information Repositories, tactics: [Collection], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME], missing: [data_access_logs], note: "Como a T1530, para repositórios de informação."}
+  - {id: T1213.006, name: Databases, tactics: [Collection], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME, DESIGNATES], missing: [data_access_logs],
+     note: "Quem alcança cada banco, com o nível de acesso, vem do grafo; as consultas, da auditoria do banco."}
+  - {id: T1074, name: Data Staged, tactics: [Collection], matrix: iaas, status: needs_data,
+     missing: [host_telemetry, data_access_logs], note: "A preparação dos dados acontece no host ou em buckets, e aparece nos logs."}
+  - {id: T1074.002, name: Remote Data Staging, tactics: [Collection], matrix: iaas, status: needs_data,
+     missing: [data_access_logs, cloud_api_events], note: "Escritas incomuns num bucket ou máquina de passagem estão nos logs de acesso."}
+  # --- Exfiltration ------------------------------------------------------------------------------
+  - {id: T1048, name: Exfiltration Over Alternative Protocol, tactics: [Exfiltration], matrix: iaas, status: covered,
+     uses: [CONNECTS_TO, FLOWS_FROM, HAS_ADDRESS],
+     note: "Os fluxos para destinos externos trazem porta, protocolo e volume (bytes) por recurso e horário: o sinal da saída de dados está nos fatos."}
+  - {id: T1537, name: Transfer Data to Cloud Account, tactics: [Exfiltration], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME, LOCATED_IN, CHILD_OF], missing: [cloud_api_events, data_access_logs],
+     note: "Acessos e roles entre contas, e se a outra conta é da organização, vêm do grafo; a cópia ou o compartilhamento, dos eventos."}
+  # --- Impact ------------------------------------------------------------------------------------
+  - {id: T1531, name: Account Access Removal, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [ACCESSES, CAN_ASSUME, AUTHENTICATES_AS], missing: [cloud_api_events],
+     note: "Credenciais que somem aparecem com until; quem as removeu está nos eventos."}
+  - {id: T1485, name: Data Destruction, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [ACCESSES, DESIGNATES], missing: [data_access_logs, cloud_api_events],
+     note: "Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; a destruição, dos logs."}
+  - {id: T1485.001, name: Lifecycle-Triggered Deletion, tactics: [Impact], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], note: "Regras de ciclo de vida de bucket são configuração."}
+  - {id: T1486, name: Data Encrypted for Impact, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [ACCESSES, DESIGNATES], missing: [data_access_logs, cloud_api_events], note: "Como a T1485."}
+  - {id: T1491, name: Defacement, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, ROUTES_TO, ACCESSES], missing: [data_access_logs], note: "Como a T1491.002."}
+  - {id: T1491.002, name: External Defacement, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, ROUTES_TO, ACCESSES], missing: [data_access_logs],
+     note: "O que está exposto e quem pode escrever no conteúdo publicado vêm do grafo; a alteração, dos logs."}
+  - {id: T1499, name: Endpoint Denial of Service, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, ROUTES_TO, FLOWS_FROM], missing: [metrics],
+     note: "O que está exposto e os fluxos de entrada vêm dos dados; a saturação, das métricas."}
+  - {id: T1499.002, name: Service Exhaustion Flood, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, ROUTES_TO, FLOWS_FROM], missing: [metrics], note: "Como a técnica-mãe."}
+  - {id: T1499.003, name: Application Exhaustion Flood, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, ROUTES_TO, FLOWS_FROM], missing: [metrics], note: "Como a técnica-mãe."}
+  - {id: T1499.004, name: Application or System Exploitation, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, ROUTES_TO, AFFECTS], missing: [metrics, host_telemetry],
+     note: "Recurso exposto com achado que derruba o serviço vem dos dados; a queda, das métricas."}
+  - {id: T1490, name: Inhibit System Recovery, tactics: [Impact], matrix: iaas, status: needs_data,
+     missing: [resource_config, cloud_api_events], model_gaps: [tipos Snapshot e Backup],
+     note: "Backups e snapshots não estão na ontologia."}
+  - {id: T1498, name: Network Denial of Service, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, FLOWS_FROM, CONNECTS_TO], missing: [metrics], note: "Como a T1499."}
+  - {id: T1498.001, name: Direct Network Flood, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, FLOWS_FROM, CONNECTS_TO], missing: [metrics], note: "Como a técnica-mãe."}
+  - {id: T1498.002, name: Reflection Amplification, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [EXPOSES, FLOWS_FROM, CONNECTS_TO], missing: [metrics], note: "Como a técnica-mãe."}
+  - {id: T1496, name: Resource Hijacking, tactics: [Impact], matrix: iaas, status: needs_data, missing: [metrics, cloud_api_events],
+     note: "Uso indevido de recursos aparece no consumo e no custo."}
+  - {id: T1496.001, name: Compute Hijacking, tactics: [Impact], matrix: iaas, status: needs_data,
+     missing: [metrics, cloud_api_events, host_telemetry], note: "Mineração aparece no uso de CPU e no custo."}
+  - {id: T1496.002, name: Bandwidth Hijacking, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [CONNECTS_TO, FLOWS_FROM], missing: [metrics],
+     note: "O volume de saída por recurso e destino vem dos fluxos; o consumo total e o custo, das métricas."}
+  - {id: T1489, name: Service Stop, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [ACCESSES, USES_IDENTITY], missing: [cloud_api_events],
+     note: "Quem tem acesso admin aos recursos vem do grafo; a parada, dos eventos."}
+  # --- Outside the IaaS matrix, with a pattern -------------------------------------------------------
+  - {id: T1071, name: Application Layer Protocol, tactics: [Command and Control], matrix: other, status: covered,
+     uses: [HAS_ADDRESS, CONNECTS_TO, FLOWS_FROM, USES_IDENTITY, ACCESSES], patterns: [T1071, TRIAGEM-IP],
+     note: "Fora da matriz IaaS (Comando e Controle). Os fluxos para o destino externo, no horário do alerta, e o contexto do recurso vêm dos dados."}
