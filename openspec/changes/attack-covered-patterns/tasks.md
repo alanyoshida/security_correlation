@@ -19,4 +19,5 @@
 ## 3. Documentação e verificação
 
 - [x] 3.1 Roteiro: um passo com a travessia do `T1530` a partir do `comprovantes-pagamentos` e o que esperar. Atualizar o R21 no roadmap.
-- [ ] 3.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, conferência do mapa, `tsc`, interface) e conferir o CI.
+- [x] 3.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, conferência do mapa, `tsc`, interface) e conferir o CI.
+  - Resultado (2026-12-02): suíte do projeto 411 testes, COGL 188, interface 17, `refdocs --check`, validação da ontologia, conferência do mapa e `tsc` passando; CI verde no commit `1dc3580`.
