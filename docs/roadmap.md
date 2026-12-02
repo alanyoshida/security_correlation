@@ -28,7 +28,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
 | R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/archive/2026-12-01-network-flows/proposal.md) |
 | R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
-| R10 | Padrões de triagem para outros observáveis | ideia | M | `more-triage-patterns` |
+| R10 | Padrões de triagem para outros observáveis | implementado | M | [more-triage-patterns](../openspec/changes/more-triage-patterns/proposal.md) |
 | R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
 | R12 | Novas capacidades no servidor MCP | ideia | M | `mcp-triage-and-paths` |
 | R13 | Carga em fluxo | ideia | M | `streaming-load` |
@@ -176,9 +176,9 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** a conversa sobre o agente de triagem.
 
 ### R10. Padrões de triagem para outros observáveis
-**Estado:** ideia · **Change sugerida:** `more-triage-patterns` · **Tamanho:** M
+**Estado:** implementado em 2026-12-01, change ainda não arquivada · **Change:** [more-triage-patterns](../openspec/changes/more-triage-patterns/proposal.md) · **Tamanho:** M
 
-**Hoje** há `TRIAGEM-IP` e `TRIAGEM-RECURSO`.
+**Antes** havia só `TRIAGEM-IP` e `TRIAGEM-RECURSO`; agora há também `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` e `TRIAGEM-IMAGEM`.
 
 **A ideia:** padrões de triagem para identidade (quem é, o que assume, o que alcança, quem a usa), credencial e imagem (onde roda, de qual repositório vem). O assistente de padrões pode rascunhá-los, e eles entram pelas propostas de edição.
 

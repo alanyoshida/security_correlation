@@ -1,0 +1,131 @@
+# Triage pattern: an identity, before the attack type is known
+#
+# Not an ATT&CK technique. The first look at a role, service account or person that
+# appeared in an alert: where it is, who uses it, which credentials it has, what it
+# can turn into and what it reaches, and every fact about it. The identity of the
+# alert is the start itself, so there is no "identity" hop; the hop of the resources
+# that use it is called "resource", as in the other triage patterns (the attack
+# paths of the triage pass through start, resource and identity).
+#
+# The hop fields are described in T1078.004.yaml.
+
+technique: TRIAGEM-IDENTIDADE
+name: Triagem de uma identidade
+scenario: Uma identidade (role, service account ou pessoa) apareceu num alerta e o tipo de ataque ainda não foi identificado.
+start_type: Identity
+accepted_observables:
+  - identity_id_or_name
+  - alert_scope
+hops:
+  # --- Where it is and whose it is ----------------------------------------
+  - id: scope
+    starts_from: start
+    from: Identity
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto está a identidade?
+  - id: hierarchy
+    starts_from: scope
+    from: Scope
+    relationship: CHILD_OF
+    to: Scope
+    max_depth: 5
+    question: Qual a cadeia de escopos acima?
+  # --- Who uses it --------------------------------------------------------
+  - id: resource
+    starts_from: start
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    direction: reverse
+    question: Quais recursos agem com esta identidade?
+  - id: resource_scope
+    starts_from: resource
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas estão esses recursos?
+  - id: business_unit
+    starts_from: resource
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio são esses recursos? (A ontologia não liga a identidade direto a uma unidade.)
+  - id: owner
+    starts_from: resource
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem responde por esses recursos?
+  - id: credentials
+    starts_from: start
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    direction: reverse
+    question: Que credenciais autenticam como esta identidade?
+  # --- What it can do -----------------------------------------------------
+  - id: assumable_identities
+    starts_from: start
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - start
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que quem tem esta identidade consegue alcançar?
+  - id: reach_scope
+    starts_from: reach
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas ou projetos está o que ela alcança?
+facts:
+  # Incidents: with the identity, its credentials and what it reaches.
+  - id: identity_incidents
+    target: start
+    from: Incident
+    relationship: INVOLVES
+    to: Identity
+  - id: credential_incidents
+    target: credentials
+    from: Incident
+    relationship: INVOLVES
+    to: Credential
+  - id: reach_incidents
+    target: reach
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  # Findings: on the resources that use it and on what it reaches.
+  - id: resource_findings
+    target: resource
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: business_unit_risks
+    target: business_unit
+    from: Risk
+    relationship: REFERS_TO
+    to: BusinessUnit
+activity:
+  - Chamadas de API feitas com a identidade no período, de quais origens e em quais contas.
+  - Uso de cada credencial fora dos recursos que usam a identidade.
+  - Trocas de identidade (assume role, impersonation) a partir dela.
+  - Leituras ou escritas incomuns no que ela alcança.
+expected_output:
+  - Onde a identidade está, de quem é e quem a usa.
+  - As credenciais dela e em quais identidades ela se transforma.
+  - O que ela alcança, em quais contas, e os achados e incidentes em volta.
+  - Uma hipótese de técnica, para seguir com o padrão do ATT&CK correspondente (T1078.004 para contas de cloud).

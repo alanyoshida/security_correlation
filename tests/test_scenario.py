@@ -149,6 +149,44 @@ class Scenario(unittest.TestCase):
             self.assertEqual(sorted(d["context"]["id"] for d in found[group]), self.e["facts"][group], group)
         self.assertNotIn("start", traverse(self.graph, self.pattern, [self.e["address"]], self.c["at"]))
 
+    # --- more-triage-patterns: an identity, a credential and an image ----
+    def triage(self, technique, key):
+        expected = self.c["triages"][key]
+        pattern = validate.load_pattern(technique)
+        t = traverse(self.graph, pattern, [expected["start"]], self.c["at"])
+        for hop, wanted in expected["hops"].items():
+            self.assertEqual(ids(t[hop]), wanted, f"{technique} {hop}")
+        found = search_facts(self.facts, self.model, pattern, t)
+        for group, wanted in expected["facts"].items():
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), wanted, f"{technique} {group}")
+        return t, found
+
+    def test_identity_triage(self):
+        t, _ = self.triage("TRIAGEM-IDENTIDADE", "identity")
+        name = lambda hop: sorted(r["node"].get("name") for r in t[hop])
+        self.assertEqual(name("resource"), ["api-checkout"])
+        self.assertEqual(name("assumable_identities"), ["conciliacao-cross-role"])
+        self.assertEqual(name("reach"), ["comprovantes-pagamentos", "db-pagamentos", "logs-centralizados"])
+        # The role exists in two accounts with the same name: by name, both; with the scope, one.
+        role = resolve_observable(self.graph, "WorkloadIdentity", "api-checkout-role", self.c["at"])
+        self.assertEqual(sorted(r["scope"] for r in role), ["pagamentos-dev", "pagamentos-prod"])
+        picked = resolve_observable(self.graph, "WorkloadIdentity", "api-checkout-role", self.c["at"],
+                                    scope="pagamentos-prod")
+        self.assertEqual([r["id"] for r in picked], [self.c["triages"]["identity"]["start"]])
+
+    def test_credential_triage(self):
+        t, _ = self.triage("TRIAGEM-CREDENCIAL", "credential")
+        self.assertEqual([r["node"]["name"] for r in t["identity"]], ["ana.exemplo"])
+        self.assertEqual([r["node"]["name"] for r in t["reach"]], ["comprovantes-pagamentos"])
+        self.assertEqual(t["resource"], [])  # no resource uses a person's identity
+
+    def test_image_triage_and_the_other_tag(self):
+        t, found = self.triage("TRIAGEM-IMAGEM", "image")
+        self.assertIn("ACH-SYNT-00001", [d["context"]["id"] for d in found["repository_findings"]])
+        other, _ = self.triage("TRIAGEM-IMAGEM", "other_tag")
+        scope = lambda tr: sorted(r["node"]["name"] for r in tr["scope"])
+        self.assertEqual((scope(t), scope(other)), (["pagamentos-prod"], ["pagamentos-dev"]))
+
     def test_pattern_ids_never_leave_the_patterns_folder(self):
         from cogl import checks
         for good in ("T1071", "T1078.004", "TRIAGEM-IP"):

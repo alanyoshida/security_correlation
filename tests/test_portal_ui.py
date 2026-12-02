@@ -457,6 +457,22 @@ class Screens(unittest.TestCase):
         page.wait_for_selector("[data-testid=handoff-note]", timeout=15000)
         self.assertIn("#traversal", page.url)
 
+    # more-triage-patterns 2.3: the type is chosen from the triage patterns, and choosing it fills the example.
+    def test_triage_type_list(self):
+        page = self.login("tester")
+        page.goto(f"{WEB}/#triage")
+        select = page.wait_for_selector("[data-testid=triage-type]", timeout=15000)
+        groups = page.eval_on_selector_all("[data-testid=triage-type] optgroup", "gs => gs.map(g => g.label)")
+        for pattern in ("TRIAGEM-CREDENCIAL", "TRIAGEM-IDENTIDADE", "TRIAGEM-IMAGEM", "TRIAGEM-IP", "TRIAGEM-RECURSO"):
+            self.assertTrue(any(g.startswith(pattern) for g in groups), (pattern, groups))
+        self.assertEqual(select.input_value(), "NetworkAddress")
+        page.select_option("[data-testid=triage-type]", "Credential")
+        self.assertEqual(page.input_value("[data-testid=triage-value]"), "AKIASYNTEXEMPLO00001")
+        self.assertEqual(page.input_value("[data-testid=triage-network]"), "")
+        page.select_option("[data-testid=triage-type]", "WorkloadIdentity")
+        self.assertEqual(page.input_value("[data-testid=triage-value]"), "api-checkout-role")
+        self.shot(page, "triage-types")
+
     def draft_result(self, yaml_text, errors):
         return {**self.RUN, "run": "drf-ui", "kind": "pattern_draft", "request": "x", "triage_run": None,
                 "sample": None, "last_checked_draft": None, "ready_for_editor": not errors,

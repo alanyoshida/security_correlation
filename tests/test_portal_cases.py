@@ -123,6 +123,15 @@ class Cases(unittest.TestCase):
         job = self.app.state.jobs.wait(r.json()["job_id"], timeout=60)
         self.assertEqual((job["state"], job["result"]["runs"], job["result"]["passed"]), ("ok", 1, 1))
 
+    def test_the_project_cases_pass(self):
+        # Every case of the project, the three triages of more-triage-patterns included, passes on the synthetic data.
+        shutil.copytree(ROOT / "cases", self.tmp / "cases")
+        names = sorted(p.stem for p in (ROOT / "cases").glob("*.yaml"))
+        self.assertGreaterEqual(len(names), 4)
+        r = self.post("/api/cases/run-all", {"proposal": None})
+        job = self.app.state.jobs.wait(r.json()["job_id"], timeout=120)
+        self.assertEqual((job["state"], job["result"]["runs"], job["result"]["passed"]), ("ok", len(names), len(names)))
+
     # 5.3
     def test_judgment_shows_in_the_detail(self):
         p = sorted(self.workspace.all_in("pending"), key=discovery_proposals.sort_key)[0]

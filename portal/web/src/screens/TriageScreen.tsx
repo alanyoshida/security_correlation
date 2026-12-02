@@ -30,6 +30,27 @@ type Listed = { run: string; at: string; summary: string; alert?: Alert; pattern
 const CONFIDENCE: Record<string, string> = { low: "baixa", medium: "média", high: "alta" };
 const EMPTY_ALERT = { type: "NetworkAddress", value: "10.20.3.17", at: "2026-11-20T03:12:00Z", network: "vpc-pagamentos-prod", scope: "" };
 
+type TriageType = { pattern: string; name?: string; start_type: string; types: string[];
+  example?: { value: string; network: string; scope: string } | null };
+
+/** The observable types the triage accepts, grouped by triage pattern (more-triage-patterns). */
+function TypeSelect({ value, onChange }: { value: string; onChange: (type: string, example?: TriageType["example"]) => void }) {
+  const [patterns, setPatterns] = useState<TriageType[] | null>(null);
+  useEffect(() => { api<{ patterns: TriageType[] }>("/api/agent/triage/types").then((r) => setPatterns(r.patterns)).catch(() => setPatterns([])); }, []);
+  if (!patterns) return <label>Tipo<input value={value} readOnly /></label>;
+  return (
+    <label>Tipo<select value={value} data-testid="triage-type" onChange={(e) => {
+      const p = patterns.find((x) => x.types.includes(e.target.value));
+      onChange(e.target.value, p?.example);
+    }}>
+      {patterns.map((p) => (
+        <optgroup key={p.pattern} label={`${p.pattern}${p.name ? ` · ${p.name}` : ""}`}>
+          {p.types.map((t) => <option key={t} value={t}>{t}</option>)}
+        </optgroup>))}
+    </select></label>
+  );
+}
+
 function nullable(a: typeof EMPTY_ALERT): Alert {
   return { type: a.type, value: a.value, at: a.at || null, network: a.network || null, scope: a.scope || null };
 }
@@ -112,7 +133,8 @@ function Triage({ status, onAskPattern }: { status: any; onAskPattern: (run: str
       <section className="panel">
         {canRun && (
           <form className="form" onSubmit={(e) => { e.preventDefault(); void start(); }}>
-            <label>Tipo<input value={alert.type} onChange={(e) => setAlert({ ...alert, type: e.target.value })} /></label>
+            <TypeSelect value={alert.type} onChange={(type, example) =>
+              setAlert({ ...alert, type, ...(example ? { value: example.value, network: example.network, scope: example.scope } : {}) })} />
             <label>Observável<input value={alert.value} onChange={(e) => setAlert({ ...alert, value: e.target.value })} data-testid="triage-value" /></label>
             <label>Horário (UTC)<input value={alert.at} onChange={(e) => setAlert({ ...alert, at: e.target.value })} /></label>
             <label>Rede<input value={alert.network} onChange={(e) => setAlert({ ...alert, network: e.target.value })} data-testid="triage-network" /></label>
@@ -169,7 +191,7 @@ function Triage({ status, onAskPattern }: { status: any; onAskPattern: (run: str
               <Gaps gaps={report.gaps} />
               {report.attack_paths && (
                 <div data-testid="triage-paths">
-                  <h4>Caminhos de ataque pelo recurso do alerta</h4>
+                  <h4>Caminhos de ataque pela entidade do alerta</h4>
                   {report.attack_paths.total === 0
                     ? <p className="small muted">Nenhum caminho da internet até um pote de ouro passa pelo recurso ou pela identidade do alerta.</p>
                     : <ul className="small">{report.attack_paths.paths.map((p, i) => (

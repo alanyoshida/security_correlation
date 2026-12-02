@@ -56,6 +56,19 @@ class Pure(unittest.TestCase):
         self.assertEqual(assistants.triage_pattern(patterns, "NetworkAddress", model), "TRIAGEM-IP")
         self.assertEqual(assistants.triage_pattern(patterns, "Workload", model), "TRIAGEM-RECURSO")
         self.assertIsNone(assistants.triage_pattern(patterns, "Identity", model))
+        # more-triage-patterns: the patterns in force cover identities (with their subtypes), credentials and images.
+        in_force = [validate.load_pattern(t) for t in ("TRIAGEM-IP", "TRIAGEM-RECURSO", "TRIAGEM-IDENTIDADE",
+                                                       "TRIAGEM-CREDENCIAL", "TRIAGEM-IMAGEM", "T1078.004")]
+        for type_, technique in (("Credential", "TRIAGEM-CREDENCIAL"), ("Image", "TRIAGEM-IMAGEM"),
+                                 ("HumanIdentity", "TRIAGEM-IDENTIDADE"), ("WorkloadIdentity", "TRIAGEM-IDENTIDADE"),
+                                 ("Identity", "TRIAGEM-IDENTIDADE"), ("Bucket", "TRIAGEM-RECURSO")):
+            self.assertEqual(assistants.triage_pattern(in_force, type_, model), technique, type_)
+        types = {t["pattern"]: t for t in assistants.triage_types(in_force, model)}
+        self.assertEqual(sorted(types), ["TRIAGEM-CREDENCIAL", "TRIAGEM-IDENTIDADE", "TRIAGEM-IMAGEM", "TRIAGEM-IP",
+                                         "TRIAGEM-RECURSO"])
+        self.assertEqual(types["TRIAGEM-IDENTIDADE"]["types"], ["Identity", "HumanIdentity", "WorkloadIdentity"])
+        self.assertEqual(types["TRIAGEM-CREDENCIAL"]["example"]["value"], "AKIASYNTEXEMPLO00001")
+        self.assertNotIn("Identity", types["TRIAGEM-RECURSO"]["types"])
 
     def test_delivery_tools_are_strict_and_closed(self):
         for t in (assistants.REPORT_TRIAGE, assistants.SUBMIT_PATTERN):
@@ -105,6 +118,55 @@ class Endpoints(unittest.TestCase):
                                       at=self.c["at"], network=self.e["network"], scope=None)),
             response("tool_use", tool("traverse", "t2", pattern="TRIAGEM-IP", start=[self.e["address"]],
                                       at=self.c["at"]))]
+
+    # more-triage-patterns 2.2
+    def test_triage_types_for_the_tester(self):
+        self.portal()
+        self.assertEqual(self.client.get("/api/agent/triage/types", headers=self.keys.header("reader")).status_code,
+                         403)
+        r = self.client.get("/api/agent/triage/types", headers=self.keys.header("tester")).json()
+        self.assertEqual([p["start_type"] for p in r["patterns"]],
+                         ["Credential", "Identity", "Image", "NetworkAddress", "Resource"])
+
+    def test_credential_triage_starts_with_its_pattern(self):
+        key = self.c["triages"]["credential"]["start"]
+        person = self.c["triages"]["credential"]["hops"]["identity"][0]
+        report = {"context": "## Credencial\nchave da ana.exemplo", "gaps": [], "hypotheses": [
+            {"technique": "T1078.004", "label": "conta de cloud", "confidence": "low", "evidence_ids": [key, person],
+             "next_pattern": "T1078.004", "reasoning": "uso da chave"}]}
+        self.portal([
+            response("tool_use", tool("resolve_observable", "t1", type="Credential", value=key, at=self.c["at"],
+                                      network=None, scope=None)),
+            response("tool_use", tool("traverse", "t2", pattern="TRIAGEM-CREDENCIAL", start=[key], at=self.c["at"])),
+            response("tool_use", tool("report_triage", "t3", **report))])
+        out = self.finished(self.post("/api/agent/triage", {"type": "Credential", "value": key, "at": self.c["at"],
+                                                            "network": None, "scope": None, "description": "uso estranho"}))
+        self.assertEqual((out["status"], out["pattern"], out["report"]["unverified_count"]),
+                         ("complete", "TRIAGEM-CREDENCIAL", 0))
+        self.assertIn("Padrão de triagem: TRIAGEM-CREDENCIAL", self.fake.requests[0]["messages"][0]["content"])
+        traversals = [c for c in out["tool_calls"] if c["name"] == "traverse"]
+        self.assertEqual(traversals[0]["input"]["pattern"], "TRIAGEM-CREDENCIAL")
+        self.assertIn(person, out["report"]["attack_paths"]["through"])
+        # The person reads the bucket, but no path from the internet passes through her.
+        self.assertEqual(out["report"]["attack_paths"]["total"], 0)
+        self.assertIn("resource", [g["hop"] for g in out["report"]["gaps"] if g["kind"] == "data"])
+
+    def test_identity_triage_finds_the_attack_paths_of_the_role(self):
+        role = self.c["triages"]["identity"]["start"]
+        report = {"context": "## Identidade\napi-checkout-role", "gaps": [], "hypotheses": [
+            {"technique": "T1078.004", "label": "conta de cloud", "confidence": "low", "evidence_ids": [role],
+             "next_pattern": "T1078.004", "reasoning": "role"}]}
+        self.portal([
+            response("tool_use", tool("traverse", "t1", pattern="TRIAGEM-IDENTIDADE", start=[role], at=self.c["at"])),
+            response("tool_use", tool("report_triage", "t2", **report))])
+        out = self.finished(self.post("/api/agent/triage", {
+            "type": "WorkloadIdentity", "value": "api-checkout-role", "at": self.c["at"], "network": None,
+            "scope": "pagamentos-prod", "description": "role usada fora do padrão"}))
+        self.assertEqual(out["pattern"], "TRIAGEM-IDENTIDADE")
+        paths = out["report"]["attack_paths"]
+        self.assertIn(role, paths["through"])
+        self.assertEqual(paths["paths"][0]["priority"], 80)
+        self.assertEqual(paths["paths"][0]["steps"][-1]["name"], "db-pagamentos")
 
     # 3.5
     def test_triage_report_is_checked_and_nothing_is_written(self):
@@ -156,9 +218,9 @@ class Endpoints(unittest.TestCase):
 
     def test_type_without_triage_pattern_is_refused_before_the_model(self):
         self.portal()
-        r = self.post("/api/agent/triage", {"type": "Identity", "value": "x"})
+        r = self.post("/api/agent/triage", {"type": "Repository", "value": "x"})
         self.assertEqual(r.status_code, 422)
-        self.assertIn("Identity", r.json()["detail"])
+        self.assertIn("Repository", r.json()["detail"])
         self.assertEqual(self.fake.requests, [])
         self.assertEqual(self.audit.records[-1]["result"], "refused")
 

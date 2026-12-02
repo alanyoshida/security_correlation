@@ -107,10 +107,10 @@ is not known yet.
 
 Investigate with the tools: resolve the observable, run the triage pattern named in the request
 first (traverse, then search_facts), and only then other patterns if they help. Call
-attack_paths with the alert's resource and identity to say whether the alert is on a path from
-the internet to a crown jewel (what the organization most needs to protect). Then call
+attack_paths with the alert's entity, resource and identity to say whether the alert is on a path
+from the internet to a crown jewel (what the organization most needs to protect). Then call
 report_triage once with:
-- the context of the resource;
+- the context of the alert's entity (a resource, an address, an identity, a credential or an image);
 - hypotheses of technique (ATT&CK ID when one fits, otherwise null with a label), each with the IDs
   that support it, a confidence and the next existing pattern to run (null when none fits);
 - the gaps: hops that reached nothing (data) and what the ontology lacks to tell more (model).
@@ -296,6 +296,40 @@ def alert_text(a):
     if a.get("scope"):
         parts.append(f"escopo {a['scope']}")
     return "; ".join(parts)
+
+
+# An example of each triage start type, from the synthetic scenario, to fill the triage form.
+TRIAGE_EXAMPLES = {
+    "NetworkAddress": {"value": "10.20.3.17", "network": "vpc-pagamentos-prod", "scope": ""},
+    "Resource": {"value": "api-checkout", "network": "", "scope": "pagamentos-prod"},
+    "Identity": {"value": "api-checkout-role", "network": "", "scope": "pagamentos-prod"},
+    "Credential": {"value": "AKIASYNTEXEMPLO00001", "network": "", "scope": ""},
+    # the digest of registro.exemplo.test/api-checkout:1.8.2 (by name, the two tags would be ambiguous)
+    "Image": {"value": "sha256:7923ae90d68dfc24915470f9f14367212ae9ca83c85cf939e948866a60124eeb",
+              "network": "", "scope": ""},
+}
+
+
+def triage_types(patterns, model):
+    """For each triage pattern: its start type, the types that fall into it (the start type and its
+    subtypes, unless a closer triage pattern takes them) and an example."""
+    out = []
+    for p in sorted(patterns, key=lambda p: p["technique"]):
+        start = p.get("start_type")
+        if not p["technique"].startswith(TRIAGE_PREFIX) or start not in model.types:
+            continue
+        types = [t for t in model.descendants(start) if triage_pattern(patterns, t, model) == p["technique"]]
+        out.append({"pattern": p["technique"], "name": p.get("name"), "start_type": start,
+                    "types": sorted(types, key=lambda t: (t != start, t)), "example": TRIAGE_EXAMPLES.get(start)})
+    return out
+
+
+@router.get("/api/agent/triage/types")
+def list_triage_types(request: Request, person: Person = Depends(require("tester"))):
+    """The observable types the triage accepts, by triage pattern of the ontology in use."""
+    toolbox = Toolbox(request.app.state.new_graph(), request.app.state.new_facts(), None,
+                      request.app.state.workspace.ontology)
+    return {"patterns": triage_types(toolbox.list_patterns()["patterns"], toolbox.model)}
 
 
 @router.post("/api/agent/triage", status_code=202)

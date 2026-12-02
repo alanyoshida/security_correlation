@@ -288,10 +288,20 @@ Precisa da chave da API (`ANTHROPIC_API_KEY`). Cada execução leva até 3 minut
 - **As hipóteses.** Cada uma tem técnica, confiança, evidência e próximo passo. Os IDs em verde apareceram nas respostas das ferramentas. Um ID marcado **não comprovado** foi citado pelo agente sem que nenhuma ferramenta o devolvesse: é o sinal de que o modelo inventou.
 - **O próximo passo.** Uma hipótese com padrão existente (como `T1071`) tem o botão **Rodar na travessia**, que abre a tela Travessia já preenchida. Uma hipótese sem padrão tem **Pedir padrão**.
 - **As lacunas.** Os saltos vazios, como `service`, aparecem como **falta de dados (calculada pelo portal)**. O que o agente achar que a ontologia não tem aparece como **falta de modelo (apontada pelo agente)**.
-- **Os caminhos de ataque pelo recurso do alerta**, calculados pelo portal: no cenário, os três que passam pelo `api-checkout`, com a prioridade 80 até o `db-pagamentos` no topo e o caminho lateral pelo `api-antifraude` (24), marcado **lateral**. Os do bastion não entram, porque não passam pelo alerta. O passo 8 explica os caminhos.
+- **Os caminhos de ataque pela entidade do alerta**, calculados pelo portal: no cenário, os três que passam pelo `api-checkout`, com a prioridade 80 até o `db-pagamentos` no topo e o caminho lateral pelo `api-antifraude` (24), marcado **lateral**. Os do bastion não entram, porque não passam pelo alerta. O passo 8 explica os caminhos.
 - **Abrir para salvar como caso** leva à Travessia com o padrão escolhido; o caso é salvo lá, no passo 9. A triagem sozinha não cria caso.
 
 Rode também sem a rede: o agente deve dizer que o IP é ambíguo, listar os dois candidatos e pedir a rede, sem escolher.
+
+**A triagem de uma credencial.** O campo **Tipo** é uma lista com os tipos que têm padrão de triagem, agrupados pelo padrão: o endereço (`TRIAGEM-IP`), o recurso (`TRIAGEM-RECURSO`), a identidade (`TRIAGEM-IDENTIDADE`), a credencial (`TRIAGEM-CREDENCIAL`) e a imagem (`TRIAGEM-IMAGEM`). Escolher um tipo preenche um exemplo do cenário. Escolha **Credential**: o observável vira a chave `AKIASYNTEXEMPLO00001` e a rede fica vazia. Escreva "a chave foi usada de um endereço que nunca a usou" e rode. Confira:
+
+- a primeira travessia é a do `TRIAGEM-CREDENCIAL`;
+- o contexto diz que a chave autentica como a pessoa `ana.exemplo`, na conta `pagamentos-prod`, e que ela lê o `comprovantes-pagamentos`, com o achado `ACH-SYNT-00006` do bucket;
+- as lacunas de dados trazem o salto `resource`: nenhum recurso usa a identidade de uma pessoa, o que é o esperado;
+- nenhum caminho de ataque passa pela chave nem pela pessoa;
+- a hipótese principal é `T1078.004` (conta de cloud válida), com esse padrão como próximo passo.
+
+Escolha também **WorkloadIdentity** (a `api-checkout-role`, com o escopo `pagamentos-prod`) e **Image** (o digest da imagem do `api-checkout` na tag 1.8.2). Na triagem da role, os caminhos de ataque passam pela própria role, com o de prioridade 80 no topo. Na da imagem, aparecem o `api-checkout` de produção, o repositório com o `ACH-SYNT-00001` e o alcance da role. Pelo nome, a role existe em duas contas e a imagem em duas tags: sem o escopo, ou com o nome no lugar do digest, o agente deve listar os candidatos e pedir para escolher.
 
 **O rascunho de padrão.** Clique em **Pedir padrão** numa hipótese sem padrão, ou vá à aba **Padrão** e escreva um pedido, como "um padrão para exfiltração a partir de um IP interno". Com uma triagem de origem, o alerta dela serve de exemplo para o ensaio. Clique em **Rascunhar o padrão** e confira:
 

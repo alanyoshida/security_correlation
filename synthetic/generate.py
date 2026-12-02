@@ -653,6 +653,7 @@ def build_answer_key(g, scopes, resources, identities, images, repos, findings, 
             },
         },
         "attack_paths": expected_attack_paths(g, resources, identities, images, repos, findings),
+        "triages": expected_triages(g, resources, identities, images, findings, incidents),
         "traps": {
             "closed_exposure": {"entry": entry_point_id("222222222202", "lb-api-checkout-dev"),
                                 "resource": resources[("pagamentos-dev", "api-checkout")]},
@@ -665,6 +666,71 @@ def build_answer_key(g, scopes, resources, identities, images, repos, findings, 
             "unknown_ip": "10.99.99.99",
         },
     }
+
+
+def expected_triages(g, resources, identities, images, findings, incidents):
+    """What the triage patterns of an identity, a credential and an image must find at the scenario time
+    (openspec/changes/more-triage-patterns), walked over the generator's own edges, not by the code under test."""
+    in_force = lambda e: e["props"]["since"] <= SCENARIO_TIME and (e["props"]["until"] is None
+                                                                   or e["props"]["until"] > SCENARIO_TIME)
+    # USES_IDENTITY arrives through the inventory source (an adapter), so it comes from the plan's mapping here.
+    edges = [e for e in g.edges if in_force(e)] + [
+        {"from": resources[k], "relationship": "USES_IDENTITY", "to": v} for k, v in identities.items() if k in resources]
+    out = lambda rel, ids: sorted({e["to"] for e in edges if e["relationship"] == rel and e["from"] in ids})
+    into = lambda rel, ids: sorted({e["from"] for e in edges if e["relationship"] == rel and e["to"] in ids})
+
+    def assumable(ids):
+        found, frontier = set(), set(ids)
+        for _ in range(3):  # max_depth of the patterns
+            frontier = set(out("CAN_ASSUME", frontier)) - found - set(ids)
+            found |= frontier
+        return sorted(found)
+
+    def open_findings(targets):
+        return sorted(f["context"]["id"] for f in findings
+                      if f["context"]["state"] == "open" and f["context"]["target"]["id"] in targets)
+
+    def incidents_of(targets):
+        return sorted(i["context"]["id"] for i in incidents if set(i["context"]["target"]["id"]) & set(targets))
+
+    def from_identity(identity_ids):
+        users = into("USES_IDENTITY", identity_ids)
+        assumed = assumable(identity_ids)
+        reach = out("ACCESSES", set(identity_ids) | set(assumed))
+        return users, assumed, reach
+
+    role = identities[("pagamentos-prod", "api-checkout")]
+    users, assumed, reach = from_identity([role])
+    identity = {"start": role, "scope_hint": "pagamentos-prod",
+                "hops": {"scope": out("LOCATED_IN", [role]), "resource": users,
+                         "credentials": into("AUTHENTICATES_AS", [role]), "assumable_identities": assumed,
+                         "reach": reach},
+                "facts": {"identity_incidents": incidents_of([role]), "resource_findings": open_findings(users),
+                          "reach_findings": open_findings(reach), "reach_incidents": incidents_of(reach)}}
+
+    key = "AKIASYNTEXEMPLO00001"
+    person = out("AUTHENTICATES_AS", [key])
+    users, assumed, reach = from_identity(person)
+    credential = {"start": key,
+                  "hops": {"identity": person, "scope": out("LOCATED_IN", person), "resource": users,
+                           "assumable_identities": assumed, "reach": reach},
+                  "facts": {"credential_incidents": incidents_of([key]), "identity_incidents": incidents_of(person),
+                            "reach_findings": open_findings(reach)}}
+
+    def image_triage(image):
+        runs = into("RUNS_IMAGE", [image])
+        repository = out("BUILT_FROM", [image])
+        acting = out("USES_IDENTITY", runs)
+        _, assumed, reach = from_identity(acting)
+        return {"start": image,
+                "hops": {"repository": repository, "resource": runs, "scope": out("LOCATED_IN", runs),
+                         "identity": acting, "assumable_identities": assumed, "reach": reach},
+                "facts": {"image_findings": open_findings([image]), "repository_findings": open_findings(repository),
+                          "resource_findings": open_findings(runs), "resource_incidents": incidents_of(runs)}}
+
+    return {"identity": identity, "credential": credential,
+            "image": image_triage(images[("pagamentos-prod", "api-checkout")]),
+            "other_tag": image_triage(images[("pagamentos-dev", "api-checkout")])}
 
 
 # Crown jewels declared in ontology/crown_jewels.yaml (kept in step with it by the tests).
