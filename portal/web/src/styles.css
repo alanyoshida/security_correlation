@@ -97,3 +97,12 @@ tr.clickable { cursor: pointer; } tr.clickable:hover, tr.selected { background: 
 .markdown th, .markdown td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
 .markdown th { background: var(--soft); }
 .markdown hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
+
+/* What the screen is for, and its concepts on demand (components/PageIntro.tsx). */
+.intro { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; display: grid; gap: 4px; max-width: 110ch; }
+.intro p { margin: 0; }
+.intro summary { cursor: pointer; color: var(--accent); font-size: 12.5px; width: fit-content; }
+.intro dl { margin: 6px 0 0; display: grid; gap: 6px; font-size: 13px; }
+.intro dt { font-weight: 600; display: inline; }
+.intro dt::after { content: " — "; font-weight: 400; color: var(--muted); }
+.intro dd { display: inline; margin: 0; color: var(--muted); }

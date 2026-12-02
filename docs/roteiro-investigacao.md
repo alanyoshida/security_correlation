@@ -164,6 +164,7 @@ alerta ──► observável (IP + horário)
 
 - **Portal:** `http://127.0.0.1:5173`. A API (porta 8010) e o front (porta 5173) já estão no ar, e o Keycloak, o Neo4j e o Elasticsearch rodam no Docker.
 - **Usuários:** `reader`, `tester` e `approver`. As senhas estão no `.env`, nas variáveis `PORTAL_READER_PASSWORD`, `PORTAL_TESTER_PASSWORD` e `PORTAL_APPROVER_PASSWORD`.
+- **Cada tela diz para que serve:** no topo, uma frase com o objetivo da tela e, em **Conceitos desta tela**, o significado de caso, proposta, triagem, padrão e dos outros termos que ela usa.
 - **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 13, para ver o que muda entre os papéis.
 - **Os agentes** (passos 6, 11 e 12) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
 - **Testes automáticos:** a cada push, o GitHub Actions roda as suítes da COGL e do projeto (com o Neo4j e o Elasticsearch carregados com estes dados sintéticos) e a checagem de tipos da interface (`.github/workflows/tests.yml`).

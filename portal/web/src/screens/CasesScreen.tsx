@@ -36,7 +36,7 @@ function Comparison({ run }: { run: any }) {
 export function CasesScreen() {
   const canRun = useCan("tester");
   const [proposal, setProposal] = useState("");
-  const [cases, setCases] = useState<any[]>([]);
+  const [cases, setCases] = useState<any[] | null>(null);
   const [run, setRun] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -66,11 +66,12 @@ export function CasesScreen() {
     <>
       <section className="panel">
         <div className="row"><TrialPicker value={proposal} onChange={setProposal} label="Comparar com a proposta" />
-          {canRun && <button disabled={!!busy || !cases.length} onClick={() => void runAll()}>Rodar todos{busy === "all" ? "…" : ""}</button>}</div>
+          {canRun && <button disabled={!!busy || !cases?.length} onClick={() => void runAll()}>Rodar todos{busy === "all" ? "…" : ""}</button>}</div>
         <Failure error={error} />
-        {cases.length === 0 && <p className="muted">Nenhum caso ainda. Salve um a partir da tela Travessia.</p>}
+        {cases === null && !error && <p className="muted">Carregando os casos…</p>}
+        {cases?.length === 0 && <p className="muted">Nenhum caso ainda. Salve um a partir da tela Travessia.</p>}
         <div className="table-wrap"><table data-testid="cases"><thead><tr><th>Caso</th><th>Investigação</th><th>Último resultado{proposal ? " com a proposta" : ""}</th><th></th></tr></thead><tbody>
-          {cases.map((c) => { const v = c.last_run ? VERDICTS[c.last_run.summary] ?? [c.last_run.summary, ""] : null; return (
+          {(cases ?? []).map((c) => { const v = c.last_run ? VERDICTS[c.last_run.summary] ?? [c.last_run.summary, ""] : null; return (
             <tr key={c.id}><td><strong>{c.title}</strong><div className="small muted"><code>{c.id}</code> · {c.created_by}</div></td>
               <td className="small">{c.pattern} · {c.observable} · {c.at} · {c.network ?? c.scope ?? ""}</td>
               <td>{v ? <><span className={`badge ${v[1]}`}>{v[0]}</span>{!c.last_run.current && <span className="badge warn">versão antiga</span>}</> : <span className="muted">não rodado</span>}</td>

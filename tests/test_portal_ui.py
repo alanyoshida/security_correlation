@@ -97,6 +97,22 @@ class Screens(unittest.TestCase):
                 page.goto(f"{WEB}/#cypher")
                 self.assertEqual(page.locator("[data-testid=cypher-query]").count(), 0 if role == "reader" else 1)
 
+    def test_every_screen_says_what_it_is_for(self):
+        page = self.login("tester")
+        for screen in ("graph", "traversal", "cypher", "ontology", "editor", "proposals", "cases", "agent", "triage",
+                       "attack-paths", "investigate"):
+            with self.subTest(screen=screen):
+                page.goto(f"{WEB}/#{screen}")
+                intro = page.wait_for_selector("[data-testid=page-intro]", timeout=15000)
+                self.assertGreater(len(intro.inner_text()), 60)
+        page.goto(f"{WEB}/#cases")
+        page.wait_for_selector("[data-testid=page-intro]")
+        page.click("[data-testid=page-intro] summary")
+        concepts = page.inner_text("[data-testid=page-intro] dl")
+        for term in ("Caso", "Proposta", "Em teste"):
+            self.assertIn(term, concepts)
+        self.shot(page, "intro-cases")
+
     # 7.2
     def test_graph_expand_api_checkout(self):
         page = self.login("reader")

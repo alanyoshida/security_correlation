@@ -12,6 +12,7 @@ import { TriageScreen } from "./screens/TriageScreen";
 import { AttackPathsScreen } from "./screens/AttackPathsScreen";
 import { InvestigateScreen } from "./screens/InvestigateScreen";
 import { Session } from "./session";
+import { PageIntro } from "./components/PageIntro";
 
 // Monaco is large: the editor loads only when its screen opens.
 const EditorScreen = lazy(() => import("./screens/EditorScreen").then((m) => ({ default: m.EditorScreen })));
@@ -75,7 +76,9 @@ export function App() {
           <button onClick={() => users.signoutRedirect()}>Sair</button>
         </div>
       </header>
-      <main>{person.role ? screen.render() : <div className="error">Sua conta não tem nenhum papel do portal.</div>}</main>
+      <main>{person.role
+        ? <><PageIntro key={screen.id} screen={screen.id} />{screen.render()}</>
+        : <div className="error">Sua conta não tem nenhum papel do portal.</div>}</main>
     </Session.Provider>
   );
 }
