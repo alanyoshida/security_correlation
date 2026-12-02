@@ -72,7 +72,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
-| `T1190` | Exploit Public-Facing Application | coberta | `CAMINHO-ATAQUE` | EXPOSES, ROUTES_TO, RUNS_IMAGE, BUILT_FROM, AFFECTS | — | Recurso exposto à internet com achado crítico ou de exploit público no recurso, na imagem ou no código: é o que o CAMINHO-ATAQUE já marca como explorável. |
+| `T1190` | Exploit Public-Facing Application | coberta | `T1190`, `CAMINHO-ATAQUE` | EXPOSES, ROUTES_TO, RUNS_IMAGE, BUILT_FROM, AFFECTS | — | Recurso exposto à internet com achado crítico ou de exploit público no recurso, na imagem ou no código: é o que o CAMINHO-ATAQUE já marca como explorável. |
 | `T1199` | Trusted Relationship | só contexto | — | CAN_ASSUME, ACCESSES, LOCATED_IN, CHILD_OF | `cloud_api_events` | O grafo mostra as identidades que assumem roles entre contas e o que alcançam; o uso dessa confiança por terceiros está nos eventos de API. |
 | `T1078` | Valid Accounts | só contexto | `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
 | `T1078.001` | Default Accounts | precisa de dados | — | — | `identity_provider_config`, `auth_events` | A ontologia não distingue contas padrão (root, admin de fábrica). |
@@ -174,7 +174,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | `T1040` | Network Sniffing | precisa de dados | — | — | `resource_config`, `host_telemetry` | Espelhamento de tráfego e captura no host não estão nos dados. |
 | `T1528` | Steal Application Access Token | precisa de dados | — | — | `auth_events`, `cloud_api_events` | Consentimentos e tokens de aplicação não estão na ontologia. |
 | `T1552` | Unsecured Credentials | só contexto | — | AFFECTS, AUTHENTICATES_AS, INVOLVES | `host_telemetry` | Achados de segredo e incidentes de credencial exposta estão nos fatos; credenciais em memória ou no host, não. |
-| `T1552.001` | Credentials In Files | coberta | — | AFFECTS, BUILT_FROM, RUNS_IMAGE, INVOLVES | — | Achados de segredo no código ou na imagem (SAST, scanner de imagem) e incidentes de credencial exposta são o sinal; o grafo diz onde o código roda e o que a identidade alcança. |
+| `T1552.001` | Credentials In Files | coberta | `T1552.001` | AFFECTS, BUILT_FROM, RUNS_IMAGE, INVOLVES | — | Achados de segredo no código ou na imagem (SAST, scanner de imagem) e incidentes de credencial exposta são o sinal; o grafo diz onde o código roda e o que a identidade alcança. |
 | `T1552.005` | Cloud Instance Metadata API | só contexto | — | EXPOSES, ROUTES_TO, AFFECTS, USES_IDENTITY, ACCESSES | `resource_config`, `cloud_api_events` | Recurso exposto com achado de SSRF e o alcance da identidade dele vêm dos dados; a configuração do serviço de metadados (IMDSv2) e o uso da credencial de fora, não. |
 
 ### Discovery
@@ -204,7 +204,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
-| `T1021` | Remote Services | só contexto | `CAMINHO-ATAQUE` | CONNECTS_TO, FLOWS_FROM, USES_IDENTITY, ACCESSES | `auth_events`, `host_telemetry` | Conexões entre recursos internos, com a porta, vêm dos fluxos, e o salto lateral do CAMINHO-ATAQUE as usa; o login no serviço remoto, não. |
+| `T1021` | Remote Services | só contexto | `T1021`, `CAMINHO-ATAQUE` | CONNECTS_TO, FLOWS_FROM, USES_IDENTITY, ACCESSES | `auth_events`, `host_telemetry` | Conexões entre recursos internos, com a porta, vêm dos fluxos, e o salto lateral do CAMINHO-ATAQUE as usa; o login no serviço remoto, não. |
 | `T1021.007` | Cloud Services | só contexto | — | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES | `auth_events`, `cloud_api_events` | O que a identidade alcança vem do grafo; o login nos serviços, dos eventos. |
 | `T1021.008` | Direct Cloud VM Connections | só contexto | — | ACCESSES, USES_IDENTITY | `cloud_api_events` | Quem tem acesso admin às máquinas vem do grafo; a conexão pelo console serial ou pelo Instance Connect, dos eventos. |
 | `T1550` | Use Alternate Authentication Material | precisa de dados | — | — | `auth_events`, `cloud_api_events` | Uso de tokens e cookies roubados está nos eventos. |
@@ -216,7 +216,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
 | `T1119` | Automated Collection | precisa de dados | — | — | `data_access_logs`, `cloud_api_events`, `host_telemetry` | A coleta em si está nos logs de acesso e nos eventos. |
-| `T1530` | Data from Cloud Storage | só contexto | `CAMINHO-ATAQUE` | ACCESSES, CAN_ASSUME, EXPOSES, AFFECTS, DESIGNATES | `data_access_logs` | Quem alcança cada bucket e banco, os expostos direto, os achados de postura (bucket público) e os potes de ouro vêm dos dados; a leitura feita, dos logs de acesso. |
+| `T1530` | Data from Cloud Storage | só contexto | `T1530`, `CAMINHO-ATAQUE` | ACCESSES, CAN_ASSUME, EXPOSES, AFFECTS, DESIGNATES | `data_access_logs` | Quem alcança cada bucket e banco, os expostos direto, os achados de postura (bucket público) e os potes de ouro vêm dos dados; a leitura feita, dos logs de acesso. |
 | `T1213` | Data from Information Repositories | só contexto | — | ACCESSES, CAN_ASSUME | `data_access_logs` | Como a T1530, para repositórios de informação. |
 | `T1213.006` | Databases | só contexto | — | ACCESSES, CAN_ASSUME, DESIGNATES | `data_access_logs` | Quem alcança cada banco, com o nível de acesso, vem do grafo; as consultas, da auditoria do banco. |
 | `T1074` | Data Staged | precisa de dados | — | — | `host_telemetry`, `data_access_logs` | A preparação dos dados acontece no host ou em buckets, e aparece nos logs. |
@@ -226,7 +226,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
-| `T1048` | Exfiltration Over Alternative Protocol | coberta | — | CONNECTS_TO, FLOWS_FROM, HAS_ADDRESS | — | Os fluxos para destinos externos trazem porta, protocolo e volume (bytes) por recurso e horário: o sinal da saída de dados está nos fatos. |
+| `T1048` | Exfiltration Over Alternative Protocol | coberta | `T1048` | CONNECTS_TO, FLOWS_FROM, HAS_ADDRESS | — | Os fluxos para destinos externos trazem porta, protocolo e volume (bytes) por recurso e horário: o sinal da saída de dados está nos fatos. |
 | `T1537` | Transfer Data to Cloud Account | só contexto | — | ACCESSES, CAN_ASSUME, LOCATED_IN, CHILD_OF | `cloud_api_events`, `data_access_logs` | Acessos e roles entre contas, e se a outra conta é da organização, vêm do grafo; a cópia ou o compartilhamento, dos eventos. |
 
 ### Impact

@@ -1,0 +1,125 @@
+# Investigation pattern: remote services (lateral movement)
+#
+# Starts from the compute an alert names as the source of an internal connection and answers which
+# internal resources it talked to in the day ending at the alert, what runs on each, with which identity,
+# and what that identity reaches. The login on the remote service is in the host telemetry, which the
+# project does not load yet (R9).
+#
+# The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
+# (openspec/changes/attack-covered-patterns).
+
+technique: T1021
+name: Serviços remotos
+scenario: Um recurso interno se conectou a outros recursos internos de forma suspeita.
+start_type: Compute
+accepted_observables:
+  - resource_id_or_name
+  - alert_scope
+hops:
+  # --- Where it is and whose it is ------------------------------------------------------------
+  - id: scope
+    starts_from: start
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto ele está?
+  - id: business_unit
+    starts_from: start
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: start
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  # --- Who it talked to -----------------------------------------------------------------------
+  - id: peers
+    starts_from: start
+    from: Resource
+    relationship: CONNECTS_TO
+    to: Resource
+    observed_within: P1D
+    question: Com quais recursos internos ele falou no último dia, em qual porta?
+  - id: peer_scope
+    starts_from: peers
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas estão os vizinhos?
+  - id: peer_owner
+    starts_from: peers
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem responde pelos vizinhos?
+  # --- What the neighbours run and reach ------------------------------------------------------
+  - id: peer_image
+    starts_from: peers
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    question: Qual imagem roda em cada vizinho?
+  - id: peer_repository
+    starts_from: peer_image
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    question: De qual repositório vem esse código?
+  - id: peer_identity
+    starts_from: peers
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade cada vizinho age?
+  - id: peer_reach
+    starts_from: peer_identity
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que essas identidades alcançam?
+  - id: peer_crown_jewels
+    starts_from: peer_reach
+    from: CrownJewel
+    relationship: DESIGNATES
+    to: Resource
+    direction: reverse
+    question: Algum desses recursos guarda um pote de ouro?
+facts:
+  - id: flows
+    target: start
+    from: NetworkFlow
+    relationship: FLOWS_FROM
+    to: Resource
+  - id: peer_findings
+    target: peers
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: peer_image_findings
+    target: peer_image
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: peer_repository_findings
+    target: peer_repository
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: peer_incidents
+    target: peers
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+activity:
+  - Logins e sessões abertas nos vizinhos a partir da origem, na janela do alerta.
+  - "Se a conexão é habitual: a mesma porta e o mesmo vizinho nos dias anteriores."
+  - Processos novos nos vizinhos depois da conexão.
+expected_output:
+  - Com quem a origem falou, em qual porta, e se é um caminho conhecido.
+  - "Vizinhos com achados exploráveis: onde o atacante pode ter pousado."
+  - Raio de impacto pela identidade de cada vizinho, com os potes de ouro.
+  - "Contenção: isolar a origem e restringir a porta entre os dois."
+  - Incidentes anteriores dos vizinhos.

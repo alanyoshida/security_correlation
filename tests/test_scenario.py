@@ -187,6 +187,61 @@ class Scenario(unittest.TestCase):
         scope = lambda tr: sorted(r["node"]["name"] for r in tr["scope"])
         self.assertEqual((scope(t), scope(other)), (["pagamentos-prod"], ["pagamentos-dev"]))
 
+    # --- attack-covered-patterns: technique patterns of the coverage map --------------------
+    def technique(self, key):
+        expected = self.c["techniques"][key]
+        name = key.split("_")[0]
+        pattern = validate.load_pattern(name)
+        t = traverse(self.graph, pattern, [expected["start"]], self.c["at"])
+        for hop, wanted in expected["hops"].items():
+            # A node reached from two origins comes once per origin; the answer key lists it once.
+            self.assertEqual(sorted(set(ids(t[hop]))), wanted, f"{key} {hop}")
+        found = search_facts(self.facts, self.model, pattern, t)
+        for group, wanted in expected["facts"].items():
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), wanted, f"{key} {group}")
+        names = lambda hop: sorted({r["node"].get("name") for r in t[hop]})
+        return t, found, names
+
+    def test_exploit_of_a_public_facing_application(self):
+        t, found, names = self.technique("T1190")
+        self.assertEqual((names("entry_point"), names("direct_exposure")), (["lb-api-checkout"], []))
+        self.assertIn("ACH-SYNT-00001", [d["context"]["id"] for d in found["repository_findings"]])
+        self.assertEqual(names("crown_jewels"), ["Dados de cartão"])
+        # The dev load balancer was closed before the alert: no way in at that time.
+        closed, _, names = self.technique("T1190_closed_entry")
+        self.assertEqual([closed[h] for h in ("entry_point", "entry_exposure", "direct_exposure")], [[], [], []])
+        # The bastion has a public IP: the internet reaches it without an entry point.
+        _, _, names = self.technique("T1190_direct")
+        self.assertEqual((names("entry_point"), names("direct_exposure")), ([], ["internet"]))
+
+    def test_exfiltration_over_an_alternative_protocol(self):
+        t, found, names = self.technique("T1048")
+        self.assertEqual(names("resource"), ["api-checkout"])
+        self.assertEqual(ids(t["destinations"]), ["external:203.0.113.50"])
+        self.assertEqual(sorted(d["context"]["id"] for d in found["flows"]),
+                         ["flow-0001", "flow-0002", "flow-0003", "flow-0004"])
+
+    def test_credentials_in_files(self):
+        t, found, names = self.technique("T1552.001")
+        self.assertEqual(names("scope"), ["pagamentos-dev", "pagamentos-prod"])
+        secret = [d["context"]["id"] for d in found["repository_findings"] if d["title"] == "Segredo fixo no código"]
+        self.assertEqual(sorted(secret), ["ACH-SYNT-00092", "ACH-SYNT-00097"])
+        self.assertEqual([d["context"]["id"] for d in found["resource_incidents"]], ["INC-SYNT-0001"])
+
+    def test_data_from_cloud_storage(self):
+        t, found, names = self.technique("T1530")
+        self.assertEqual((names("direct_exposure"), names("crown_jewels")), (["internet"], ["Dados de cartão"]))
+        self.assertEqual(names("credentials"), ["AKIASYNTEXEMPLO00001"])
+        self.assertEqual([d["context"]["id"] for d in found["target_findings"]], ["ACH-SYNT-00006"])
+        past, found, _ = self.technique("T1530_past_incident")
+        self.assertEqual(past["direct_exposure"], [])
+        self.assertEqual([d["context"]["id"] for d in found["target_incidents"]], ["INC-SYNT-0004"])
+
+    def test_remote_services(self):
+        t, _, names = self.technique("T1021")
+        self.assertEqual((names("peers"), names("peer_identity"), names("peer_reach")),
+                         (["api-antifraude"], ["api-antifraude-role"], ["db-pagamentos"]))
+
     def test_pattern_ids_never_leave_the_patterns_folder(self):
         from cogl import checks
         for good in ("T1071", "T1078.004", "TRIAGEM-IP"):

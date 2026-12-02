@@ -38,7 +38,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
-| R21 | Padrões das técnicas cobertas do ATT&CK | ideia | M | `attack-covered-patterns` |
+| R21 | Padrões das técnicas cobertas do ATT&CK | implementado | M | [attack-covered-patterns](../openspec/changes/attack-covered-patterns/proposal.md) |
 | R22 | Logs de acesso a dados | ideia | M | `data-access-logs` |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
@@ -271,11 +271,13 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** a pergunta de 2026-12-01 sobre escrever padrões para todas as técnicas do ATT&CK.
 
 ### R21. Padrões das técnicas cobertas do ATT&CK
-**Estado:** ideia · **Change sugerida:** `attack-covered-patterns` · **Tamanho:** M · **Depende de:** R20
+**Estado:** implementado · **Change:** [attack-covered-patterns](../openspec/changes/attack-covered-patterns/proposal.md) · **Tamanho:** M · **Depende de:** R20
 
 **A ideia:** escrever, em lotes, os padrões das técnicas que o mapa marca como cobertas ou de contexto útil, cada um com um caso de teste e o valor esperado no gabarito, como os padrões de triagem. Os primeiros candidatos são `T1190`, `T1048`, `T1552.001`, `T1530` e `T1021`. Se o cenário sintético não tiver dados para uma técnica, isso aparece na hora, e decidimos se vale gerar dados.
 
 **De onde veio:** o R20, etapa 2.
+
+**O que foi feito (primeiro lote):** os padrões `T1190`, `T1048`, `T1552.001`, `T1530` e `T1021`, cada um com um caso em `cases/` e o gabarito em `expected_techniques` (`synthetic/generate.py`). Nenhum precisou de dado sintético novo. O mapa nomeia os cinco, e a `T1530` e a `T1021` continuam "só contexto". Próximos lotes possíveis, com os dados de hoje: `T1078` (contas válidas, a partir da identidade), `T1199` (relação de confiança entre contas), `T1552.005` (metadados da instância, com o achado de SSRF) e `T1485` (quem pode destruir os dados).
 
 ### R22. Logs de acesso a dados
 **Estado:** ideia · **Change sugerida:** `data-access-logs` · **Tamanho:** M

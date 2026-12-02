@@ -1,0 +1,136 @@
+# Investigation pattern: exploit of a public-facing application
+#
+# Starts from the compute an alert names (a WAF, a scanner) and answers how the internet reaches it, at
+# the alert time, which code it runs and what an attacker inside it reaches. The exposure has two hops
+# because the internet reaches a compute either directly or through an entry point.
+#
+# The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
+# (openspec/changes/attack-covered-patterns).
+
+technique: T1190
+name: Exploração de aplicação exposta
+scenario: Uma aplicação exposta à internet pode ter sido explorada.
+start_type: Compute
+accepted_observables:
+  - resource_id_or_name
+  - alert_scope
+hops:
+  # --- Where it is and whose it is ------------------------------------------------------------
+  - id: scope
+    starts_from: start
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto ele está?
+  - id: business_unit
+    starts_from: start
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: start
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  # --- How the internet reaches it ------------------------------------------------------------
+  - id: entry_point
+    starts_from: start
+    from: EntryPoint
+    relationship: ROUTES_TO
+    to: Compute
+    direction: reverse
+    question: Por qual ponto de entrada (balanceador, gateway) o tráfego chega a ele naquele horário?
+  - id: entry_exposure
+    starts_from: entry_point
+    from: Internet
+    relationship: EXPOSES
+    to: EntryPoint
+    direction: reverse
+    question: O ponto de entrada estava aberto à internet, em qual porta e por qual regra?
+  - id: direct_exposure
+    starts_from: start
+    from: Internet
+    relationship: EXPOSES
+    to: Compute
+    direction: reverse
+    question: A internet chega direto nele (IP público), em qual porta e por qual regra?
+  # --- The code it runs -----------------------------------------------------------------------
+  - id: image
+    starts_from: start
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    question: Qual imagem está em execução?
+  - id: repository
+    starts_from: image
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    question: De qual repositório vem o código?
+  # --- What an attacker inside it reaches -----------------------------------------------------
+  - id: identity
+    starts_from: start
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade o recurso age?
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que essas identidades alcançam?
+  - id: crown_jewels
+    starts_from: reach
+    from: CrownJewel
+    relationship: DESIGNATES
+    to: Resource
+    direction: reverse
+    question: Algum desses recursos guarda um pote de ouro?
+facts:
+  - id: resource_findings
+    target: start
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: image_findings
+    target: image
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: repository_findings
+    target: repository
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: previous_incidents
+    target: start
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - "Requisições à aplicação na janela do alerta: caminhos, cargas e códigos de resposta incomuns."
+  - Processos, arquivos ou conexões novos no recurso depois da exploração suspeita.
+  - Chamadas feitas com a identidade do recurso depois do horário do alerta.
+expected_output:
+  - Se e por onde a aplicação está exposta, com a regra que abre a porta.
+  - "Achados críticos ou com exploit público no recurso, na imagem ou no código: a hipótese de entrada."
+  - "Contenção: fechar a exposição ou isolar o recurso, e corrigir a versão."
+  - Raio de impacto pela identidade, com os potes de ouro alcançados.
+  - Incidentes anteriores do recurso.

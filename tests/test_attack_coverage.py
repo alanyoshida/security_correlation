@@ -36,6 +36,16 @@ class CoverageMap(unittest.TestCase):
         data = page.split("## Dados que faltam")[1]
         self.assertLess(data.index("`cloud_api_events`"), data.index("`host_telemetry`"))
 
+    def test_technique_patterns_keep_the_classification(self):
+        # attack-covered-patterns: each entry names the pattern of the same ID; having a pattern does not
+        # change where the signal is.
+        expected = {"T1190": "covered", "T1048": "covered", "T1552.001": "covered", "T1530": "context_only",
+                    "T1021": "context_only"}
+        for tid, status in expected.items():
+            self.assertIn(tid, self.by_id[tid]["patterns"], tid)
+            self.assertEqual(self.by_id[tid]["status"], status, tid)
+            self.assertTrue((ROOT / "ontology" / "patterns" / f"{tid}.yaml").exists(), tid)
+
     def test_data_outside_the_vocabulary(self):
         c = copy.deepcopy(self.coverage)
         next(t for t in c["techniques"] if t["id"] == "T1110")["missing"] = ["auth_events", "dns_logs"]
@@ -58,9 +68,9 @@ class CoverageMap(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp()) / "ontology"
         try:
             shutil.copytree(ROOT / "ontology", tmp, ignore=shutil.ignore_patterns("__pycache__", "*.py"))
-            shutil.copy(tmp / "patterns" / "T1071.yaml", tmp / "patterns" / "T1530.yaml")
+            shutil.copy(tmp / "patterns" / "T1071.yaml", tmp / "patterns" / "T1213.yaml")
             found = self.errors(self.coverage, ontology=tmp)
-            self.assertTrue(any(e.startswith("T1530: the pattern exists") for e in found), found)
+            self.assertTrue(any(e.startswith("T1213: the pattern exists") for e in found), found)
         finally:
             shutil.rmtree(tmp.parent, ignore_errors=True)
 

@@ -1,0 +1,56 @@
+id: case-506d512117
+title: Leitura do bucket comprovantes-pagamentos
+question: Em 2026-11-20T03:12:00Z um alerta apontou leituras incomuns no bucket comprovantes-pagamentos. Ele está
+  exposto, guarda um pote de ouro, e quem poderia ter lido?
+pattern: T1530
+observable: comprovantes-pagamentos
+at: '2026-11-20T03:12:00Z'
+network: null
+scope: null
+expected:
+  hops:
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    business_unit:
+    - bu:pagamentos
+    owner:
+    - time-pagamentos@exemplo.test
+    direct_exposure:
+    - internet
+    crown_jewels:
+    - crown-jewel:dados-de-cartao
+    accessors:
+    - arn:aws:iam::222222222201:role/api-checkout-role
+    - arn:aws:iam::222222222201:role/bastion-pagamentos-role
+    - arn:aws:iam::222222222201:role/notifica-pagamento-role
+    - arn:aws:iam::222222222201:role/worker-conciliacao-role
+    - arn:aws:iam::222222222201:user/ana.exemplo
+    assumers: []
+    users:
+    - arn:aws:ec2:sa-east-1:222222222201:instance/i-d098b98c8b7d74658
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/worker-conciliacao
+    - arn:aws:lambda:sa-east-1:222222222201:function:notifica-pagamento
+    credentials:
+    - AKIASYNTEXEMPLO00001
+    user_entry_point:
+    - arn:aws:elasticloadbalancing:sa-east-1:222222222201:loadbalancer/app/lb-api-checkout/e3838320b6dd2aaf
+    user_exposure:
+    - internet
+  facts:
+    target_findings:
+    - ACH-SYNT-00006
+    target_incidents: []
+    user_findings:
+    - ACH-SYNT-00004
+    - ACH-SYNT-00025
+    - ACH-SYNT-00038
+    - ACH-SYNT-00049
+    - ACH-SYNT-00063
+    - ACH-SYNT-00095
+    - ACH-SYNT-00118
+    - ACH-SYNT-00127
+    - ACH-SYNT-00132
+    - ACH-SYNT-00168
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T10:28:50Z'

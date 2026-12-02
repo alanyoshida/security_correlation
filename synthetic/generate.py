@@ -870,6 +870,119 @@ def expected_flows(g, resources, records):
     }
 
 
+def expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents, records):
+    """What the technique patterns T1190, T1048, T1552.001, T1530 and T1021 must find at the scenario time
+    (openspec/changes/attack-covered-patterns), walked over the generator's own edges and flow plan, not by the
+    code under test. Business unit and owner are left to the cases: they come from the cascade of the load."""
+    at = SCENARIO_TIME
+    window = iso(datetime.fromisoformat(at.replace("Z", "+00:00")) - timedelta(days=1))  # observed_within: P1D
+    in_force = lambda e: e["props"]["since"] <= at and (e["props"]["until"] is None or e["props"]["until"] > at)
+    edges = [e for e in g.edges if in_force(e)] + [
+        {"from": resources[k], "relationship": "USES_IDENTITY", "to": v} for k, v in identities.items() if k in resources]
+    edges += [{"from": f"crown-jewel:{cid}", "relationship": "DESIGNATES", "to": resources[t]}
+              for cid, c in CROWN_JEWELS.items() for t in c["targets"]]
+    # CONNECTS_TO as the flow load builds it: holder of each side at the start of the flow, one edge per
+    # source, destination, port and protocol, from the first start to the last end.
+    connections = {}
+    for r in records:
+        src = holder_at(g, f"{r['network']}/{r['src_ip']}", r["start"])
+        dst = holder_at(g, f"{r['network']}/{r['dst_ip']}", r["start"]) or (
+            None if r["dst_ip"].startswith("10.") else f"external:{r['dst_ip']}")
+        if src and dst:
+            c = connections.setdefault((src, dst, r["dst_port"]), {"since": r["start"], "until": r["end"]})
+            c["since"], c["until"] = min(c["since"], r["start"]), max(c["until"], r["end"])
+    seen = [(s, d) for (s, d, _), c in connections.items() if c["since"] <= at and c["until"] > window]
+    kind = lambda i: g.nodes[i]["type"] if i in g.nodes else "ExternalEndpoint"
+
+    out = lambda rel, ids: sorted({e["to"] for e in edges if e["relationship"] == rel and e["from"] in ids})
+    into = lambda rel, ids: sorted({e["from"] for e in edges if e["relationship"] == rel and e["to"] in ids})
+
+    def walk(rel, ids, reverse=False):  # up to max_depth 3, without the starting ids
+        found, frontier = set(), set(ids)
+        for _ in range(3):
+            frontier = set((into if reverse else out)(rel, frontier)) - found - set(ids)
+            found |= frontier
+        return sorted(found)
+
+    open_findings = lambda targets: sorted(f["context"]["id"] for f in findings if f["context"]["state"] == "open"
+                                           and f["context"]["target"]["id"] in targets)
+    incidents_of = lambda targets: sorted(i["context"]["id"] for i in incidents
+                                          if set(i["context"]["target"]["id"]) & set(targets))
+    flows_of = lambda ids: sorted(r["flow_id"] for r in records
+                                  if holder_at(g, f"{r['network']}/{r['src_ip']}", r["start"]) in ids)
+
+    def reach_of(identity_ids):
+        assumed = walk("CAN_ASSUME", identity_ids)
+        reach = out("ACCESSES", set(identity_ids) | set(assumed))
+        return {"assumable_identities": assumed, "reach": reach, "crown_jewels": into("DESIGNATES", reach)}
+
+    def exploit(key):
+        compute = resources[key]
+        entry = into("ROUTES_TO", [compute])
+        image, identity = out("RUNS_IMAGE", [compute]), out("USES_IDENTITY", [compute])
+        hops = {"scope": out("LOCATED_IN", [compute]), "entry_point": entry,
+                "entry_exposure": into("EXPOSES", entry), "direct_exposure": into("EXPOSES", [compute]),
+                "image": image, "repository": out("BUILT_FROM", image), "identity": identity, **reach_of(identity)}
+        return {"start": compute, "scope_hint": key[0], "hops": hops,
+                "facts": {"resource_findings": open_findings([compute]), "image_findings": open_findings(image),
+                          "repository_findings": open_findings(hops["repository"]),
+                          "previous_incidents": incidents_of([compute]), "reach_findings": open_findings(hops["reach"])}}
+
+    source = holder_at(g, f"vpc-pagamentos-prod/{SCENARIO_IP}", at)
+    identity = out("USES_IDENTITY", [source])
+    exfiltration = {"start": f"vpc-pagamentos-prod/{SCENARIO_IP}", "value": SCENARIO_IP, "network": "vpc-pagamentos-prod",
+                    "hops": {"resource": [source], "scope": out("LOCATED_IN", [source]),
+                             "destinations": sorted({d for s, d in seen if s == source and kind(d) == "ExternalEndpoint"}),
+                             "identity": identity, **reach_of(identity)}}
+    exfiltration["facts"] = {"flows": flows_of([source]), "previous_incidents": incidents_of([source]),
+                             "reach_findings": open_findings(exfiltration["hops"]["reach"])}
+
+    repository = repos["api-checkout"]
+    image = into("BUILT_FROM", [repository])
+    running = into("RUNS_IMAGE", image)
+    identity = out("USES_IDENTITY", running)
+    secrets = {"start": repository, "value": "api-checkout",
+               "hops": {"image": image, "resource": running, "scope": out("LOCATED_IN", running), "identity": identity,
+                        "credentials": into("AUTHENTICATES_AS", identity), **reach_of(identity)}}
+    secrets["facts"] = {"repository_findings": open_findings([repository]), "image_findings": open_findings(image),
+                        "resource_incidents": incidents_of(running),
+                        "reach_findings": open_findings(secrets["hops"]["reach"])}
+
+    def storage(key):
+        target = resources[key]
+        accessors = into("ACCESSES", [target])
+        assumers = walk("CAN_ASSUME", accessors, reverse=True)
+        users = into("USES_IDENTITY", set(accessors) | set(assumers))
+        return {"start": target, "value": key[1],
+                "hops": {"scope": out("LOCATED_IN", [target]), "direct_exposure": into("EXPOSES", [target]),
+                         "crown_jewels": into("DESIGNATES", [target]), "accessors": accessors, "assumers": assumers,
+                         "users": users, "credentials": into("AUTHENTICATES_AS", set(accessors) | set(assumers)),
+                         "user_entry_point": into("ROUTES_TO", users), "user_exposure": into("EXPOSES", users)},
+                "facts": {"target_findings": open_findings([target]), "target_incidents": incidents_of([target]),
+                          "user_findings": open_findings(users)}}
+
+    origin = resources[("pagamentos-prod", "api-checkout")]
+    peers = sorted({d for s, d in seen if s == origin and kind(d) != "ExternalEndpoint"})
+    peer_image, peer_identity = out("RUNS_IMAGE", peers), out("USES_IDENTITY", peers)
+    peer_reach = out("ACCESSES", peer_identity)
+    lateral = {"start": origin, "value": "api-checkout", "scope_hint": "pagamentos-prod",
+               "hops": {"peers": peers, "peer_scope": out("LOCATED_IN", peers), "peer_image": peer_image,
+                        "peer_repository": out("BUILT_FROM", peer_image), "peer_identity": peer_identity,
+                        "peer_reach": peer_reach, "peer_crown_jewels": into("DESIGNATES", peer_reach)},
+               "facts": {"flows": flows_of([origin]), "peer_findings": open_findings(peers),
+                         "peer_image_findings": open_findings(peer_image),
+                         "peer_repository_findings": open_findings(out("BUILT_FROM", peer_image)),
+                         "peer_incidents": incidents_of(peers)}}
+
+    return {"T1190": exploit(("pagamentos-prod", "api-checkout")),
+            "T1190_closed_entry": exploit(("pagamentos-dev", "api-checkout")),
+            "T1190_direct": exploit(("pagamentos-prod", "bastion-pagamentos")),
+            "T1048": exfiltration, "T1552.001": secrets,
+            "T1530": storage(("pagamentos-prod", "comprovantes-pagamentos")),
+            "T1530_past_incident": storage(("logistica-prod", "etiquetas-logistica")),
+            "T1021": lateral}
+
+
 def generate(dest):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -880,6 +993,8 @@ def generate(dest):
     raw = raw_sources(rng, g, identities, resources, findings)
     raw["vpc_flow"] = flow_records(g, resources)
     answer_key["flows"] = expected_flows(g, resources, raw["vpc_flow"])
+    answer_key["techniques"] = expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents,
+                                                   raw["vpc_flow"])
 
     def write(name, content):
         (dest / name).write_text(

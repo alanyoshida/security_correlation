@@ -164,7 +164,7 @@ alerta ──► observável (IP + horário)
 
 - **Portal:** `http://127.0.0.1:5173`. A API (porta 8010) e o front (porta 5173) já estão no ar, e o Keycloak, o Neo4j e o Elasticsearch rodam no Docker.
 - **Usuários:** `reader`, `tester` e `approver`. As senhas estão no `.env`, nas variáveis `PORTAL_READER_PASSWORD`, `PORTAL_TESTER_PASSWORD` e `PORTAL_APPROVER_PASSWORD`.
-- **Quanto do ATT&CK dá para investigar:** a página [cobertura-attack.md](cobertura-attack.md) classifica cada técnica da matriz de cloud pelo que o grafo e os fatos respondem e diz quais dados faltam. Os padrões `T1071` e `T1078.004` deste roteiro aparecem lá.
+- **Quanto do ATT&CK dá para investigar:** a página [cobertura-attack.md](cobertura-attack.md) classifica cada técnica da matriz de cloud pelo que o grafo e os fatos respondem e diz quais dados faltam. Os padrões de técnica deste roteiro (`T1071`, `T1078.004` e os do passo 8) aparecem lá.
 - **Cada tela diz para que serve:** no topo, uma frase com o objetivo da tela e, em **Conceitos desta tela**, o significado de caso, proposta, triagem, padrão e dos outros termos que ela usa.
 - **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 13, para ver o que muda entre os papéis.
 - **Os agentes** (passos 6, 11 e 12) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
@@ -357,6 +357,23 @@ Confira também:
 - **Um pote de ouro em teste:** no **Editor**, abra `crown_jewels.yaml` e declare `logs-centralizados` (escopo `plataforma-shared`) como pote de ouro. Salve: isso cria uma proposta `edt-` e não muda nada em vigor. Na tela **Propostas**, ponha a proposta em teste e volte aos caminhos escolhendo a proposta: aparece o caminho que passa pela `conciliacao-cross-role`, marcado **em teste**. Sem a proposta, ele some. Descarte o teste depois.
 
 Avalie se a ordem faz sentido para o seu time e se os pesos (`context/attack_paths.yaml`) precisam mudar, inclusive os do salto lateral (0.9 com exploit público no segundo recurso, 0.7 com achado crítico, 0.4 sem achado) e a janela de 30 dias do padrão.
+
+**Do lado do bucket: o padrão `T1530`.** Os caminhos partem da internet. Quando o alerta é de leitura num bucket, a pergunta é a inversa: quem poderia ter lido? Na tela **Travessia**, rode o padrão `T1530` com o observável `comprovantes-pagamentos`, o horário do alerta e a Rede vazia.
+
+**O que você deve ver:**
+- a exposição direta (a internet chega ao bucket) e o pote de ouro "Dados de cartão";
+- cinco identidades que alcançam o bucket: quatro roles de workload e a pessoa `ana.exemplo`;
+- quatro recursos que agem com essas roles, entre eles o `api-checkout`, que recebe tráfego pelo `lb-api-checkout`, e o `bastion-pagamentos`, exposto direto;
+- a chave `AKIASYNTEXEMPLO00001` entre as credenciais;
+- nos fatos, o achado `ACH-SYNT-00006` (bucket sem bloqueio de acesso público).
+
+A leitura em si não aparece: ela está nos logs de acesso a dados, que o projeto ainda não carrega (R22). Por isso a `T1530` continua "só contexto" na [cobertura](cobertura-attack.md), mesmo com padrão.
+
+Os outros padrões de técnica que rodam nestes dados são estes, cada um com um caso salvo:
+- `T1190`, com o `api-checkout` e o escopo `pagamentos-prod`;
+- `T1048`, com o IP do alerta e a rede `vpc-pagamentos-prod`;
+- `T1552.001`, com o repositório `api-checkout`;
+- `T1021`, com o `api-checkout` e o escopo `pagamentos-prod`.
 
 ## 9. Salvar a investigação como caso
 
