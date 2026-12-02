@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, waitJob, type Job } from "../api";
 import { Failure } from "../components/TrialPicker";
 import { useCan } from "../session";
+import { ComputedNote, type ComputedStatus } from "../components/Computed";
 
 const KINDS: Record<string, string> = { mapping: "mapeamento", rule: "regra", new_relationship: "relação nova", edit: "edição" };
 
@@ -87,8 +88,12 @@ export function ProposalsScreen() {
   const [list, setList] = useState<any>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [discovery, setDiscovery] = useState<(ComputedStatus & { summary?: { pending: number; invalid: number } | null }) | null>(null);
   const load = () => api("/api/proposals", { query: { state, kind } }).then(setList).catch((e) => setError(errorText(e)));
+  const loadDiscovery = () => api<{ computations: any[] }>("/api/computations")
+    .then((r) => setDiscovery(r.computations.find((c) => c.name === "discovery") ?? null)).catch((e) => setError(errorText(e)));
   useEffect(() => { void load(); }, [state, kind]);
+  useEffect(() => { void loadDiscovery(); }, []);
   return (
     <div className="split" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(320px, 1fr)" }}>
       <section className="panel">
@@ -97,6 +102,12 @@ export function ProposalsScreen() {
             {["pending", "approved", "rejected", "invalid"].map((s) => <option key={s} value={s}>{s} ({list?.counts?.[s] ?? "…"})</option>)}</select></label>
           <label>Espécie<select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">todas</option>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </div>
+        {discovery && (
+          <div data-testid="last-discovery">
+            <strong className="small">Descoberta</strong>
+            {discovery.summary && <span className="small"> · {discovery.summary.pending} pendente(s) e {discovery.summary.invalid} inválida(s) geradas na última rodada</span>}
+            <ComputedNote status={discovery} onDone={() => { void loadDiscovery(); void load(); }} />
+          </div>)}
         <Failure error={error} />
         <div className="table-wrap"><table data-testid="proposal-list"><thead><tr><th>ID</th><th>Espécie</th><th>Fonte</th><th>Tipos</th><th>Taxa / suporte</th><th>Achados que ganham BU</th></tr></thead><tbody>
           {list?.proposals.map((p: any) => (

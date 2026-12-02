@@ -25,6 +25,7 @@ from discovery import decision, proposals as discovery_proposals, trial
 from discovery.decision import RELATIONSHIP_NAME, lock
 from discovery.workspace import write_yaml
 from portal.api.auth import Person, require
+from portal.api.computations import CHANGING_ACTIONS
 from portal.api.cases import list_cases
 from portal.api.results import latest_by_case, ontology_version
 
@@ -155,6 +156,8 @@ def start_job(request, person, action, target, work, params=None):
         outcome = "ok" if job["state"] == "ok" else ("refused" if job.get("refused") else "error")
         audit.record(request, person, outcome, action=action, target=target, params=params,
                      commit=result.get("commit") if isinstance(result, dict) else None, detail=job.get("error"))
+        if action in CHANGING_ACTIONS and job["state"] == "ok":
+            request.app.state.computations.after_change()  # catch up now, not at the next check
 
     job = request.app.state.jobs.start(action, target, person, work, done)
     return {"job_id": job["id"], "state": job["state"]}

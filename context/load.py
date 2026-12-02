@@ -20,7 +20,7 @@ import json
 import sys
 from pathlib import Path
 
-from context import cascade, crown_jewels, flows, verify
+from context import cascade, computations, crown_jewels, flows, verify
 from context.adapt import EntityIndex, apply
 from context.stores import Facts, Graph
 from ontology import validate
@@ -315,6 +315,7 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
                 "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges) + jewels["edges"]
                 + len(flow_edges)}
     summary["consistent"] = summary["neo4j"] == expected and summary["elasticsearch"] == {**facts_count, **raw_count}
+    computations.mark(facts, "load", ontology, detail=source_dir, version=model.version)
     return summary
 
 
@@ -357,8 +358,10 @@ def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
         flows.write_graph(graph, model, nodes, edges)
         if docs:
             facts.bulk_write(fact_index(model, "NetworkFlow"), docs, fact_id)
+        computations.mark(facts, "source", ontology, detail=source, version=model.version)
         return {"source": source, "edges": len(edges), "facts": len(docs), "flows": summary}
     if not ad:
+        computations.mark(facts, "source", ontology, detail=source, version=model.version)
         return {"source": source, "edges": 0, "facts": 0}
     docs = read_index(facts, raw_index(source))
     index = EntityIndex.from_graph(graph, model)
@@ -368,6 +371,7 @@ def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
         targets = {f["context"]["target"]["id"] for f in new if f["context"].get("target")}
         enrich(new, bu_and_owner_from_graph(graph, targets))
         facts.bulk_write(fact_index(model, ad["fact"]["type"]), new, fact_id)
+    computations.mark(facts, "source", ontology, detail=source, version=model.version)
     return {"source": source, "edges": len(edges), "facts": len(new),
             "pending": {k: len(v) for k, v in pending.items()}}
 
@@ -380,7 +384,9 @@ def main():
     p.add_argument("--crown-jewels", action="store_true", help="redoes only the crown jewels (crown_jewels.yaml)")
     args = p.parse_args()
     if args.crown_jewels:
-        print(json.dumps(load_crown_jewels(Graph(), args.ontology), ensure_ascii=False, indent=1))
+        result = load_crown_jewels(Graph(), args.ontology)
+        computations.mark(Facts(), "crown_jewels", args.ontology)
+        print(json.dumps(result, ensure_ascii=False, indent=1))
         return 0
     if args.source:
         print(json.dumps(reload_source(args.source, ontology=args.ontology), ensure_ascii=False, indent=1))

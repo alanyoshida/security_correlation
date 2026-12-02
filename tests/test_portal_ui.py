@@ -12,10 +12,12 @@ flows are covered by the API tests, which run on copies.
 import os
 import unittest
 import urllib.request
+from pathlib import Path
 
 from context.stores import config
 
 WEB = "http://127.0.0.1:5173"
+ROOT = Path(__file__).resolve().parent.parent
 ROLES = ("reader", "tester", "approver")
 
 
@@ -88,6 +90,9 @@ class Screens(unittest.TestCase):
                 detail = page.inner_text("[data-testid=proposal-detail]")
                 self.assertEqual("Pôr em teste" in detail, role != "reader")
                 self.assertEqual("Aprovar" in detail, role == "approver")
+                # background-computations 4.2: the last discovery, and the recompute button for the tester.
+                self.assertIn("Descoberta", page.inner_text("[data-testid=last-discovery]"))
+                self.assertEqual(page.locator("[data-testid=recompute-discovery]").count(), 0 if role == "reader" else 1)
                 self.shot(page, f"proposals-{role}")
                 page.goto(f"{WEB}/#cypher")
                 self.assertEqual(page.locator("[data-testid=cypher-query]").count(), 0 if role == "reader" else 1)
@@ -318,7 +323,21 @@ class Screens(unittest.TestCase):
         self.assertIn("Tipos · versão", main)
         self.assertIn("Defeitos do grafo", main)
         self.assertIn("USES_IDENTITY", main)
+        # background-computations 4.3: the defects come from the kept result, with when and over which change.
+        page.wait_for_selector("[data-testid=computed-defects]:has-text('Calculado em')", timeout=60000)
+        self.assertIn("sobre a carga", page.inner_text("[data-testid=computed-defects]"))
+        self.assertEqual(page.locator("[data-testid=recompute-defects]").count(), 1)
         self.shot(page, "ontology")
+        # A change made with another ontology folder: the result is stale and the portal does not recompute alone.
+        from context import computations
+        from context.stores import Facts
+        computations.mark(Facts(), "source", ROOT / "experiments", detail="ui-test", version="0.0.0")
+        try:
+            page.reload()
+            note = page.wait_for_selector("[data-testid=computed-defects]:has-text('desatualizado')", timeout=30000)
+            self.assertIn("outra pasta de ontologia", note.inner_text())
+        finally:  # a change of the portal's own folder, so the result is current again
+            computations.mark(Facts(), "source", None, detail="ui-test")
 
     # 7.5 (without saving the edit)
     def test_editor_with_the_language_server(self):

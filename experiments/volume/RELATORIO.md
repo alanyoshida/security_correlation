@@ -134,6 +134,15 @@ Com 1.000 cópias, a carga dos achados (168.000 documentos numa única requisiç
 
 O endpoint de defeitos do portal leva 12 s com 118 mil nós, porque lê o grafo inteiro a cada chamada. A descoberta leva 38 s. No teste denso, ela leva 17 s (antes da correção do terceiro problema, 15 s, medindo menos campos). Para o portal, o caminho é calcular os defeitos como trabalho em segundo plano depois de cada carga e guardar o resultado.
 
+**Corrigido em 2026-12-01** (`openspec/changes/background-computations`, roadmap R5). Quem muda os dados deixa uma marca, e o portal calcula os defeitos e a descoberta em segundo plano quando a marca ou a versão da ontologia mudam, guardando o resultado. O endpoint de defeitos serve o resultado guardado. Medido de novo com `measure.py` (`data/results-background.json`):
+
+| Escala | Nós | Ler os defeitos | Calcular os defeitos (em segundo plano) | Descoberta (em segundo plano) | Caminhos de ataque (na hora) |
+|---|---|---|---|---|---|
+| 10 | 1.216 | 0,07 s | 0,25 s | 2,5 s | 0,22 s |
+| 100 | 12.016 | 0,06 s | 1,5 s | 7,2 s | 0,46 s |
+
+A leitura não depende mais do tamanho do grafo. Os caminhos de ataque continuam calculados a cada pedido, porque dependem do horário, da proposta e do pote de ouro; ficaram abaixo do limite de 2 s que pediria um item novo.
+
 ### 6. Listas sem limite
 
 O IP sem rede devolve 2.000 candidatos na escala de 1.000. O MCP corta pelo tamanho da resposta (200 KB), mas o endpoint de travessia do portal devolve todos. Vale limitar e informar o total, como já é feito com os fatos e os saltos.

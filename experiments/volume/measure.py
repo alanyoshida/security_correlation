@@ -94,9 +94,17 @@ def portal(scenario):
     from portal.api.jobs import Jobs, MemoryJobStore
     from portal.api.results import MemoryResults
     from tests.portal_support import SETTINGS, Keys, MemoryAudit
+    from context import computations
+    from discovery.workspace import Workspace
+    from portal.api.computations import Watcher
     keys = Keys()
-    client = TestClient(create_app(settings=SETTINGS, keys=keys, audit=MemoryAudit(), results=MemoryResults(),
-                                   jobs=Jobs(MemoryJobStore())))
+    jobs = Jobs(MemoryJobStore())
+    app = create_app(settings=SETTINGS, keys=keys, audit=MemoryAudit(), results=MemoryResults(), jobs=jobs)
+    # The defects come from the background computation (background-computations): in memory here, so the
+    # measure neither reads nor writes the results of a real portal.
+    app.state.computations = Watcher(jobs, Workspace(), Graph, Facts, computations.MemoryResults(),
+                                     computations.MemoryMarks(), interval=0)
+    client = TestClient(app)
     h = keys.header("tester")
     e = scenario["expected"]
     calls = {
@@ -104,18 +112,28 @@ def portal(scenario):
         "neighbors": lambda: client.get("/api/entities/neighbors", params={"id": e["resource"]}, headers=h),
         "traversal": lambda: client.post("/api/traversal", headers=h, json={
             "value": scenario["ip"], "at": scenario["at"], "network": e["network"]}),
-        "defects": lambda: client.get("/api/ontology/defects", headers=h),
     }
     out = {}
     for name, call in calls.items():
-        r, seconds = timed(call, repeat=3 if name != "defects" else 1)
+        r, seconds = timed(call, repeat=3)
         out[name] = {"seconds": seconds, "status": r.status_code}
         if name == "search":
             out[name]["found"] = len(r.json()["entities"])
-        if name == "defects":
-            body = r.json()
-            out[name].update(nodes=body["nodes"], edges=body["edges"], summary=body["summary"])
+    # The first call starts the background computation; the time it takes is the old cost of every call.
+    first = client.get("/api/ontology/defects", headers=h).json()
+    done = jobs.wait(first["computed"]["running"])
+    r, seconds = timed(lambda: client.get("/api/ontology/defects", headers=h), repeat=3)
+    body = r.json()
+    out["defects"] = {"seconds": seconds, "status": r.status_code, "computation_seconds": done["result"]["seconds"],
+                      "nodes": body["nodes"], "edges": body["edges"], "summary": body["summary"]}
     return out
+
+
+def attack_paths(scenario):
+    """The attack paths at the scenario time (not kept: each request has its own time, proposal and crown jewel)."""
+    from context import attack_paths as paths
+    r, seconds = timed(paths.attack_paths, Graph(), Facts(), scenario["at"], repeat=3)
+    return {"seconds": seconds, "total": r["total"]}
 
 
 def mcp_tools(scenario):
@@ -201,6 +219,7 @@ def one_scale(copies, findings_factor):
         "investigation": investigation(scenario, copies),
         "mcp_tools": mcp_tools(scenario),
         "portal": portal(scenario),
+        "attack_paths": attack_paths(scenario),
         "facts": facts_correlation(copies, findings_factor),
     }
     result["discovery"] = discovery()

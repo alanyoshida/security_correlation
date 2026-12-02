@@ -21,10 +21,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from cogl import checks
-from cogl.verify import summary as defect_summary, verify
 from context.investigate import investigate
 from context.tools import visible
-from context.verify import read_graph
 from ontology import validate
 from portal.api.auth import Person, require
 
@@ -292,9 +290,14 @@ def history(request: Request, person: Person = Depends(require("reader"))):
 
 @router.get("/api/ontology/defects")
 def defects(request: Request, person: Person = Depends(require("reader"))):
-    """Defects of the loaded graph against the ontology in force (the checks of cogl verify)."""
-    m = validate.load_model(ontology_dir(request))
-    nodes, edges = read_graph(graph_of(request).cypher)
-    found = verify(m, nodes, edges)
-    return {"version": m.version, "nodes": len(nodes), "edges": len(edges), "summary": defect_summary(found),
-            "defects": [{"class": c, "element": e, "message": msg} for c, e, msg in found]}
+    """Defects of the loaded graph against the ontology in force (the checks of cogl verify), from the
+    result the background computation keeps (openspec/changes/background-computations): the graph is
+    not read here. "computed" says when and from which data change it was computed, whether it is
+    stale and whether a new computation is running. With no result yet, the lists are empty and
+    computed.pending is true; the computation starts if it is not running."""
+    w = request.app.state.computations
+    status = w.status("defects")
+    if status["pending"] and not status["running"] and not status["error"]:
+        status["running"] = w.start("defects")["id"]
+    result = status.pop("result") or {"version": None, "nodes": 0, "edges": 0, "summary": {}, "defects": []}
+    return {**result, "computed": status}

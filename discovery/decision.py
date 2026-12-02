@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 import yaml
 
-from context import git
+from context import computations, git
 from context.load import reload_source
 from discovery import proposals, trial
 from discovery.workspace import Workspace, write_yaml
@@ -122,7 +122,9 @@ def approve(id_, reviewer, workspace=None, graph=None, facts=None, relationship_
                 raise Refusal(f"first approve the proposal this one depends on: {dep}")
         if p["kind"] == "edit":
             from discovery import edit
-            return edit.approve_edit(workspace, id_, p, path, reviewer, justification)
+            result = edit.approve_edit(workspace, id_, p, path, reviewer, justification)
+            computations.mark(facts, "approve", workspace.ontology, detail=id_)
+            return result
         model = validate.load_model(workspace.ontology)
         if p["kind"] == "new_relationship":
             if not relationship_name:
@@ -186,6 +188,7 @@ def approve(id_, reviewer, workspace=None, graph=None, facts=None, relationship_
         except Exception as error:  # the approval already holds; the reprocessing can be repeated
             result["reprocessing"] = {"error": str(error),
                                       "retry": f"python3 -m context.load --source {p['source']}"}
+    computations.mark(facts, "approve", workspace.ontology, detail=id_)
     return result
 
 
@@ -202,6 +205,7 @@ def reject(id_, reviewer, reason, workspace=None, graph=None, facts=None):
         p = workspace.read(id_)
         if (p.get("trial") or {}).get("active"):
             trial.discard(id_, workspace, graph, facts, update_file=False)
+            computations.mark(facts, "discard_trial", workspace.ontology, detail=id_)
         destination = workspace.folder("rejected") / f"{id_}.yaml"
         backup = _backup([path, destination])
         p.update({"state": "rejected", "trial": None,

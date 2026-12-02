@@ -167,6 +167,7 @@ alerta ──► observável (IP + horário)
 - **Com qual usuário entrar:** use o **`tester`** em quase todo o roteiro. O `reader` aparece no passo 13, para ver o que muda entre os papéis.
 - **Os agentes** (passos 6, 11 e 12) enviam as respostas das ferramentas para a API da Anthropic. São só dados sintéticos, mas é bom saber.
 - **Testes automáticos:** a cada push, o GitHub Actions roda as suítes da COGL e do projeto (com o Neo4j e o Elasticsearch carregados com estes dados sintéticos) e a checagem de tipos da interface (`.github/workflows/tests.yml`).
+- **Cálculos em segundo plano:** os defeitos do grafo e a descoberta rodam sozinhos no portal depois de cada mudança dos dados: a carga, a carga de uma fonte, os potes de ouro, pôr uma proposta em teste, descartar o teste e aprovar. O portal confere a cada 30 s. Depois de uma carga feita à mão (`.venv/bin/python -m context.load`), dá para rodar os cálculos na hora com `.venv/bin/python -m context.computations`.
 - **Aprovar ou rejeitar propostas é decisão sua.** O roteiro só põe uma proposta em teste e descarta o teste depois, e isso não muda nada definitivo.
 
 ## 1. Travessia: o IP sem a rede
@@ -316,6 +317,7 @@ Salvar no editor cria uma proposta `edt-` pendente, com você como autor e a ori
    Devem vir três linhas: `worker-conciliacao` até 19/11 22:10, `api-checkout` de 22:15 até 20/11 09:40, e `api-antifraude` a partir de 09:45, ainda vigente.
 
 3. Tente uma escrita, por exemplo `MATCH (n) DETACH DELETE n`. O portal recusa com "the portal only runs read queries", e o grafo não muda.
+4. Na tela **Ontologia**, veja os **Defeitos do grafo**. A linha de cima diz quando eles foram calculados e sobre qual mudança dos dados, por exemplo "Calculado em … sobre a carga completa de …". O portal não lê o grafo ao abrir a tela: ele guarda o último resultado e recalcula sozinho quando os dados ou a ontologia mudam. Enquanto um novo cálculo roda, o resultado anterior aparece com o selo **desatualizado**. O `tester` vê o botão **Recalcular**; o `reader`, não.
 
 ## 8. Caminhos de ataque
 
@@ -402,13 +404,14 @@ Cada delegação aparece na resposta, em **Delegações**, com o pedido, o resul
 
 > **Conceitos deste passo:** proposta, o ciclo pendente → em teste → aprovada ou rejeitada, e papéis. `map-9ad743701e` é um mapeamento: diz que um campo do Tenable identifica uma conta.
 
-As propostas pendentes vieram da descoberta automática. Testar uma delas mostra o ciclo de mudança na ontologia sem alterar nada definitivo.
+As propostas pendentes vieram da descoberta automática, que o portal roda sozinho depois de cada mudança dos dados. No alto da tela **Propostas**, a linha **Descoberta** diz quando ela rodou por último, sobre qual mudança e quantas pendentes gerou. A descoberta só cria e atualiza propostas pendentes: ela mantém os julgamentos e os testes e nunca aprova nem rejeita. Testar uma delas mostra o ciclo de mudança na ontologia sem alterar nada definitivo.
 
 1. Na tela **Propostas**, abra `map-9ad743701e`: "tenable_vm.cloud.account.id identifies Scope". Leia a evidência e o impacto.
 2. Clique em **Pôr em teste** e espere terminar. Os dados da proposta entram marcados como em teste e só aparecem quando a proposta é escolhida.
 3. Na tela **Casos**, escolha a proposta em **Comparar com a proposta** e rode o caso de novo. Compare as colunas "Sem a proposta" e "Com a proposta". Esta proposta liga achados a contas, não ao caminho do IP, então o esperado é **nenhuma diferença** no caso.
 4. Se quiser, registre um julgamento ("faz sentido" ou "não faz sentido", com comentário).
 5. Volte em **Propostas** e clique em **Descartar teste**.
+6. Repare na linha **Descoberta**: pôr em teste e descartar mudam os dados, então ela rodou de novo, e os defeitos da tela **Ontologia** também foram recalculados.
 
 Não aprove a proposta se não quiser mudar a ontologia: a aprovação grava, faz commit e passa a valer na hora.
 

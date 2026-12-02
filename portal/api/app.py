@@ -19,8 +19,8 @@ from context.stores import Facts, Graph, config
 from discovery import decision
 from discovery.workspace import Workspace
 from discovery import edit
-from portal.api import agent, assistants, attack_paths, investigate, cases as case_routes, editor, graph as graph_routes, lsp, \
-    proposals as proposal_routes
+from portal.api import agent, assistants, attack_paths, computations, investigate, cases as case_routes, editor, \
+    graph as graph_routes, lsp, proposals as proposal_routes
 from portal.api.audit import Audit
 from portal.api.jobs import ElasticJobStore, Jobs
 from portal.api.results import ElasticResults
@@ -54,13 +54,21 @@ class LazyDriver:
 
 def create_app(settings=None, keys=None, audit=None, new_graph=Graph, new_facts=Facts, workspace=None,
                results=None, jobs=None, agent_settings=agent.settings, agent_client=agent.default_client,
-               investigations=None):
-    """The API. Tests pass their own key source, stores and workspace (a copy of the project)."""
+               investigations=None, watcher=None, watch=None):
+    """The API. Tests pass their own key source, stores and workspace (a copy of the project).
+
+    watch: run the background computations watcher (a thread). By default only when the settings come
+    from the environment (the real portal); tests call app.state.computations.check() themselves.
+    """
+    watch = settings is None if watch is None else watch
     settings = settings or Settings.from_env()
 
     @asynccontextmanager
     async def lifespan(app):
+        if watch:
+            app.state.computations.watch()
         yield
+        app.state.computations.stop()
         app.state.neo4j.close()
 
     app = FastAPI(title="Ontology portal API", version="0.1.0", docs_url="/api/openapi",
@@ -78,12 +86,15 @@ def create_app(settings=None, keys=None, audit=None, new_graph=Graph, new_facts=
     # PORTAL_TESTS_INDEX keeps the test results of a sandbox apart from the real ones.
     app.state.results = results or ElasticResults(index=os.environ.get("PORTAL_TESTS_INDEX") or "portal-tests")
     app.state.jobs = jobs or Jobs(ElasticJobStore(), refusals=(decision.Refusal, ValueError))
+    app.state.computations = watcher or computations.Watcher(
+        app.state.jobs, app.state.workspace, new_graph, new_facts, interval=computations.interval_from_env())
     app.include_router(graph_routes.router)
     app.include_router(proposal_routes.router)
     app.include_router(case_routes.router)
     app.include_router(agent.router)
     app.include_router(assistants.router)
     app.include_router(attack_paths.router)
+    app.include_router(computations.router)
     app.include_router(investigate.router)
     app.include_router(editor.router)
     app.include_router(lsp.router)
