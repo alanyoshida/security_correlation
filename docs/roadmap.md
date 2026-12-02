@@ -38,7 +38,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
-| R21 | Padrões das técnicas cobertas do ATT&CK | segundo lote em andamento | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/more-technique-patterns/proposal.md) |
+| R21 | Padrões das técnicas cobertas do ATT&CK | concluído (dois lotes) | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md) |
 | R22 | Logs de acesso a dados | ideia | M | `data-access-logs` |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
@@ -271,7 +271,7 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** a pergunta de 2026-12-01 sobre escrever padrões para todas as técnicas do ATT&CK.
 
 ### R21. Padrões das técnicas cobertas do ATT&CK
-**Estado:** concluído · **Change:** [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md) · **Tamanho:** M · **Depende de:** R20
+**Estado:** concluído · **Changes:** [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md) · **Tamanho:** M · **Depende de:** R20
 
 **A ideia:** escrever, em lotes, os padrões das técnicas que o mapa marca como cobertas ou de contexto útil, cada um com um caso de teste e o valor esperado no gabarito, como os padrões de triagem. Os primeiros candidatos são `T1190`, `T1048`, `T1552.001`, `T1530` e `T1021`. Se o cenário sintético não tiver dados para uma técnica, isso aparece na hora, e decidimos se vale gerar dados.
 
@@ -279,7 +279,7 @@ As sugestões passam pela mesma revisão da edição.
 
 **O que foi feito (primeiro lote):** os padrões `T1190`, `T1048`, `T1552.001`, `T1530` e `T1021`, cada um com um caso em `cases/` e o gabarito em `expected_techniques` (`synthetic/generate.py`). Nenhum precisou de dado sintético novo. O mapa nomeia os cinco, e a `T1530` e a `T1021` continuam "só contexto". 
 
-**Segundo lote (em andamento, [more-technique-patterns](../openspec/changes/more-technique-patterns/proposal.md)):** os padrões `T1078` (a partir da identidade), `T1199` (os dois lados da confiança), `T1552.005` (da instância exposta até a identidade que os metadados entregam) e `T1485` (os dados que a identidade pode destruir). Cada um tem um caso em `cases/` e o gabarito em `expected_techniques`. Os quatro continuam "só contexto" no mapa.
+**O que foi feito (segundo lote, [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md)):** os padrões `T1078` (a partir da identidade), `T1199` (os dois lados da confiança), `T1552.005` (da instância exposta até a identidade que os metadados entregam) e `T1485` (os dados que a identidade pode destruir). Cada um tem um caso em `cases/` e o gabarito em `expected_techniques`. Os quatro continuam "só contexto" no mapa.
 
 **Pendências deixadas pelo segundo lote:**
 - **Plantar um achado de SSRF.** O cenário não tem esse achado, então o caso da `T1552.005` não mostra a falha que dá nome à técnica. O achado iria no repositório ou na imagem do `api-checkout`. Plantá-lo obriga a regravar os casos de `T1190` e `T1552.001` e a conferir o gabarito dos caminhos de ataque.
@@ -330,3 +330,4 @@ As sugestões passam pela mesma revisão da edição.
 | Padrões de triagem para identidade, credencial e imagem (R10) | `more-triage-patterns` (arquivada) | 2026-12-01 |
 | Mapa de cobertura do ATT&CK (R20) | `attack-coverage` (arquivada) | 2026-12-01 |
 | Padrões das técnicas cobertas do ATT&CK (R21) | `attack-covered-patterns` (arquivada) | 2026-12-02 |
+| Padrões das técnicas, segundo lote (R21) | `more-technique-patterns` (arquivada) | 2026-12-02 |
