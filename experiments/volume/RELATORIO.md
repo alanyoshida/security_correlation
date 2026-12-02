@@ -134,7 +134,7 @@ Com 1.000 cópias, a carga dos achados (168.000 documentos numa única requisiç
 
 O endpoint de defeitos do portal leva 12 s com 118 mil nós, porque lê o grafo inteiro a cada chamada. A descoberta leva 38 s. No teste denso, ela leva 17 s (antes da correção do terceiro problema, 15 s, medindo menos campos). Para o portal, o caminho é calcular os defeitos como trabalho em segundo plano depois de cada carga e guardar o resultado.
 
-**Corrigido em 2026-12-01** (`openspec/changes/background-computations`, roadmap R5). Quem muda os dados deixa uma marca, e o portal calcula os defeitos e a descoberta em segundo plano quando a marca ou a versão da ontologia mudam, guardando o resultado. O endpoint de defeitos serve o resultado guardado. Medido de novo com `measure.py` (`data/results-background.json`):
+**Corrigido em 2026-12-01** (`openspec/changes/archive/2026-12-01-background-computations`, roadmap R5). Quem muda os dados deixa uma marca, e o portal calcula os defeitos e a descoberta em segundo plano quando a marca ou a versão da ontologia mudam, guardando o resultado. O endpoint de defeitos serve o resultado guardado. Medido de novo com `measure.py` (`data/results-background.json`):
 
 | Escala | Nós | Ler os defeitos | Calcular os defeitos (em segundo plano) | Descoberta (em segundo plano) | Caminhos de ataque (na hora) |
 |---|---|---|---|---|---|

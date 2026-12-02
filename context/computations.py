@@ -1,4 +1,4 @@
-"""Heavy computations run after the data change, with the result kept (openspec/changes/background-computations).
+"""Heavy computations run after the data change, with the result kept (openspec/changes/archive/2026-12-01-background-computations).
 
   marks     every operation that changes the loaded data writes a mark (context-changes): the load, the
             load of one source, the crown jewels, a trial, discarding a trial and an approval;

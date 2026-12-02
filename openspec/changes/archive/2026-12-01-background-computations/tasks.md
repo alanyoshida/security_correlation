@@ -55,4 +55,4 @@
   - os caminhos de ataque na escala de 100.
 
   Registrar no relatório. Se os caminhos passarem de 2 s, abrir um item no roadmap.
-- [ ] 5.3 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.
+- [x] 5.3 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.

@@ -1,4 +1,4 @@
-// When a background computation ran and whether it is up to date (openspec/changes/background-computations).
+// When a background computation ran and whether it is up to date (openspec/changes/archive/2026-12-01-background-computations).
 import { useState } from "react";
 import { api, errorText, waitJob } from "../api";
 import { useCan } from "../session";

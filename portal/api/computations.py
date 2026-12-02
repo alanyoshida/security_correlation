@@ -1,4 +1,4 @@
-"""Background computations of the portal (openspec/changes/background-computations).
+"""Background computations of the portal (openspec/changes/archive/2026-12-01-background-computations).
 
   GET  /api/computations          the state of each computation: last result, mark, stale, running job  (reader)
   POST /api/computations/{name}   starts a computation now, as a job                                       (tester)

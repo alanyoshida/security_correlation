@@ -1,5 +1,5 @@
 """Background computations: data change marks, kept results and the portal watcher
-(openspec/changes/background-computations).
+(openspec/changes/archive/2026-12-01-background-computations).
 
 The watcher tests use in-memory stores and fake computations. The integration tests need the stores
 loaded with the synthetic data; they are skipped otherwise.

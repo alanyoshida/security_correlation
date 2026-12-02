@@ -23,7 +23,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R2 | Arquivar as changes prontas e publicar o branch | concluído | P | — |
 | R3 | Desambiguar o alvo pelo escopo no adaptador (`scope_field`) | concluído | M | [adapter-scope-field](../openspec/changes/archive/2026-12-01-adapter-scope-field/proposal.md) |
 | R4 | Limites e totais ("N de M") em todo resultado cortado | concluído | M | [bounded-lists](../openspec/changes/archive/2026-12-01-bounded-lists/proposal.md) |
-| R5 | Cálculos pesados em segundo plano | implementado | M | [background-computations](../openspec/changes/background-computations/proposal.md) |
+| R5 | Cálculos pesados em segundo plano | concluído | M | [background-computations](../openspec/changes/archive/2026-12-01-background-computations/proposal.md) |
 | R6 | Integração contínua (CI) | concluído | M | [ci](../openspec/changes/archive/2026-12-01-ci/proposal.md) |
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
 | R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/archive/2026-12-01-network-flows/proposal.md) |
@@ -127,7 +127,7 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** relatório de volume, problema 6.
 
 ### R5. Cálculos pesados em segundo plano
-**Estado:** implementado em 2026-12-01, change ainda não arquivada · **Change:** [background-computations](../openspec/changes/background-computations/proposal.md) · **Tamanho:** M
+**Estado:** concluído em 2026-12-01 · **Change:** [background-computations](../openspec/changes/archive/2026-12-01-background-computations/proposal.md) · **Tamanho:** M
 
 **O problema:** com 118 mil nós, os defeitos do grafo levam 12 s por chamada, porque leem o grafo inteiro, e a descoberta leva 38 s. Os caminhos de ataque (R1) tendem ao mesmo.
 
@@ -276,3 +276,4 @@ As sugestões passam pela mesma revisão da edição.
 | Alvo desambiguado pelo escopo no adaptador (R3) | `adapter-scope-field` (arquivada) | 2026-12-01 |
 | Agentes guiados pela ontologia (R19) | `ontology-grounded-agents` (arquivada) | 2026-12-01 |
 | Movimento lateral nos caminhos de ataque (R17) | `lateral-movement` (arquivada) | 2026-12-01 |
+| Cálculos pesados em segundo plano (R5) | `background-computations` (arquivada) | 2026-12-01 |

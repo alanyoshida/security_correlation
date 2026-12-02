@@ -291,7 +291,7 @@ def history(request: Request, person: Person = Depends(require("reader"))):
 @router.get("/api/ontology/defects")
 def defects(request: Request, person: Person = Depends(require("reader"))):
     """Defects of the loaded graph against the ontology in force (the checks of cogl verify), from the
-    result the background computation keeps (openspec/changes/background-computations): the graph is
+    result the background computation keeps (openspec/changes/archive/2026-12-01-background-computations): the graph is
     not read here. "computed" says when and from which data change it was computed, whether it is
     stale and whether a new computation is running. With no result yet, the lists are empty and
     computed.pending is true; the computation starts if it is not running."""
