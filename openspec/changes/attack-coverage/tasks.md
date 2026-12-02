@@ -25,4 +25,4 @@
   - a ligação dos eventos ao R9.
 
   Uma linha no roteiro apontando para a página.
-- [ ] 3.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.
+- [x] 3.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.
