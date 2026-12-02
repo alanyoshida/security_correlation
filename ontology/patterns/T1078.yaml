@@ -1,0 +1,117 @@
+# Investigation pattern: valid accounts
+#
+# Starts from the identity an alert names (an unusual login or call) and answers who can act as it: the
+# keys that authenticate as it, the resources that run with it and whether the internet reaches them, the
+# identities that can become it; then what it reaches, in which accounts, and which crown jewels. It goes
+# beyond TRIAGEM-IDENTIDADE with who can become the identity, the crown jewels and the exposure of its
+# users. The login or call itself is in the authentication and API events, which the project does not
+# load yet (R9).
+#
+# The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
+# (openspec/changes/archive/2026-12-02-more-technique-patterns).
+
+technique: T1078
+name: Contas válidas
+scenario: Uma identidade (pessoa, role ou service account) foi usada de um jeito que não é o de sempre.
+start_type: Identity
+accepted_observables:
+  - identity_id_or_name
+  - alert_scope
+hops:
+  # --- Where it is and who acts as it ---------------------------------------------------------
+  - id: scope
+    starts_from: start
+    from: Identity
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto está a identidade?
+  - id: credentials
+    starts_from: start
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    direction: reverse
+    question: Quais credenciais autenticam como ela?
+  - id: users
+    starts_from: start
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    direction: reverse
+    question: Quais recursos agem com ela?
+  - id: user_entry_point
+    starts_from: users
+    from: EntryPoint
+    relationship: ROUTES_TO
+    to: Compute
+    direction: reverse
+    question: Algum desses recursos recebe tráfego da internet por um ponto de entrada?
+  - id: user_exposure
+    starts_from: users
+    from: Internet
+    relationship: EXPOSES
+    to: Compute
+    direction: reverse
+    question: Algum desses recursos está exposto direto à internet?
+  - id: assumers
+    starts_from: start
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    direction: reverse
+    max_depth: 3
+    question: Quem consegue se transformar nela?
+  # --- What it reaches ------------------------------------------------------------------------
+  - id: assumable_identities
+    starts_from: start
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - start
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que ela e essas identidades alcançam, e com que nível?
+  - id: reach_scope
+    starts_from: reach
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas ou projetos está o que ela alcança?
+  - id: crown_jewels
+    starts_from: reach
+    from: CrownJewel
+    relationship: DESIGNATES
+    to: Resource
+    direction: reverse
+    question: Algum pote de ouro está no alcance?
+facts:
+  - id: identity_incidents
+    target: start
+    from: Incident
+    relationship: INVOLVES
+    to: Identity
+  - id: credential_incidents
+    target: credentials
+    from: Incident
+    relationship: INVOLVES
+    to: Credential
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - Logins e chamadas da identidade na janela do alerta, de quais origens e com qual credencial.
+  - Credenciais criadas, roles assumidas ou permissões alteradas pela identidade pouco antes.
+  - Acesso aos recursos alcançados fora do padrão de sempre.
+expected_output:
+  - "Contenção: desativar a credencial usada ou revogar as sessões da identidade."
+  - Quem mais pode agir como ela (credenciais, recursos e quem a assume), com os expostos primeiro.
+  - Raio de impacto pelo alcance, com as contas e os potes de ouro.
+  - Incidentes anteriores da identidade e das credenciais.

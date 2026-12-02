@@ -1,0 +1,37 @@
+id: case-e1f4829380
+title: Role conciliacao-cross assumida
+question: Em 2026-11-20T03:12:00Z a conciliacao-cross-role foi assumida de um jeito incomum. Quem pode assumi-la,
+  de quais contas, e o que ela abre em outras contas?
+pattern: T1199
+observable: conciliacao-cross-role
+at: '2026-11-20T03:12:00Z'
+network: null
+scope: null
+expected:
+  hops:
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    assumers:
+    - arn:aws:iam::222222222201:role/api-checkout-role
+    assumer_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    assumer_users:
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+    assumer_entry_point:
+    - arn:aws:elasticloadbalancing:sa-east-1:222222222201:loadbalancer/app/lb-api-checkout/e3838320b6dd2aaf
+    assumer_exposure: []
+    reach:
+    - arn:aws:s3:::logs-centralizados
+    reach_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222204
+    crown_jewels: []
+  facts:
+    identity_incidents: []
+    assumer_incidents: []
+    reach_findings:
+    - ACH-SYNT-00007
+    assumer_user_findings:
+    - ACH-SYNT-00004
+    - ACH-SYNT-00025
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T18:55:36Z'

@@ -37,10 +37,11 @@ class CoverageMap(unittest.TestCase):
         self.assertLess(data.index("`cloud_api_events`"), data.index("`host_telemetry`"))
 
     def test_technique_patterns_keep_the_classification(self):
-        # attack-covered-patterns: each entry names the pattern of the same ID; having a pattern does not
-        # change where the signal is.
+        # attack-covered-patterns and more-technique-patterns: each entry names the pattern of the same ID;
+        # having a pattern does not change where the signal is.
         expected = {"T1190": "covered", "T1048": "covered", "T1552.001": "covered", "T1530": "context_only",
-                    "T1021": "context_only"}
+                    "T1021": "context_only", "T1078": "context_only", "T1199": "context_only",
+                    "T1552.005": "context_only", "T1485": "context_only"}
         for tid, status in expected.items():
             self.assertIn(tid, self.by_id[tid]["patterns"], tid)
             self.assertEqual(self.by_id[tid]["status"], status, tid)

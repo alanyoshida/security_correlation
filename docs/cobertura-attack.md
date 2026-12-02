@@ -73,8 +73,8 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
 | `T1190` | Exploit Public-Facing Application | coberta | `T1190`, `CAMINHO-ATAQUE` | EXPOSES, ROUTES_TO, RUNS_IMAGE, BUILT_FROM, AFFECTS | — | Recurso exposto à internet com achado crítico ou de exploit público no recurso, na imagem ou no código: é o que o CAMINHO-ATAQUE já marca como explorável. |
-| `T1199` | Trusted Relationship | só contexto | — | CAN_ASSUME, ACCESSES, LOCATED_IN, CHILD_OF | `cloud_api_events` | O grafo mostra as identidades que assumem roles entre contas e o que alcançam; o uso dessa confiança por terceiros está nos eventos de API. |
-| `T1078` | Valid Accounts | só contexto | `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
+| `T1199` | Trusted Relationship | só contexto | `T1199` | CAN_ASSUME, ACCESSES, LOCATED_IN, CHILD_OF | `cloud_api_events` | O grafo mostra as identidades que assumem roles entre contas e o que alcançam; o uso dessa confiança por terceiros está nos eventos de API. |
+| `T1078` | Valid Accounts | só contexto | `T1078`, `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
 | `T1078.001` | Default Accounts | precisa de dados | — | — | `identity_provider_config`, `auth_events` | A ontologia não distingue contas padrão (root, admin de fábrica). |
 | `T1078.004` | Cloud Accounts | só contexto | `T1078.004`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, LOCATED_IN | `auth_events`, `cloud_api_events` | O padrão T1078.004 segue a credencial até o que ela alcança; confirmar o uso indevido exige os eventos. |
 
@@ -93,7 +93,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
-| `T1078` | Valid Accounts | só contexto | `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
+| `T1078` | Valid Accounts | só contexto | `T1078`, `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
 | `T1078.001` | Default Accounts | precisa de dados | — | — | `identity_provider_config`, `auth_events` | A ontologia não distingue contas padrão (root, admin de fábrica). |
 | `T1078.004` | Cloud Accounts | só contexto | `T1078.004`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, LOCATED_IN | `auth_events`, `cloud_api_events` | O padrão T1078.004 segue a credencial até o que ela alcança; confirmar o uso indevido exige os eventos. |
 | `T1098` | Account Manipulation | só contexto | — | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES | `cloud_api_events` | Credenciais e permissões novas aparecem no grafo como arestas com since recente entre duas cargas; quem fez a mudança está nos eventos. |
@@ -113,7 +113,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
-| `T1078` | Valid Accounts | só contexto | `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
+| `T1078` | Valid Accounts | só contexto | `T1078`, `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
 | `T1078.001` | Default Accounts | precisa de dados | — | — | `identity_provider_config`, `auth_events` | A ontologia não distingue contas padrão (root, admin de fábrica). |
 | `T1078.004` | Cloud Accounts | só contexto | `T1078.004`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, LOCATED_IN | `auth_events`, `cloud_api_events` | O padrão T1078.004 segue a credencial até o que ela alcança; confirmar o uso indevido exige os eventos. |
 | `T1098` | Account Manipulation | só contexto | — | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES | `cloud_api_events` | Credenciais e permissões novas aparecem no grafo como arestas com since recente entre duas cargas; quem fez a mudança está nos eventos. |
@@ -128,7 +128,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
-| `T1078` | Valid Accounts | só contexto | `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
+| `T1078` | Valid Accounts | só contexto | `T1078`, `T1078.004`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY | `auth_events`, `cloud_api_events` | Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas. |
 | `T1078.001` | Default Accounts | precisa de dados | — | — | `identity_provider_config`, `auth_events` | A ontologia não distingue contas padrão (root, admin de fábrica). |
 | `T1078.004` | Cloud Accounts | só contexto | `T1078.004`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, LOCATED_IN | `auth_events`, `cloud_api_events` | O padrão T1078.004 segue a credencial até o que ela alcança; confirmar o uso indevido exige os eventos. |
 | `T1211` | Exploitation for Stealth | precisa de dados | — | — | `host_telemetry`, `cloud_api_events` | Achados nas ferramentas de segurança ajudariam, mas elas não estão no inventário. |
@@ -175,7 +175,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | `T1528` | Steal Application Access Token | precisa de dados | — | — | `auth_events`, `cloud_api_events` | Consentimentos e tokens de aplicação não estão na ontologia. |
 | `T1552` | Unsecured Credentials | só contexto | — | AFFECTS, AUTHENTICATES_AS, INVOLVES | `host_telemetry` | Achados de segredo e incidentes de credencial exposta estão nos fatos; credenciais em memória ou no host, não. |
 | `T1552.001` | Credentials In Files | coberta | `T1552.001` | AFFECTS, BUILT_FROM, RUNS_IMAGE, INVOLVES | — | Achados de segredo no código ou na imagem (SAST, scanner de imagem) e incidentes de credencial exposta são o sinal; o grafo diz onde o código roda e o que a identidade alcança. |
-| `T1552.005` | Cloud Instance Metadata API | só contexto | — | EXPOSES, ROUTES_TO, AFFECTS, USES_IDENTITY, ACCESSES | `resource_config`, `cloud_api_events` | Recurso exposto com achado de SSRF e o alcance da identidade dele vêm dos dados; a configuração do serviço de metadados (IMDSv2) e o uso da credencial de fora, não. |
+| `T1552.005` | Cloud Instance Metadata API | só contexto | `T1552.005` | EXPOSES, ROUTES_TO, AFFECTS, USES_IDENTITY, ACCESSES | `resource_config`, `cloud_api_events` | Recurso exposto com achado de SSRF e o alcance da identidade dele vêm dos dados; a configuração do serviço de metadados (IMDSv2) e o uso da credencial de fora, não. |
 
 ### Discovery
 
@@ -234,7 +234,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
 | `T1531` | Account Access Removal | só contexto | — | ACCESSES, CAN_ASSUME, AUTHENTICATES_AS | `cloud_api_events` | Credenciais que somem aparecem com until; quem as removeu está nos eventos. |
-| `T1485` | Data Destruction | só contexto | — | ACCESSES, DESIGNATES | `data_access_logs`, `cloud_api_events` | Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; a destruição, dos logs. |
+| `T1485` | Data Destruction | só contexto | `T1485` | ACCESSES, DESIGNATES | `data_access_logs`, `cloud_api_events` | Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; a destruição, dos logs. |
 | `T1485.001` | Lifecycle-Triggered Deletion | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Regras de ciclo de vida de bucket são configuração. |
 | `T1486` | Data Encrypted for Impact | só contexto | — | ACCESSES, DESIGNATES | `data_access_logs`, `cloud_api_events` | Como a T1485. |
 | `T1491` | Defacement | só contexto | — | EXPOSES, ROUTES_TO, ACCESSES | `data_access_logs` | Como a T1491.002. |

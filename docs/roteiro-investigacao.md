@@ -373,7 +373,13 @@ Os outros padrões de técnica que rodam nestes dados são estes, cada um com um
 - `T1190`, com o `api-checkout` e o escopo `pagamentos-prod`;
 - `T1048`, com o IP do alerta e a rede `vpc-pagamentos-prod`;
 - `T1552.001`, com o repositório `api-checkout`;
-- `T1021`, com o `api-checkout` e o escopo `pagamentos-prod`.
+- `T1021`, com o `api-checkout` e o escopo `pagamentos-prod`;
+- `T1078`, com a identidade `ana.exemplo`;
+- `T1199`, com a `conciliacao-cross-role`, que lê logs de outra conta;
+- `T1552.005`, com o `api-checkout` e o escopo `pagamentos-prod`;
+- `T1485`, com a `worker-conciliacao-role`, que escreve nos dados de pagamento.
+
+O cenário não tem um achado de SSRF. Por isso o caso da `T1552.005` mostra o caminho até a identidade da instância e o alcance dela, mas não a falha que dá nome à técnica.
 
 ## 9. Salvar a investigação como caso
 

@@ -38,7 +38,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
-| R21 | Padrões das técnicas cobertas do ATT&CK | concluído | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md) |
+| R21 | Padrões das técnicas cobertas do ATT&CK | segundo lote em andamento | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/more-technique-patterns/proposal.md) |
 | R22 | Logs de acesso a dados | ideia | M | `data-access-logs` |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
@@ -277,7 +277,13 @@ As sugestões passam pela mesma revisão da edição.
 
 **De onde veio:** o R20, etapa 2.
 
-**O que foi feito (primeiro lote):** os padrões `T1190`, `T1048`, `T1552.001`, `T1530` e `T1021`, cada um com um caso em `cases/` e o gabarito em `expected_techniques` (`synthetic/generate.py`). Nenhum precisou de dado sintético novo. O mapa nomeia os cinco, e a `T1530` e a `T1021` continuam "só contexto". Próximos lotes possíveis, com os dados de hoje: `T1078` (contas válidas, a partir da identidade), `T1199` (relação de confiança entre contas), `T1552.005` (metadados da instância, com o achado de SSRF) e `T1485` (quem pode destruir os dados).
+**O que foi feito (primeiro lote):** os padrões `T1190`, `T1048`, `T1552.001`, `T1530` e `T1021`, cada um com um caso em `cases/` e o gabarito em `expected_techniques` (`synthetic/generate.py`). Nenhum precisou de dado sintético novo. O mapa nomeia os cinco, e a `T1530` e a `T1021` continuam "só contexto". 
+
+**Segundo lote (em andamento, [more-technique-patterns](../openspec/changes/more-technique-patterns/proposal.md)):** os padrões `T1078` (a partir da identidade), `T1199` (os dois lados da confiança), `T1552.005` (da instância exposta até a identidade que os metadados entregam) e `T1485` (os dados que a identidade pode destruir). Cada um tem um caso em `cases/` e o gabarito em `expected_techniques`. Os quatro continuam "só contexto" no mapa.
+
+**Pendências deixadas pelo segundo lote:**
+- **Plantar um achado de SSRF.** O cenário não tem esse achado, então o caso da `T1552.005` não mostra a falha que dá nome à técnica. O achado iria no repositório ou na imagem do `api-checkout`. Plantá-lo obriga a regravar os casos de `T1190` e `T1552.001` e a conferir o gabarito dos caminhos de ataque.
+- **Filtrar o alcance pelo nível de acesso.** A `T1485` mostra leitura e escrita juntas. Separar as duas exige que a travessia filtre pelo atributo `level` da aresta, ou que a ferramenta `traverse` mostre esse atributo.
 
 ### R22. Logs de acesso a dados
 **Estado:** ideia · **Change sugerida:** `data-access-logs` · **Tamanho:** M

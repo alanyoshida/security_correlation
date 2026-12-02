@@ -1,0 +1,70 @@
+id: case-66d6943aca
+title: Metadados do api-checkout de produção
+question: Em 2026-11-20T03:12:00Z a credencial da instância do api-checkout de produção foi usada fora dela. Por
+  onde a internet chega a ele e o que essa credencial alcança?
+pattern: T1552.005
+observable: api-checkout
+at: '2026-11-20T03:12:00Z'
+network: null
+scope: pagamentos-prod
+expected:
+  hops:
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    business_unit:
+    - bu:pagamentos
+    owner:
+    - time-pagamentos@exemplo.test
+    entry_point:
+    - arn:aws:elasticloadbalancing:sa-east-1:222222222201:loadbalancer/app/lb-api-checkout/e3838320b6dd2aaf
+    entry_exposure:
+    - internet
+    direct_exposure: []
+    image:
+    - sha256:7923ae90d68dfc24915470f9f14367212ae9ca83c85cf939e948866a60124eeb
+    repository:
+    - https://github.com/org-sintetica/api-checkout
+    identity:
+    - arn:aws:iam::222222222201:role/api-checkout-role
+    credentials: []
+    assumable_identities:
+    - arn:aws:iam::222222222201:role/conciliacao-cross-role
+    reach:
+    - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+    - arn:aws:s3:::comprovantes-pagamentos
+    - arn:aws:s3:::logs-centralizados
+    reach_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222204
+    crown_jewels:
+    - crown-jewel:dados-de-cartao
+  facts:
+    resource_findings:
+    - ACH-SYNT-00004
+    - ACH-SYNT-00025
+    image_findings:
+    - ACH-SYNT-00003
+    - ACH-SYNT-00019
+    - ACH-SYNT-00082
+    repository_findings:
+    - ACH-SYNT-00001
+    - ACH-SYNT-00002
+    - ACH-SYNT-00031
+    - ACH-SYNT-00055
+    - ACH-SYNT-00065
+    - ACH-SYNT-00071
+    - ACH-SYNT-00073
+    - ACH-SYNT-00092
+    - ACH-SYNT-00093
+    - ACH-SYNT-00097
+    - ACH-SYNT-00099
+    - ACH-SYNT-00128
+    - ACH-SYNT-00133
+    - ACH-SYNT-00141
+    identity_incidents: []
+    reach_findings:
+    - ACH-SYNT-00005
+    - ACH-SYNT-00006
+    - ACH-SYNT-00007
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T18:55:36Z'

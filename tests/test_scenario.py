@@ -242,6 +242,35 @@ class Scenario(unittest.TestCase):
         self.assertEqual((names("peers"), names("peer_identity"), names("peer_reach")),
                          (["api-antifraude"], ["api-antifraude-role"], ["db-pagamentos"]))
 
+    # Second batch (openspec/changes/archive/2026-12-02-more-technique-patterns).
+    def test_valid_accounts(self):
+        t, found, names = self.technique("T1078")
+        self.assertEqual((names("credentials"), names("reach"), names("crown_jewels")),
+                         (["AKIASYNTEXEMPLO00001"], ["comprovantes-pagamentos"], ["Dados de cartão"]))
+        t, _, names = self.technique("T1078_workload")
+        self.assertEqual((names("users"), names("user_entry_point"), names("assumable_identities")),
+                         (["api-checkout"], ["lb-api-checkout"], ["conciliacao-cross-role"]))
+        self.assertIn("logs-centralizados", names("reach"))
+
+    def test_trusted_relationship(self):
+        t, found, names = self.technique("T1199")
+        self.assertEqual((names("assumers"), names("assumer_users"), names("assumer_entry_point")),
+                         (["api-checkout-role"], ["api-checkout"], ["lb-api-checkout"]))
+        self.assertEqual((names("reach"), names("reach_scope"), names("scope")),
+                         (["logs-centralizados"], ["plataforma-shared"], ["pagamentos-prod"]))
+
+    def test_cloud_instance_metadata_api(self):
+        t, found, names = self.technique("T1552.005")
+        self.assertEqual((names("entry_point"), names("identity"), names("assumable_identities")),
+                         (["lb-api-checkout"], ["api-checkout-role"], ["conciliacao-cross-role"]))
+        self.assertEqual((names("reach_scope"), names("crown_jewels")),
+                         (["pagamentos-prod", "plataforma-shared"], ["Dados de cartão"]))
+
+    def test_data_destruction(self):
+        t, found, names = self.technique("T1485")
+        self.assertEqual((names("data_reach"), names("crown_jewels"), names("users")),
+                         (["comprovantes-pagamentos", "db-pagamentos"], ["Dados de cartão"], ["worker-conciliacao"]))
+
     def test_pattern_ids_never_leave_the_patterns_folder(self):
         from cogl import checks
         for good in ("T1071", "T1078.004", "TRIAGEM-IP"):

@@ -871,7 +871,7 @@ def expected_flows(g, resources, records):
 
 
 def expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents, records):
-    """What the technique patterns T1190, T1048, T1552.001, T1530 and T1021 must find at the scenario time
+    """What the technique patterns (T1190, T1048, T1552.001, T1530, T1021, T1078, T1199, T1552.005, T1485) must find at the scenario time
     (openspec/changes/archive/2026-12-02-attack-covered-patterns), walked over the generator's own edges and flow plan, not by the
     code under test. Business unit and owner are left to the cases: they come from the cascade of the load."""
     at = SCENARIO_TIME
@@ -974,7 +974,68 @@ def expected_techniques(g, scopes, resources, identities, images, repos, finding
                          "peer_repository_findings": open_findings(out("BUILT_FROM", peer_image)),
                          "peer_incidents": incidents_of(peers)}}
 
-    return {"T1190": exploit(("pagamentos-prod", "api-checkout")),
+    # Second batch (openspec/changes/archive/2026-12-02-more-technique-patterns).
+    def account(start):
+        users = into("USES_IDENTITY", [start])
+        assumed = walk("CAN_ASSUME", [start])
+        reach = out("ACCESSES", {start} | set(assumed))
+        credentials = into("AUTHENTICATES_AS", [start])
+        return {"start": start, "hops": {
+                    "scope": out("LOCATED_IN", [start]), "credentials": credentials, "users": users,
+                    "user_entry_point": into("ROUTES_TO", users), "user_exposure": into("EXPOSES", users),
+                    "assumers": walk("CAN_ASSUME", [start], reverse=True), "assumable_identities": assumed,
+                    "reach": reach, "reach_scope": out("LOCATED_IN", reach), "crown_jewels": into("DESIGNATES", reach)},
+                "facts": {"identity_incidents": incidents_of([start]), "credential_incidents": incidents_of(credentials),
+                          "reach_findings": open_findings(reach)}}
+
+    def trust(start):
+        assumers = walk("CAN_ASSUME", [start], reverse=True)
+        assumer_users = into("USES_IDENTITY", assumers)
+        reach = out("ACCESSES", [start])
+        return {"start": start, "hops": {
+                    "scope": out("LOCATED_IN", [start]), "assumers": assumers,
+                    "assumer_scope": out("LOCATED_IN", assumers), "assumer_users": assumer_users,
+                    "assumer_entry_point": into("ROUTES_TO", assumer_users),
+                    "assumer_exposure": into("EXPOSES", assumer_users),
+                    "reach": reach, "reach_scope": out("LOCATED_IN", reach), "crown_jewels": into("DESIGNATES", reach)},
+                "facts": {"identity_incidents": incidents_of([start]), "assumer_incidents": incidents_of(assumers),
+                          "reach_findings": open_findings(reach), "assumer_user_findings": open_findings(assumer_users)}}
+
+    def metadata(key):
+        compute = resources[key]
+        entry = into("ROUTES_TO", [compute])
+        image, identity = out("RUNS_IMAGE", [compute]), out("USES_IDENTITY", [compute])
+        repository = out("BUILT_FROM", image)
+        assumed = walk("CAN_ASSUME", identity)
+        reach = out("ACCESSES", set(identity) | set(assumed))
+        return {"start": compute, "scope_hint": key[0], "hops": {
+                    "scope": out("LOCATED_IN", [compute]), "entry_point": entry,
+                    "entry_exposure": into("EXPOSES", entry), "direct_exposure": into("EXPOSES", [compute]),
+                    "image": image, "repository": repository, "identity": identity,
+                    "credentials": into("AUTHENTICATES_AS", identity), "assumable_identities": assumed,
+                    "reach": reach, "reach_scope": out("LOCATED_IN", reach), "crown_jewels": into("DESIGNATES", reach)},
+                "facts": {"resource_findings": open_findings([compute]), "image_findings": open_findings(image),
+                          "repository_findings": open_findings(repository), "identity_incidents": incidents_of(identity),
+                          "reach_findings": open_findings(reach)}}
+
+    def destruction(start):
+        assumed = walk("CAN_ASSUME", [start])
+        data = sorted(r for r in out("ACCESSES", {start} | set(assumed)) if g.nodes[r]["type"] in ("Database", "Bucket"))
+        return {"start": start, "hops": {
+                    "scope": out("LOCATED_IN", [start]), "users": into("USES_IDENTITY", [start]),
+                    "credentials": into("AUTHENTICATES_AS", [start]), "assumable_identities": assumed,
+                    "data_reach": data, "data_scope": out("LOCATED_IN", data), "crown_jewels": into("DESIGNATES", data)},
+                "facts": {"data_findings": open_findings(data), "data_incidents": incidents_of(data),
+                          "identity_incidents": incidents_of([start])}}
+
+    person = f"arn:aws:iam::{scopes['pagamentos-prod']['ref']}:user/ana.exemplo"
+    batch2 = {"T1078": account(person),
+              "T1078_workload": account(identities[("pagamentos-prod", "api-checkout")]),
+              "T1199": trust(identity_id("aws", scopes["pagamentos-prod"]["ref"], "conciliacao-cross")),
+              "T1552.005": metadata(("pagamentos-prod", "api-checkout")),
+              "T1485": destruction(identities[("pagamentos-prod", "worker-conciliacao")])}
+
+    return {**batch2, "T1190": exploit(("pagamentos-prod", "api-checkout")),
             "T1190_closed_entry": exploit(("pagamentos-dev", "api-checkout")),
             "T1190_direct": exploit(("pagamentos-prod", "bastion-pagamentos")),
             "T1048": exfiltration, "T1552.001": secrets,

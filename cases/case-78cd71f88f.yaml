@@ -1,0 +1,33 @@
+id: case-78cd71f88f
+title: Uso incomum da conta ana.exemplo
+question: Em 2026-11-20T03:12:00Z a conta ana.exemplo fez chamadas de uma origem incomum. Quem mais age como ela,
+  o que ela alcança e há pote de ouro no caminho?
+pattern: T1078
+observable: ana.exemplo
+at: '2026-11-20T03:12:00Z'
+network: null
+scope: null
+expected:
+  hops:
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    credentials:
+    - AKIASYNTEXEMPLO00001
+    users: []
+    user_entry_point: []
+    user_exposure: []
+    assumers: []
+    assumable_identities: []
+    reach:
+    - arn:aws:s3:::comprovantes-pagamentos
+    reach_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    crown_jewels:
+    - crown-jewel:dados-de-cartao
+  facts:
+    identity_incidents: []
+    credential_incidents: []
+    reach_findings:
+    - ACH-SYNT-00006
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T18:55:36Z'

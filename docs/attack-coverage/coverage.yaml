@@ -49,11 +49,11 @@ techniques:
      uses: [EXPOSES, ROUTES_TO, RUNS_IMAGE, BUILT_FROM, AFFECTS], patterns: [T1190, CAMINHO-ATAQUE],
      note: "Recurso exposto à internet com achado crítico ou de exploit público no recurso, na imagem ou no código: é o que o CAMINHO-ATAQUE já marca como explorável."}
   - {id: T1199, name: Trusted Relationship, tactics: [Initial Access], matrix: iaas, status: context_only,
-     uses: [CAN_ASSUME, ACCESSES, LOCATED_IN, CHILD_OF], missing: [cloud_api_events],
+     uses: [CAN_ASSUME, ACCESSES, LOCATED_IN, CHILD_OF], missing: [cloud_api_events], patterns: [T1199],
      note: "O grafo mostra as identidades que assumem roles entre contas e o que alcançam; o uso dessa confiança por terceiros está nos eventos de API."}
   - {id: T1078, name: Valid Accounts, tactics: [Initial Access, Persistence, Privilege Escalation, Stealth], matrix: iaas,
      status: context_only, uses: [AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, USES_IDENTITY], missing: [auth_events, cloud_api_events],
-     patterns: [T1078.004, TRIAGEM-IDENTIDADE, TRIAGEM-CREDENCIAL],
+     patterns: [T1078, T1078.004, TRIAGEM-IDENTIDADE, TRIAGEM-CREDENCIAL],
      note: "Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas."}
   - {id: T1078.001, name: Default Accounts, tactics: [Initial Access, Persistence, Privilege Escalation, Stealth], matrix: iaas,
      status: needs_data, missing: [identity_provider_config, auth_events], model_gaps: [atributo de conta padrão ou root na Identity],
@@ -181,7 +181,7 @@ techniques:
      note: "Achados de segredo no código ou na imagem (SAST, scanner de imagem) e incidentes de credencial exposta são o sinal; o grafo diz onde o código roda e o que a identidade alcança."}
   - {id: T1552.005, name: Cloud Instance Metadata API, tactics: [Credential Access], matrix: iaas, status: context_only,
      uses: [EXPOSES, ROUTES_TO, AFFECTS, USES_IDENTITY, ACCESSES], missing: [resource_config, cloud_api_events],
-     note: "Recurso exposto com achado de SSRF e o alcance da identidade dele vêm dos dados; a configuração do serviço de metadados (IMDSv2) e o uso da credencial de fora, não."}
+     patterns: [T1552.005], note: "Recurso exposto com achado de SSRF e o alcance da identidade dele vêm dos dados; a configuração do serviço de metadados (IMDSv2) e o uso da credencial de fora, não."}
   # --- Discovery ---------------------------------------------------------------------------------
   - {id: T1087, name: Account Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
      uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events], note: "O grafo diz o que a identidade poderia listar; a listagem feita, os eventos."}
@@ -266,7 +266,7 @@ techniques:
      uses: [ACCESSES, CAN_ASSUME, AUTHENTICATES_AS], missing: [cloud_api_events],
      note: "Credenciais que somem aparecem com until; quem as removeu está nos eventos."}
   - {id: T1485, name: Data Destruction, tactics: [Impact], matrix: iaas, status: context_only,
-     uses: [ACCESSES, DESIGNATES], missing: [data_access_logs, cloud_api_events],
+     uses: [ACCESSES, DESIGNATES], missing: [data_access_logs, cloud_api_events], patterns: [T1485],
      note: "Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; a destruição, dos logs."}
   - {id: T1485.001, name: Lifecycle-Triggered Deletion, tactics: [Impact], matrix: iaas, status: needs_data,
      missing: [resource_config, cloud_api_events], note: "Regras de ciclo de vida de bucket são configuração."}
