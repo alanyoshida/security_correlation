@@ -1,4 +1,4 @@
-"""Coverage map of the ATT&CK techniques (openspec/changes/attack-coverage): the map in force passes, and each
+"""Coverage map of the ATT&CK techniques (openspec/changes/archive/2026-12-01-attack-coverage): the map in force passes, and each
 error of the check is pointed out."""
 import copy
 import shutil

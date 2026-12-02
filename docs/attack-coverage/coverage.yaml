@@ -1,5 +1,5 @@
 # Coverage of the MITRE ATT&CK techniques by the ontology and the loaded data
-# (openspec/changes/attack-coverage). The page docs/cobertura-attack.md is generated from
+# (openspec/changes/archive/2026-12-01-attack-coverage). The page docs/cobertura-attack.md is generated from
 # this file: python -m context.attack_coverage (and --check, in the CI).
 #
 # status of each technique:

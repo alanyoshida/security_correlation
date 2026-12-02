@@ -1,5 +1,5 @@
 """Coverage of the MITRE ATT&CK techniques by the ontology and the loaded data
-(openspec/changes/attack-coverage).
+(openspec/changes/archive/2026-12-01-attack-coverage).
 
 The map is docs/attack-coverage/coverage.yaml; the page docs/cobertura-attack.md is generated from it.
 

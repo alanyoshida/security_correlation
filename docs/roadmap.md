@@ -37,7 +37,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R17 | Movimento lateral nos caminhos de ataque | concluído | M | [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) |
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
-| R20 | Mapa de cobertura do ATT&CK | implementado | M | [attack-coverage](../openspec/changes/attack-coverage/proposal.md) |
+| R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
 | R21 | Padrões das técnicas cobertas do ATT&CK | ideia | M | `attack-covered-patterns` |
 | R22 | Logs de acesso a dados | ideia | M | `data-access-logs` |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
@@ -264,7 +264,7 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** a conversa de 2026-12-01, depois da delegação.
 
 ### R20. Mapa de cobertura do ATT&CK
-**Estado:** implementado em 2026-12-01, change ainda não arquivada · **Change:** [attack-coverage](../openspec/changes/attack-coverage/proposal.md) · **Tamanho:** M
+**Estado:** concluído em 2026-12-01 · **Change:** [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) · **Tamanho:** M
 
 **A ideia:** classificar cada técnica da matriz de cloud (IaaS) do ATT&CK pelo que o grafo e os fatos conseguem investigar (coberta, só contexto ou precisa de dados) e dizer quais dados faltam. O mapa fica em `docs/attack-coverage/coverage.yaml`, e a página [cobertura-attack.md](cobertura-attack.md) é gerada dele e conferida no CI.
 
@@ -320,3 +320,4 @@ As sugestões passam pela mesma revisão da edição.
 | Movimento lateral nos caminhos de ataque (R17) | `lateral-movement` (arquivada) | 2026-12-01 |
 | Cálculos pesados em segundo plano (R5) | `background-computations` (arquivada) | 2026-12-01 |
 | Padrões de triagem para identidade, credencial e imagem (R10) | `more-triage-patterns` (arquivada) | 2026-12-01 |
+| Mapa de cobertura do ATT&CK (R20) | `attack-coverage` (arquivada) | 2026-12-01 |
