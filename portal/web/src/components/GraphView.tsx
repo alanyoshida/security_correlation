@@ -22,9 +22,10 @@ function fit(c: Core) {
 // The zoom bar is logarithmic: each step of the bar multiplies the zoom by the same factor.
 const toBar = (z: number) => Math.round(100 * Math.log(z / MIN_ZOOM) / Math.log(MAX_ZOOM / MIN_ZOOM));
 const fromBar = (v: number) => MIN_ZOOM * Math.pow(MAX_ZOOM / MIN_ZOOM, v / 100);
-// How each layout spreads the nodes: breadthfirst (the traversal, one level per hop) kept compact.
+// How each layout spreads the nodes: breadthfirst (the traversal, one level per hop) kept compact; cose with
+// long edges and strong repulsion, so that a node with many neighbours leaves room for the edge labels.
 const LAYOUTS = {
-  cose: { name: "cose" },
+  cose: { name: "cose", idealEdgeLength: () => 110, nodeRepulsion: () => 60000, numIter: 2000 },
   breadthfirst: { name: "breadthfirst", directed: true, spacingFactor: 0.85, avoidOverlap: true },
 };
 
@@ -50,6 +51,7 @@ export function GraphView(props: {
 
   useEffect(() => {
     const fg = css("--fg"), muted = css("--muted"), trial = css("--trial"), accent = css("--accent");
+    const bg = css("--bg"), line = css("--line");
     cy.current = cytoscape({
       container: box.current!,
       maxZoom: MAX_ZOOM,
@@ -61,8 +63,13 @@ export function GraphView(props: {
         { selector: "node.hl", style: { "border-width": 4, "border-color": accent, width: 30, height: 30 } },
         { selector: "node.fact", style: { shape: "diamond", width: 20, height: 20 } },
         { selector: "edge", style: { width: 1.5, "line-color": muted, "target-arrow-color": muted,
-          "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 8,
-          color: muted, "text-rotation": "autorotate" } },
+          "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 9,
+          color: fg, "text-rotation": "autorotate",
+          // The label sits on a patch of the graph background, so the lines that cross it do not hide it;
+          // below a legible size on screen it is not drawn at all.
+          "text-background-color": bg, "text-background-opacity": 0.9, "text-background-padding": "2px",
+          "text-background-shape": "roundrectangle", "text-border-color": line, "text-border-width": 1,
+          "text-border-opacity": 1, "min-zoomed-font-size": 7 } },
         { selector: "edge.fact", style: { "line-style": "dashed", width: 1.2 } },
         { selector: "edge.trial", style: { "line-style": "dashed", "line-color": trial, "target-arrow-color": trial,
           color: trial, width: 2.5 } },
