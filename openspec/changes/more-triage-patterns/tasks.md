@@ -25,7 +25,7 @@
 ## 3. Documentação e verificação
 
 - [x] 3.1 Roteiro: um passo com a triagem da chave `AKIASYNTEXEMPLO00001` e o que esperar. Atualizar o R10 no roadmap.
-- [ ] 3.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.
+- [x] 3.2 Rodar as suítes (projeto, COGL, `refdocs --check`, validação da ontologia, `tsc`) e conferir o CI.
 - [x] 3.3 Rodar uma triagem com o modelo real para a credencial e para a imagem, nos dados sintéticos, e registrar se o relatório cita só IDs devolvidos.
   - Resultado (2026-12-01, `python -m portal.checks.triage_types`): as duas começaram pelo próprio padrão, terminaram em 4 rodadas, com cerca de 36 s e 40 mil tokens de entrada cada, e citaram 0 IDs não comprovados.
   - A credencial teve `T1078.004` como hipótese principal; a imagem, `T1190`.
