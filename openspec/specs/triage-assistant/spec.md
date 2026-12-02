@@ -6,7 +6,14 @@ Investiga um alerta avulso quando ainda não se sabe o tipo de ataque. O agente 
 ## Requirements
 
 ### Requirement: Triagem de um alerta avulso
-Quem tem o papel testador SHALL poder rodar a triagem sobre um alerta que não está salvo como caso. A entrada é o observável e o tipo dele, o horário, a rede ou o escopo (opcionais) e uma descrição livre de até 2.000 caracteres. Sem a chave da API, a triagem aparece desligada, com o motivo, como o agente de teste.
+Quem tem o papel testador SHALL poder rodar a triagem sobre um alerta que não está salvo como caso. A entrada é:
+- o tipo do observável, escolhido numa lista com os tipos que têm padrão de triagem na ontologia em uso, cada um com um exemplo;
+- o observável;
+- o horário;
+- a rede ou o escopo, opcionais;
+- uma descrição livre de até 2.000 caracteres.
+
+Sem a chave da API, a triagem aparece desligada, com o motivo, como o agente de teste.
 
 #### Scenario: Triagem sem chave
 - **WHEN** a chave da API não está configurada
@@ -20,12 +27,22 @@ Quem tem o papel testador SHALL poder rodar a triagem sobre um alerta que não e
 - **WHEN** o testador roda a triagem para o IP do cenário sem rede nem escopo
 - **THEN** o relatório diz que o IP corresponde a mais de um recurso, lista os candidatos e pede a rede ou o escopo, sem escolher um
 
+#### Scenario: Lista de tipos
+- **WHEN** o testador abre a triagem
+- **THEN** a lista de tipos traz o endereço, o recurso, a identidade, a credencial e a imagem, cada um com o padrão que vai usar
+
 ### Requirement: Padrão e ferramentas da triagem
-O agente da triagem MUST usar só as ferramentas somente leitura de investigação: listar padrões, resolver o observável, percorrer um padrão e buscar fatos. Ele MUST começar pelo padrão de triagem do tipo do observável (para um IP, `TRIAGEM-IP`) e depois pode percorrer outros padrões existentes.
+O agente da triagem MUST usar só as ferramentas somente leitura de investigação: listar padrões, resolver o observável, percorrer um padrão e buscar fatos. Ele MUST começar pelo padrão de triagem do tipo do observável e depois pode percorrer outros. Os padrões são `TRIAGEM-IP`, `TRIAGEM-RECURSO`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` e `TRIAGEM-IMAGEM`.
+
+Um subtipo usa o padrão do tipo acima mais próximo.
 
 #### Scenario: Começa pelo padrão de triagem
 - **WHEN** a triagem roda para um IP
 - **THEN** a primeira travessia da execução usa o `TRIAGEM-IP`
+
+#### Scenario: Credencial começa pelo padrão da credencial
+- **WHEN** a triagem roda para a chave `AKIASYNTEXEMPLO00001`
+- **THEN** a primeira travessia da execução usa o `TRIAGEM-CREDENCIAL`, e o relatório fala da pessoa `ana.exemplo` e do `comprovantes-pagamentos`
 
 #### Scenario: Observável sem padrão de triagem
 - **WHEN** o observável é de um tipo que não tem padrão de triagem
@@ -34,7 +51,7 @@ O agente da triagem MUST usar só as ferramentas somente leitura de investigaç�
 ### Requirement: Relatório de triagem com estrutura fixa
 A triagem SHALL terminar com um relatório estruturado:
 
-- o contexto em texto;
+- o contexto da entidade do alerta em texto (um recurso, uma identidade, uma credencial ou uma imagem);
 - as hipóteses, cada uma com:
   - a técnica (ID do ATT&CK ou rótulo livre);
   - a confiança (baixa, média ou alta);

@@ -670,7 +670,7 @@ def build_answer_key(g, scopes, resources, identities, images, repos, findings, 
 
 def expected_triages(g, resources, identities, images, findings, incidents):
     """What the triage patterns of an identity, a credential and an image must find at the scenario time
-    (openspec/changes/more-triage-patterns), walked over the generator's own edges, not by the code under test."""
+    (openspec/changes/archive/2026-12-01-more-triage-patterns), walked over the generator's own edges, not by the code under test."""
     in_force = lambda e: e["props"]["since"] <= SCENARIO_TIME and (e["props"]["until"] is None
                                                                    or e["props"]["until"] > SCENARIO_TIME)
     # USES_IDENTITY arrives through the inventory source (an adapter), so it comes from the plan's mapping here.
