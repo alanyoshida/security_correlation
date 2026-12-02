@@ -6,7 +6,7 @@
 # the project does not load yet (R22).
 #
 # The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
-# (openspec/changes/attack-covered-patterns).
+# (openspec/changes/archive/2026-12-02-attack-covered-patterns).
 
 technique: T1530
 name: Dados de armazenamento em cloud

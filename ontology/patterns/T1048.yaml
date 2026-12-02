@@ -5,7 +5,7 @@
 # reaches: what may have left. The flows themselves, with bytes and ports, come as facts.
 #
 # The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
-# (openspec/changes/attack-covered-patterns).
+# (openspec/changes/archive/2026-12-02-attack-covered-patterns).
 
 technique: T1048
 name: Exfiltração por protocolo alternativo

@@ -872,7 +872,7 @@ def expected_flows(g, resources, records):
 
 def expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents, records):
     """What the technique patterns T1190, T1048, T1552.001, T1530 and T1021 must find at the scenario time
-    (openspec/changes/attack-covered-patterns), walked over the generator's own edges and flow plan, not by the
+    (openspec/changes/archive/2026-12-02-attack-covered-patterns), walked over the generator's own edges and flow plan, not by the
     code under test. Business unit and owner are left to the cases: they come from the cascade of the load."""
     at = SCENARIO_TIME
     window = iso(datetime.fromisoformat(at.replace("Z", "+00:00")) - timedelta(days=1))  # observed_within: P1D
