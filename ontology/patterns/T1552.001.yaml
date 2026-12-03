@@ -1,0 +1,116 @@
+# Investigation pattern: credentials in files
+#
+# Starts from the repository where a secret was found (a SAST finding, a leaked token) and answers where
+# that code runs, in which accounts, with which identity, and what that identity reaches. The findings of
+# the repository come all together; the ones about secrets are the signal.
+#
+# The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
+# (openspec/changes/archive/2026-12-02-attack-covered-patterns).
+
+technique: T1552.001
+name: Credenciais em arquivos
+scenario: Um segredo foi encontrado no código ou numa imagem.
+start_type: Repository
+accepted_observables:
+  - repository_id_or_name
+hops:
+  # --- Where the code runs --------------------------------------------------------------------
+  - id: image
+    starts_from: start
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    direction: reverse
+    question: Quais imagens são feitas deste repositório?
+  - id: resource
+    starts_from: image
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    direction: reverse
+    question: Quais recursos rodam essas imagens?
+  - id: scope
+    starts_from: resource
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto ele está?
+  - id: business_unit
+    starts_from: resource
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: resource
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  # --- What the leaked secret may open --------------------------------------------------------
+  - id: identity
+    starts_from: resource
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade esses recursos agem?
+  - id: credentials
+    starts_from: identity
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    direction: reverse
+    question: Quais credenciais autenticam como essas identidades?
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que essas identidades alcançam?
+  - id: crown_jewels
+    starts_from: reach
+    from: CrownJewel
+    relationship: DESIGNATES
+    to: Resource
+    direction: reverse
+    question: Algum desses recursos guarda um pote de ouro?
+facts:
+  - id: repository_findings
+    target: start
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: image_findings
+    target: image
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: resource_incidents
+    target: resource
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - Quando o segredo entrou no histórico do repositório e em quais imagens foi parar.
+  - Uso do segredo (ou da identidade a que ele pertence) desde então, e de quais origens.
+  - Leituras e alterações nos recursos alcançados.
+expected_output:
+  - Qual segredo, em qual arquivo, e quais achados de segredo continuam abertos.
+  - Onde o código roda, em quais contas e ambientes.
+  - "Contenção: rotacionar o segredo e remover do histórico e das imagens."
+  - Raio de impacto pela identidade, com os potes de ouro alcançados.
+  - Incidentes anteriores de credencial exposta nos mesmos recursos.

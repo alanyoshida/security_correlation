@@ -5,7 +5,7 @@ proposal (see context/tools.visible and trial_filter).
 """
 import copy
 
-from context import adapt
+from context import adapt, computations
 from context.adapt import EntityIndex
 from context.load import (bu_and_owner_from_graph, create_edges, enrich, fact_id, fact_index, fact_indices,
                           raw_index, read_index)
@@ -45,6 +45,8 @@ def discard(id_, workspace=None, graph=None, facts=None, update_file=True):
         p = workspace.read(id_)
         p["trial"] = None
         write_yaml(path, p)
+    if update_file:  # a discard inside a new trial is part of that trial, which writes its own mark
+        computations.mark(facts, "discard_trial", workspace.ontology, detail=id_, version=model.version)
     return {"edges": n, "facts": removed}
 
 
@@ -108,4 +110,5 @@ def prepare(id_, workspace=None, graph=None, facts=None, relationship_name=None)
     original = workspace.read(id_)
     original["trial"] = summary
     write_yaml(path, original)
+    computations.mark(facts, "trial", workspace.ontology, detail=id_, version=model.version)
     return summary

@@ -1,0 +1,125 @@
+# Investigation pattern: data from cloud storage
+#
+# Starts from a bucket or a database (a read alert) and answers whether the internet reaches it, whether
+# it holds a crown jewel, and who could have read it: the identities that reach it, those that can become
+# them, and the resources and keys that act as them. The read itself is in the data access logs, which
+# the project does not load yet (R22).
+#
+# The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
+# (openspec/changes/archive/2026-12-02-attack-covered-patterns).
+
+technique: T1530
+name: Dados de armazenamento em cloud
+scenario: Um bucket ou banco pode ter sido lido por quem não devia.
+start_type: DataStore
+accepted_observables:
+  - resource_id_or_name
+  - alert_scope
+hops:
+  # --- Where it is, whose it is, what it holds ------------------------------------------------
+  - id: scope
+    starts_from: start
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto ele está?
+  - id: business_unit
+    starts_from: start
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: start
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  - id: direct_exposure
+    starts_from: start
+    from: Internet
+    relationship: EXPOSES
+    to: DataStore
+    direction: reverse
+    question: A internet chega direto nele (acesso público), por qual configuração?
+  - id: crown_jewels
+    starts_from: start
+    from: CrownJewel
+    relationship: DESIGNATES
+    to: Resource
+    direction: reverse
+    question: Ele guarda um pote de ouro?
+  # --- Who could have read it -----------------------------------------------------------------
+  - id: accessors
+    starts_from: start
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    direction: reverse
+    question: Quais identidades o alcançam, e com que nível?
+  - id: assumers
+    starts_from: accessors
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    direction: reverse
+    max_depth: 3
+    question: Quem consegue se transformar nessas identidades?
+  - id: users
+    starts_from:
+      - accessors
+      - assumers
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    direction: reverse
+    question: Quais recursos agem com essas identidades?
+  - id: credentials
+    starts_from:
+      - accessors
+      - assumers
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    direction: reverse
+    question: Quais credenciais autenticam como elas?
+  - id: user_entry_point
+    starts_from: users
+    from: EntryPoint
+    relationship: ROUTES_TO
+    to: Compute
+    direction: reverse
+    question: Algum desses recursos recebe tráfego da internet por um ponto de entrada?
+  - id: user_exposure
+    starts_from: users
+    from: Internet
+    relationship: EXPOSES
+    to: Compute
+    direction: reverse
+    question: Algum desses recursos está exposto direto à internet?
+facts:
+  - id: target_findings
+    target: start
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: target_incidents
+    target: start
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  - id: user_findings
+    target: users
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - Leituras, listagens e cópias no armazenamento na janela do alerta, e de quais identidades e origens.
+  - Mudanças de política ou de acesso público pouco antes.
+  - Uso das credenciais listadas fora dos recursos de sempre.
+expected_output:
+  - Se o armazenamento está exposto e se guarda um pote de ouro.
+  - "Quem poderia ter lido, ordenado por exposição: identidades, recursos e chaves."
+  - "Contenção: bloquear o acesso público e reduzir quem alcança."
+  - Achados de postura do armazenamento e dos recursos que o alcançam.
+  - Incidentes anteriores do armazenamento.

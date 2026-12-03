@@ -17,8 +17,24 @@ def visible(var="r"):
     return f"({var}.load_state IS NULL OR {var}.proposal = $proposal)"
 
 
-def valid(var="r"):
-    return VALID_AT.replace("r.", f"{var}.") + f" AND {visible(var)}"
+def valid(var="r", window=False):
+    """Edge in force at $at. With window, an edge seen in the window that ends at $at also counts:
+    since at or before $at and until after $window_start (hops with observed_within)."""
+    condition = WINDOW if window else VALID_AT
+    return condition.replace("r.", f"{var}.") + f" AND {visible(var)}"
+
+
+WINDOW = "r.since <= $at AND (r.until IS NULL OR r.until > $window_start)"
+
+
+def window_start(at, observed_within):
+    """Start of the observation window of a hop, in the format of since/until (UTC, ending in Z)."""
+    from datetime import datetime, timezone
+    instant = datetime.fromisoformat(at.replace("Z", "+00:00"))
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=timezone.utc)
+    start = instant.astimezone(timezone.utc) - validate.duration(observed_within)
+    return start.strftime("%Y-%m-%dT%H:%M:%SZ")
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
@@ -32,9 +48,21 @@ def resolve_observable(graph, type_, value, at=None, scope=None, network=None, p
     types returns the entity itself.
     """
     if type_ != "NetworkAddress":
-        rows = graph.cypher(f"MATCH (n:Entity:`{type_}` {{id: $value}}) RETURN n", value=value)
-        return [{"id": l["n"]["id"], "type": l["n"]["type"], "name": l["n"].get("name"),
-                 "method": "exact_id"} for l in rows]
+        # Exact ID first; when nothing has that ID, the entities of that type with exactly that name
+        # (a name can repeat, e.g. the same deployment in prod and dev: then they all come back).
+        found = []
+        for method, where in (("exact_id", "n.id = $value"), ("exact_name", "n.name = $value")):
+            found = graph.cypher(
+                f"MATCH (n:Entity:`{type_}`) WHERE {where} "
+                "OPTIONAL MATCH (n)-[:LOCATED_IN]->(sc:Entity:Scope) "
+                "WITH n, sc WHERE $scope IS NULL OR sc.name = $scope OR sc.id = $scope "
+                "RETURN n, sc ORDER BY n.id", value=value, scope=scope)
+            if found:
+                break
+        return [{k: v for k, v in {"id": l["n"]["id"], "type": l["n"]["type"], "name": l["n"].get("name"),
+                                   "scope": (l["sc"] or {}).get("name"), "cloud": l["n"].get("cloud_provider"),
+                                   "method": method}.items() if v is not None or k in ("id", "type", "method")}
+                for l in found]
     if not at:
         raise ValueError("a network address can only be resolved with a time")
     rows = graph.cypher(
@@ -54,7 +82,8 @@ def resolve_observable(graph, type_, value, at=None, scope=None, network=None, p
 def traverse(graph, pattern, start, at, pin=None, proposal=None):
     """Runs the hops of a pattern from the entities in "start".
 
-    at:       only the relationships in force at that instant count.
+    at:       only the relationships in force at that instant count; in a hop with observed_within,
+              also those seen in the window that ends at that instant.
     pin:      {hop id: [ids]} restricts the result of a hop, for when the
               caller has already disambiguated (for example, the resource that owns an IP).
     proposal: ID of a proposal under trial whose edges must be visible.
@@ -74,23 +103,31 @@ def traverse(graph, pattern, start, at, pin=None, proposal=None):
         inverse = hop.get("direction", "forward") == "reverse"
         up_to = int(hop.get("max_depth", 1))
         rel = f"`{hop['relationship']}`"
+        # Without a time there is no window, as with the filter of edges in force.
+        window = window_start(at, hop["observed_within"]) if hop.get("observed_within") and at else None
         if up_to > 1:
             arrow = f"<-[rs:{rel}*1..{up_to}]-" if inverse else f"-[rs:{rel}*1..{up_to}]->"
-            condition = f"all(r IN rs WHERE {valid()})"
+            condition = f"all(r IN rs WHERE {valid(window=bool(window))})"
             returned = "properties(last(rs)) AS edge, size(rs) AS depth"
         else:
             arrow = f"<-[r:{rel}]-" if inverse else f"-[r:{rel}]->"
-            condition = valid()
+            condition = valid(window=bool(window))
             returned = "properties(r) AS edge, 1 AS depth"
         rows = graph.cypher(
             f"MATCH (a:Entity:`{departure}`){arrow}(b:Entity:`{destination}`) "
             f"WHERE a.id IN $origins AND {condition} "
             f"RETURN DISTINCT a.id AS from, b AS node, {returned} ORDER BY depth, b.id",
-            origins=origins, at=at, proposal=proposal) if origins else []
+            origins=origins, at=at, proposal=proposal, window_start=window) if origins else []
         if hop["id"] in pin:
             rows = [l for l in rows if l["node"]["id"] in pin[hop["id"]]]
         result[hop["id"]] = rows
         arrival[hop["id"]] = sorted({l["node"]["id"] for l in rows})
+    # A fact group can be about the starting entities themselves (target: start), as in a pattern that
+    # starts from a resource. Only then are they read, so the other patterns cost no extra query.
+    if any(f["target"] == "start" for f in pattern.get("facts") or []):
+        result["start"] = [{"from": None, "node": l["node"], "edge": None, "depth": 0} for l in graph.cypher(
+            f"MATCH (n:Entity:`{pattern['start_type']}`) WHERE n.id IN $ids RETURN n AS node ORDER BY n.id",
+            ids=sorted(set(start)))]
     return result
 
 
@@ -110,18 +147,32 @@ def trial_filter(facts, index, proposal):
     return filters, exclude
 
 
+# Findings are sorted by severity in Elasticsearch itself, so the limit keeps the most severe ones
+# (and, among equals, the most recent), not the most recent ones of any severity.
+SEVERITY_SORT = {"_script": {"type": "number", "order": "asc", "script": {
+    "lang": "painless",
+    "params": {"order": SEVERITY_ORDER},
+    "source": "def v = doc['vulnerability.severity']; "
+              "return v.size() == 0 ? 9 : params.order.getOrDefault(v.value, 9);"}}}
+
+
 def search_facts(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None):
     """Searches the facts linked to the IDs found in the traversal.
 
     Elasticsearch only receives filters by ID: the correlation already happened in the graph.
     Facts under trial only show up with the ID of their proposal.
-    Returns {fact id: [documents]}, findings sorted by severity.
+    Returns {fact id: [documents]}, findings sorted by severity, then most recent first.
     """
-    result = {}
+    return search_facts_with_totals(facts, model, pattern, traversal, only_open, limit, proposal)[0]
+
+
+def search_facts_with_totals(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None):
+    """Like search_facts, plus {fact id: real number of matching documents}, beyond the limit."""
+    result, totals = {}, {}
     for fact in pattern.get("facts") or []:
         ids = sorted({l["node"]["id"] for l in traversal.get(fact["target"], [])})
         if not ids:
-            result[fact["id"]] = []
+            result[fact["id"]], totals[fact["id"]] = [], 0
             continue
         root = model.root(fact["from"])
         subtypes = model.descendants(fact["from"])
@@ -130,13 +181,13 @@ def search_facts(facts, model, pattern, traversal, only_open=True, limit=200, pr
         filters = [{"terms": {"context.target.id": ids}}, {"terms": {"context.type": subtypes}}, *trial]
         if only_open and root == "Finding":
             filters.append({"term": {"context.state": "open"}})
-        response = facts.search(index, {
-            "size": limit, "query": {"bool": {"filter": filters, "must_not": exclude}},
-            "sort": [{"@timestamp": "desc"}, {"context.id": "asc"}],
-        })
-        docs = [h["_source"] for h in response["hits"]["hits"]]
+        sort = [{"@timestamp": "desc"}, {"context.id": "asc"}]
         if root == "Finding":
-            docs.sort(key=lambda d: (SEVERITY_ORDER.get(d["vulnerability"]["severity"], 9),
-                                     d["context"]["id"]))
-        result[fact["id"]] = docs
-    return result
+            sort.insert(0, SEVERITY_SORT)
+        response = facts.search(index, {
+            "size": limit, "track_total_hits": True,
+            "query": {"bool": {"filter": filters, "must_not": exclude}}, "sort": sort,
+        })
+        result[fact["id"]] = [h["_source"] for h in response["hits"]["hits"]]
+        totals[fact["id"]] = response["hits"]["total"]["value"]
+    return result, totals

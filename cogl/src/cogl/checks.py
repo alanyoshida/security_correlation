@@ -4,13 +4,27 @@ validation of a whole ontology folder (ontology.yaml, adapters/, patterns/).
 Each check first runs the grammar of the file; meaning is checked only when the
 shape is right. Errors are strings in the form "file: element: reason".
 """
+import re
 from pathlib import Path
 
 from cogl import language, model as ontology_model, normalizations
 from cogl.problems import Problem
 
+# ID of a pattern, which is also its file name: an ATT&CK technique (T1071, T1078.004) or a
+# local ID for what ATT&CK does not cover (TRIAGEM-IP). No slash and no "..", so it never
+# leaves the patterns folder.
+PATTERN_ID = r"^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$"
+PATTERN_ID_MAX = 64
+
+
+def valid_pattern_id(technique):
+    return isinstance(technique, str) and len(technique) <= PATTERN_ID_MAX and bool(re.fullmatch(PATTERN_ID, technique))
+
 
 def load_pattern(technique, directory):
+    """The pattern in patterns/<technique>.yaml. An ID out of PATTERN_ID is treated as missing."""
+    if not valid_pattern_id(technique):
+        raise FileNotFoundError(f"invalid pattern id: {technique!r}")
     return language.read(Path(directory) / "patterns" / f"{technique}.yaml", "pattern")
 
 
@@ -27,6 +41,19 @@ def as_list(value):
     if value is None:
         return []
     return value if isinstance(value, list) else [value]
+
+
+DURATION = re.compile(r"^P(?!$)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?)?$")
+
+
+def duration(text):
+    """timedelta of an ISO 8601 duration in days, hours and minutes (P30D, PT12H, P1DT6H)."""
+    from datetime import timedelta
+    found = DURATION.match(text or "")
+    if not found:
+        raise ValueError(f"invalid duration: {text!r} (use P30D, PT12H, P1DT6H)")
+    days, hours, minutes = (int(g or 0) for g in found.groups())
+    return timedelta(days=days, hours=hours, minutes=minutes)
 
 
 def sides(hop):
@@ -117,6 +144,20 @@ def validate_adapter(model, ad, file_name):
             errors.append(Problem(f"{where}: unknown value normalization {norm['value']}", at + ("normalization", "value")))
         if norm["key"] not in normalizations.KEY:
             errors.append(Problem(f"{where}: unknown key normalization {norm['key']}", at + ("normalization", "key")))
+        scope = ent.get("scope")
+        if scope:
+            if scope["value"] not in normalizations.VALUE:
+                errors.append(Problem(f"{where}: unknown value normalization {scope['value']} in scope",
+                                      at + ("scope", "value")))
+            if scope["key"] not in normalizations.KEY:
+                errors.append(Problem(f"{where}: unknown key normalization {scope['key']} in scope",
+                                      at + ("scope", "key")))
+            located = model.relationships.get("LOCATED_IN")
+            if located is None:
+                errors.append(Problem(f"{where}: scope needs the relationship LOCATED_IN in the ontology", at + ("scope",)))
+            elif type_ in model.types and not model.compatible(type_, located.sources):
+                errors.append(Problem(f"{where}: {type_} cannot be LOCATED_IN a scope, so it cannot declare one",
+                                      at + ("scope",)))
     fact = ad.get("fact")
     if fact:
         type_ = fact["type"]

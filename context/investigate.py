@@ -11,9 +11,11 @@ import json
 import sys
 
 from context.stores import Facts, Graph
-from context.tools import resolve_observable, search_facts, traverse
+from context.tools import resolve_observable, search_facts_with_totals, traverse
 from ontology import validate
 
+# At most this many candidates of an observable are returned, with the total (an IP can repeat in many networks).
+MAX_CANDIDATES = 50
 OMITTED_PROPERTIES = {"id", "type", "name", "synthetic", "value", "scope_name"}
 
 # Labels for the edge properties shown in the report.
@@ -37,13 +39,15 @@ def investigate(value, at, scope=None, network=None, technique="T1071", graph=No
 
     candidates = resolve_observable(graph, pattern["start_type"], value, at, scope, network, proposal)
     out = {"technique": technique, "pattern": pattern, "observable": value, "at": at,
-           "scope": scope, "network": network, "candidates": candidates, "traversal": {}, "facts": {}}
+           "scope": scope, "network": network, "candidates": candidates[:MAX_CANDIDATES],
+           "candidates_total": len(candidates), "traversal": {}, "facts": {}, "fact_totals": {}}
     if len(candidates) == 1:
         # An address is unique in its network, so the traversal starts from it and the
         # time filter picks the resource. For the other types, it starts from the entity itself.
         start = [candidates[0].get("address") or candidates[0]["id"]]
         out["traversal"] = traverse(graph, pattern, start, at, proposal=proposal)
-        out["facts"] = search_facts(facts, model, pattern, out["traversal"], proposal=proposal)
+        out["facts"], out["fact_totals"] = search_facts_with_totals(facts, model, pattern, out["traversal"],
+                                                                    proposal=proposal)
     out["queries"] = {"graph": graph.queries, "elasticsearch": facts.queries}
     return out
 

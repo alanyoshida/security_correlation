@@ -112,10 +112,10 @@ class Proposals(unittest.TestCase):
         self.assertEqual(new_adapters["snyk"]["fact"]["target"], ["project_name"])
 
     def test_rename(self):
-        r = proposals.rename_relationship(relationship_proposal(None, None), "CONNECTS_TO")
-        self.assertEqual((r["relationship"], r["diff"]["ontology"]["relationship"]["name"]), ("CONNECTS_TO", "CONNECTS_TO"))
-        self.assertEqual(r["diff"]["adapter"]["relationships"][0]["relationship"], "CONNECTS_TO")
-        self.assertEqual(r["diff"]["adapter"]["relationships"][0]["id"], "hx_ref_connects_to_dbx")
+        r = proposals.rename_relationship(relationship_proposal(None, None), "QUERIES")
+        self.assertEqual((r["relationship"], r["diff"]["ontology"]["relationship"]["name"]), ("QUERIES", "QUERIES"))
+        self.assertEqual(r["diff"]["adapter"]["relationships"][0]["relationship"], "QUERIES")
+        self.assertEqual(r["diff"]["adapter"]["relationships"][0]["id"], "hx_ref_queries_dbx")
         self.assertFalse(r["provisional_name"])
 
 
@@ -124,24 +124,24 @@ class OntologyEditing(unittest.TestCase):
         self.text = (ONTOLOGY_DIR / "ontology.yaml").read_text(encoding="utf-8")
 
     def test_adds_below_the_marker_in_language_1_0_and_keeps_comments(self):
-        rel = {"name": "CONNECTS_TO", "from": ["Compute"], "to": ["Database"], "description": "Proposed: x -> y."}
+        rel = {"name": "QUERIES", "from": ["Compute"], "to": ["Database"], "description": "Proposed: x -> y."}
         new, version = decision.edit_ontology(self.text, rel, "rel-0123456789")
         self.assertEqual(version, "0.3.0")
         comments = [l for l in self.text.splitlines() if l.lstrip().startswith("#")]
         self.assertTrue(all(c in new.splitlines() for c in comments))
         lines = new.splitlines()
         marker = lines.index(decision.MARKER)
-        self.assertEqual(lines[marker + 3], "  - name: CONNECTS_TO")
+        self.assertEqual(lines[marker + 3], "  - name: QUERIES")
         onto, errors = language.check_text(new)
         self.assertEqual(errors, [])
         self.assertEqual(onto["version"], "0.3.0")
         self.assertEqual(onto["relationships"][-1], {**rel, "proposal": "rel-0123456789"})
 
     def test_edit_with_an_unknown_type_fails_both_layers_check(self):
-        rel = {"name": "CONNECTS_TO", "from": ["Compute"], "to": ["Nowhere"], "description": "x"}
+        rel = {"name": "QUERIES", "from": ["Compute"], "to": ["Nowhere"], "description": "x"}
         new, _ = decision.edit_ontology(self.text, rel, "rel-0123456789")
         self.assertEqual(decision.edited_ontology_errors(new),
-                         ["relationship CONNECTS_TO: to: unknown type 'Nowhere'"])
+                         ["relationship QUERIES: to: unknown type 'Nowhere'"])
 
 
 class TemporaryWorkspace(unittest.TestCase):
@@ -199,24 +199,24 @@ class Approval(TemporaryWorkspace):
             self.add_pending(p)
         before = (self.workspace.ontology / "ontology.yaml").read_text(encoding="utf-8")
         with self.assertRaisesRegex(decision.Refusal, "depends on"):
-            decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="CONNECTS_TO", reprocess=False)
+            decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="QUERIES", reprocess=False)
         decision.approve(m1["id"], REVIEWER, self.workspace, reprocess=False)
         decision.approve(m2["id"], REVIEWER, self.workspace, reprocess=False)
         with self.assertRaisesRegex(decision.Refusal, "final name"):
             decision.approve(rel["id"], REVIEWER, self.workspace, reprocess=False)
         self.assertEqual((self.workspace.ontology / "ontology.yaml").read_text(encoding="utf-8"), before)
-        r = decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="CONNECTS_TO", reprocess=False)
+        r = decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="QUERIES", reprocess=False)
         self.assertEqual(r["ontology_version"], "0.3.0")
         text = (self.workspace.ontology / "ontology.yaml").read_text(encoding="utf-8")
         onto, errors = language.check_text(text)
         self.assertEqual(errors, [])
         self.assertEqual(onto["version"], "0.3.0")
-        added = next(x for x in onto["relationships"] if x["name"] == "CONNECTS_TO")
-        self.assertEqual(added, {"name": "CONNECTS_TO", "from": ["Compute"], "to": ["Database"],
+        added = next(x for x in onto["relationships"] if x["name"] == "QUERIES")
+        self.assertEqual(added, {"name": "QUERIES", "from": ["Compute"], "to": ["Database"],
                                  "description": "Proposed by discovery: source_x.hx_ref -> source_x.dbx.",
                                  "proposal": rel["id"]})
         lines = text.splitlines()
-        self.assertEqual(lines[lines.index(decision.MARKER) + 3], "  - name: CONNECTS_TO")
+        self.assertEqual(lines[lines.index(decision.MARKER) + 3], "  - name: QUERIES")
         history = yaml.safe_load(self.workspace.history.read_text(encoding="utf-8"))
         self.assertEqual([h["version"] for h in history], ["0.2.0", "0.2.0", "0.3.0"])
         self.assertEqual(history[-1]["approved_by"], REVIEWER)
@@ -229,7 +229,7 @@ class Approval(TemporaryWorkspace):
         path = self.workspace.ontology / "ontology.yaml"
         before = path.read_text(encoding="utf-8")
         with self.assertRaisesRegex(decision.Refusal, "unknown type 'Nowhere'"):
-            decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="CONNECTS_TO", reprocess=False)
+            decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="QUERIES", reprocess=False)
         self.assertEqual(path.read_text(encoding="utf-8"), before)
         self.assertEqual(self.workspace.locate(rel["id"])[0], "pending")
 
@@ -241,7 +241,7 @@ class Approval(TemporaryWorkspace):
         before = path.read_text(encoding="utf-8")
         with mock.patch.object(decision, "edited_ontology_errors", return_value=["planted error"]):
             with self.assertRaisesRegex(decision.Refusal, "edited ontology does not pass the validator"):
-                decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="CONNECTS_TO",
+                decision.approve(rel["id"], REVIEWER, self.workspace, relationship_name="QUERIES",
                                  reprocess=False)
         self.assertEqual(path.read_text(encoding="utf-8"), before)
         self.assertEqual(self.workspace.locate(rel["id"])[0], "pending")

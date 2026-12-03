@@ -32,8 +32,12 @@ class EntityIndex:
 
     nodes: [{"id", "type", "name"}]; model: the resolved ontology (ontology.model)."""
 
-    def __init__(self, nodes, model):
+    def __init__(self, nodes, model, located_in=None):
+        """located_in: [(entity id, scope id)] of the LOCATED_IN edges, for the adapters that declare a scope."""
         self.model = model
+        self.scope_of = {}
+        for entity, scope in located_in or ():
+            self.scope_of.setdefault(entity, set()).add(scope)
         self.nodes = {n["id"]: n for n in nodes}
         self.lineage = {n["id"]: set(model.ancestors(n["type"])) for n in nodes if n["type"] in model.types}
         self.by_key = {c: {} for c in normalizations.KEY}
@@ -44,15 +48,22 @@ class EntityIndex:
                     self.by_key[name].setdefault(key, set()).add(n["id"])
 
     @classmethod
-    def from_file(cls, nodes, model):
-        """From nodes in the graph.json format (`{id, type, props}`)."""
+    def from_file(cls, nodes, model, edges=None):
+        """From nodes and edges in the graph.json format (`{id, type, props}`, `{from, relationship, to}`)."""
+        located = [(e["from"], e["to"]) for e in edges or () if e["relationship"] == "LOCATED_IN"]
         return cls([{"id": n["id"], "type": n["type"], "name": (n.get("props") or {}).get("name")}
-                    for n in nodes], model)
+                    for n in nodes], model, located)
 
     @classmethod
     def from_graph(cls, graph, model):
         rows = graph.cypher("MATCH (n:Entity) RETURN n.id AS id, n.type AS type, n.name AS name")
-        return cls(rows, model)
+        located = graph.cypher("MATCH (a:Entity)-[r:LOCATED_IN]->(s:Entity) WHERE r.load_state IS NULL "
+                               "RETURN a.id AS entity, s.id AS scope")
+        return cls(rows, model, [(r["entity"], r["scope"]) for r in located])
+
+    def scopes_matching(self, raw, value, key):
+        """IDs of the Scope entities whose key equals the normalized raw value."""
+        return set(self.candidates(raw, value, key, "Scope"))
 
     def candidates(self, raw, value, key, type_=None):
         """IDs of the entities whose key(entity) equals value(raw), of the type or its subtypes."""
@@ -74,6 +85,17 @@ def resolve_entities(ad, doc, index):
             continue
         norm = ent["normalization"]
         ids = index.candidates(raw, norm["value"], norm["key"], ent["type"])
+        scope = ent.get("scope")
+        scope_raw = get_path(doc, scope["field"]) if scope else None
+        if scope and ids and scope_raw is not None and not isinstance(scope_raw, (dict, list)):
+            # Only the candidates located in the document's account or project count (the same name can
+            # exist in two projects); a single candidate elsewhere is not a match either.
+            scopes = index.scopes_matching(scope_raw, scope["value"], scope["key"])
+            in_scope = [i for i in ids if index.scope_of.get(i, set()) & scopes]
+            if not in_scope:
+                failures.append((ent["field"], "out_of_scope", f"{raw} (scope {scope_raw})"))
+                continue
+            ids = in_scope
         if len(ids) == 1:
             resolved[local] = ids[0]
         else:

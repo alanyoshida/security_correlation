@@ -1,0 +1,70 @@
+id: case-6a57552ed9
+title: C2 a partir do IP 10.20.3.17 na VPC de pagamentos
+question: Em 2026-11-20T03:12:00Z o IDS da vpc-pagamentos-prod viu tráfego C2 (T1071) saindo de 10.20.3.17. Quem
+  era esse IP, quem é o dono, o que ele alcança e quais vulnerabilidades e incidentes conhecidos estão no caminho?
+pattern: T1071
+observable: 10.20.3.17
+at: '2026-11-20T03:12:00Z'
+network: vpc-pagamentos-prod
+scope: null
+expected:
+  hops:
+    resource:
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    hierarchy:
+    - arn:aws:organizations::111111111111:organization/o-synt000001
+    - arn:aws:organizations::111111111111:ou/o-synt000001/ou-synt-prod
+    business_unit:
+    - bu:pagamentos
+    owner:
+    - time-pagamentos@exemplo.test
+    cluster:
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos
+    image:
+    - sha256:7923ae90d68dfc24915470f9f14367212ae9ca83c85cf939e948866a60124eeb
+    repository:
+    - https://github.com/org-sintetica/api-checkout
+    identity:
+    - arn:aws:iam::222222222201:role/api-checkout-role
+    assumable_identities:
+    - arn:aws:iam::222222222201:role/conciliacao-cross-role
+    reach:
+    - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+    - arn:aws:s3:::comprovantes-pagamentos
+    - arn:aws:s3:::logs-centralizados
+  facts:
+    resource_findings:
+    - ACH-SYNT-00004
+    - ACH-SYNT-00025
+    image_findings:
+    - ACH-SYNT-00003
+    - ACH-SYNT-00019
+    - ACH-SYNT-00082
+    repository_findings:
+    - ACH-SYNT-00001
+    - ACH-SYNT-00002
+    - ACH-SYNT-00031
+    - ACH-SYNT-00055
+    - ACH-SYNT-00065
+    - ACH-SYNT-00071
+    - ACH-SYNT-00073
+    - ACH-SYNT-00092
+    - ACH-SYNT-00093
+    - ACH-SYNT-00097
+    - ACH-SYNT-00099
+    - ACH-SYNT-00128
+    - ACH-SYNT-00133
+    - ACH-SYNT-00141
+    reach_findings:
+    - ACH-SYNT-00005
+    - ACH-SYNT-00006
+    - ACH-SYNT-00007
+    business_unit_risks:
+    - RSK-SYNT-0001
+    - RSK-SYNT-0002
+    previous_incidents:
+    - INC-SYNT-0001
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-11-30T14:31:16Z'

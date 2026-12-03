@@ -21,7 +21,7 @@ import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from cogl import language
+from cogl import checks, language
 from context import git
 from discovery.decision import lock
 from discovery.workspace import write_yaml
@@ -64,7 +64,7 @@ def ids_per_fact(result):
 class SaveCase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     question: str | None = Field(None, max_length=2000)
-    technique: str = Field("T1071", pattern=r"^T\d{4}(\.\d{3})?$")
+    technique: str = Field("T1071", pattern=checks.PATTERN_ID, max_length=checks.PATTERN_ID_MAX)
     value: str = Field(min_length=1, max_length=500)
     at: str | None = Field(None, max_length=40)
     network: str | None = Field(None, max_length=500)

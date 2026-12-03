@@ -231,3 +231,56 @@ sources:
       - cloud.account.id
       reason: support
       support: 0
+  vpc_flow:
+    adapter: false
+    fields:
+    - field: action
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 6 documents
+    - field: bytes
+      class: no_match
+      distinct: 6
+      shape: number
+    - field: dst_ip
+      class: weak
+      distinct: 4
+      shape: ipv4
+      type: ExternalEndpoint
+      rate: 0.5
+      unique_rate: 0.5
+    - field: dst_port
+      class: low_cardinality
+      distinct: 2
+      shape: number
+      reason: 2 distinct values in 6 documents
+    - field: flow_id
+      class: no_match
+      distinct: 6
+      shape: text
+    - field: network
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 6 documents
+    - field: packets
+      class: no_match
+      distinct: 6
+      shape: number
+    - field: protocol
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 6 documents
+    - field: src_ip
+      class: low_cardinality
+      distinct: 1
+      shape: ipv4
+      reason: 1 distinct values in 6 documents
+    - field: src_port
+      class: no_match
+      distinct: 6
+      shape: number
+    pairs: []
+    discarded_pairs: []

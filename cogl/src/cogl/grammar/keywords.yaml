@@ -340,6 +340,15 @@ adapter:
     origin: cogl
     example: |
       normalization: {value: repo_url, key: id}
+  scope:
+    origin: cogl
+    example: |
+      entities:
+        machine:
+          field: asset.cloud.instance_id
+          type: VirtualMachine
+          normalization: {value: identity, key: last_segment}
+          scope: {field: cloud.account.id, value: identity, key: last_segment}
   proposal:
     origin: cogl
     example: |
@@ -450,6 +459,12 @@ pattern:
     origin: cogl
     example: |
       name: Application layer protocol
+  observed_within:
+    origin: cogl
+    example: |
+      hops:
+        - {id: lateral, starts_from: routed, from: Compute, relationship: CONNECTS_TO, to: Compute,
+           observed_within: P30D}
   question:
     origin: cogl
     example: |

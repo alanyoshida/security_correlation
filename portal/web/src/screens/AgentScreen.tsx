@@ -1,6 +1,7 @@
 // Agente: the LLM agent on a case, without and with a proposal, with the tool calls (design P7).
 import { useEffect, useState } from "react";
 import { api, errorText, waitJob, type Job } from "../api";
+import { Markdown } from "../components/Markdown";
 import { Failure, TrialPicker } from "../components/TrialPicker";
 
 function Answer({ title, run }: { title: string; run: any }) {
@@ -8,7 +9,8 @@ function Answer({ title, run }: { title: string; run: any }) {
     <div className="panel">
       <h3>{title}</h3>
       <p className="small muted">{run.stop} · {run.rounds} rodada(s) · {run.seconds} s · {run.usage.input_tokens} tokens de entrada, {run.usage.output_tokens} de saída</p>
-      <pre style={{ whiteSpace: "pre-wrap" }}>{run.answer ?? "(sem resposta)"}</pre>
+      {run.answer ? <Markdown text={run.answer} /> : <p className="muted">(sem resposta)</p>}
+      {run.answer && <details><summary className="small">Texto original (markdown)</summary><pre style={{ whiteSpace: "pre-wrap" }}>{run.answer}</pre></details>}
       <details><summary className="small">Chamadas de ferramenta ({run.tool_calls.length})</summary>
         {run.tool_calls.map((c: any, i: number) => <div key={i} className="small"><code>{c.round}. {c.name}</code>{c.is_error && <span className="badge bad">erro</span>} <span className="muted">{JSON.stringify(c.input)}</span></div>)}</details>
     </div>

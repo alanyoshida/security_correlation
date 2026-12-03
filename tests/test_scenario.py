@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from context.stores import StoreError, Facts, Graph
-from context.tools import search_facts, traverse, resolve_observable
+from context.tools import SEVERITY_ORDER, search_facts, search_facts_with_totals, traverse, resolve_observable
 from context.investigate import investigate, report
 from ontology import validate
 
@@ -114,6 +114,172 @@ class Scenario(unittest.TestCase):
         self.assertEqual([l["node"]["name"] for l in t["reach"]], ["comprovantes-pagamentos"])
         self.assertEqual([l["node"]["name"] for l in t["business_unit"]], ["Pagamentos"])
 
+    def test_triage_pattern_covers_the_technique_and_goes_wider(self):
+        # TRIAGEM-IP is not an ATT&CK technique: it is the first look when the attack type is unknown.
+        # It must reach everything T1071 reaches, plus what is around: other addresses, the accounts reached.
+        triage = validate.load_pattern("TRIAGEM-IP")
+        t = traverse(self.graph, triage, [self.e["address"]], self.c["at"])
+        for hop, rows in self.traversal.items():
+            self.assertEqual(ids(t[hop]), ids(rows), hop)
+        self.assertIn(self.e["address"], ids(t["addresses"]))
+        self.assertIn(self.e["scope"], ids(t["reach_scope"]))
+        found = search_facts(self.facts, self.model, triage, t)
+        for group, expected in self.e["facts"].items():
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), expected, group)
+
+    def test_resource_by_name_and_resource_triage(self):
+        # Any resource can start an investigation: by ID or, when no ID matches, by its exact name.
+        by_name = resolve_observable(self.graph, "Resource", "api-checkout", self.c["at"])
+        self.assertEqual(sorted(r["scope"] for r in by_name), ["pagamentos-dev", "pagamentos-prod"])
+        self.assertEqual({r["method"] for r in by_name}, {"exact_name"})
+        picked = resolve_observable(self.graph, "Resource", "api-checkout", self.c["at"], scope="pagamentos-prod")
+        self.assertEqual([r["id"] for r in picked], [self.e["resource"]])
+        by_id = resolve_observable(self.graph, "Resource", self.e["resource"], self.c["at"])
+        self.assertEqual([r["method"] for r in by_id], ["exact_id"])
+        # TRIAGEM-RECURSO from the resource reaches what TRIAGEM-IP reaches after its first hop,
+        # and the facts about the resource itself come through target: start.
+        pattern = validate.load_pattern("TRIAGEM-RECURSO")
+        t = traverse(self.graph, pattern, [self.e["resource"]], self.c["at"])
+        for hop in ("scope", "cluster", "image", "repository", "identity"):
+            self.assertEqual(ids(t[hop]), [self.e[hop]], hop)
+        self.assertEqual(ids(t["reach"]), self.e["reach"])
+        self.assertIn(self.e["address"], ids(t["addresses"]))
+        found = search_facts(self.facts, self.model, pattern, t)
+        for group in ("resource_findings", "previous_incidents", "repository_findings"):
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), self.e["facts"][group], group)
+        self.assertNotIn("start", traverse(self.graph, self.pattern, [self.e["address"]], self.c["at"]))
+
+    # --- more-triage-patterns: an identity, a credential and an image ----
+    def triage(self, technique, key):
+        expected = self.c["triages"][key]
+        pattern = validate.load_pattern(technique)
+        t = traverse(self.graph, pattern, [expected["start"]], self.c["at"])
+        for hop, wanted in expected["hops"].items():
+            self.assertEqual(ids(t[hop]), wanted, f"{technique} {hop}")
+        found = search_facts(self.facts, self.model, pattern, t)
+        for group, wanted in expected["facts"].items():
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), wanted, f"{technique} {group}")
+        return t, found
+
+    def test_identity_triage(self):
+        t, _ = self.triage("TRIAGEM-IDENTIDADE", "identity")
+        name = lambda hop: sorted(r["node"].get("name") for r in t[hop])
+        self.assertEqual(name("resource"), ["api-checkout"])
+        self.assertEqual(name("assumable_identities"), ["conciliacao-cross-role"])
+        self.assertEqual(name("reach"), ["comprovantes-pagamentos", "db-pagamentos", "logs-centralizados"])
+        # The role exists in two accounts with the same name: by name, both; with the scope, one.
+        role = resolve_observable(self.graph, "WorkloadIdentity", "api-checkout-role", self.c["at"])
+        self.assertEqual(sorted(r["scope"] for r in role), ["pagamentos-dev", "pagamentos-prod"])
+        picked = resolve_observable(self.graph, "WorkloadIdentity", "api-checkout-role", self.c["at"],
+                                    scope="pagamentos-prod")
+        self.assertEqual([r["id"] for r in picked], [self.c["triages"]["identity"]["start"]])
+
+    def test_credential_triage(self):
+        t, _ = self.triage("TRIAGEM-CREDENCIAL", "credential")
+        self.assertEqual([r["node"]["name"] for r in t["identity"]], ["ana.exemplo"])
+        self.assertEqual([r["node"]["name"] for r in t["reach"]], ["comprovantes-pagamentos"])
+        self.assertEqual(t["resource"], [])  # no resource uses a person's identity
+
+    def test_image_triage_and_the_other_tag(self):
+        t, found = self.triage("TRIAGEM-IMAGEM", "image")
+        self.assertIn("ACH-SYNT-00001", [d["context"]["id"] for d in found["repository_findings"]])
+        other, _ = self.triage("TRIAGEM-IMAGEM", "other_tag")
+        scope = lambda tr: sorted(r["node"]["name"] for r in tr["scope"])
+        self.assertEqual((scope(t), scope(other)), (["pagamentos-prod"], ["pagamentos-dev"]))
+
+    # --- attack-covered-patterns: technique patterns of the coverage map --------------------
+    def technique(self, key):
+        expected = self.c["techniques"][key]
+        name = key.split("_")[0]
+        pattern = validate.load_pattern(name)
+        t = traverse(self.graph, pattern, [expected["start"]], self.c["at"])
+        for hop, wanted in expected["hops"].items():
+            # A node reached from two origins comes once per origin; the answer key lists it once.
+            self.assertEqual(sorted(set(ids(t[hop]))), wanted, f"{key} {hop}")
+        found = search_facts(self.facts, self.model, pattern, t)
+        for group, wanted in expected["facts"].items():
+            self.assertEqual(sorted(d["context"]["id"] for d in found[group]), wanted, f"{key} {group}")
+        names = lambda hop: sorted({r["node"].get("name") for r in t[hop]})
+        return t, found, names
+
+    def test_exploit_of_a_public_facing_application(self):
+        t, found, names = self.technique("T1190")
+        self.assertEqual((names("entry_point"), names("direct_exposure")), (["lb-api-checkout"], []))
+        self.assertIn("ACH-SYNT-00001", [d["context"]["id"] for d in found["repository_findings"]])
+        self.assertEqual(names("crown_jewels"), ["Dados de cartão"])
+        # The dev load balancer was closed before the alert: no way in at that time.
+        closed, _, names = self.technique("T1190_closed_entry")
+        self.assertEqual([closed[h] for h in ("entry_point", "entry_exposure", "direct_exposure")], [[], [], []])
+        # The bastion has a public IP: the internet reaches it without an entry point.
+        _, _, names = self.technique("T1190_direct")
+        self.assertEqual((names("entry_point"), names("direct_exposure")), ([], ["internet"]))
+
+    def test_exfiltration_over_an_alternative_protocol(self):
+        t, found, names = self.technique("T1048")
+        self.assertEqual(names("resource"), ["api-checkout"])
+        self.assertEqual(ids(t["destinations"]), ["external:203.0.113.50"])
+        self.assertEqual(sorted(d["context"]["id"] for d in found["flows"]),
+                         ["flow-0001", "flow-0002", "flow-0003", "flow-0004"])
+
+    def test_credentials_in_files(self):
+        t, found, names = self.technique("T1552.001")
+        self.assertEqual(names("scope"), ["pagamentos-dev", "pagamentos-prod"])
+        secret = [d["context"]["id"] for d in found["repository_findings"] if d["title"] == "Segredo fixo no código"]
+        self.assertEqual(sorted(secret), ["ACH-SYNT-00092", "ACH-SYNT-00097"])
+        self.assertEqual([d["context"]["id"] for d in found["resource_incidents"]], ["INC-SYNT-0001"])
+
+    def test_data_from_cloud_storage(self):
+        t, found, names = self.technique("T1530")
+        self.assertEqual((names("direct_exposure"), names("crown_jewels")), (["internet"], ["Dados de cartão"]))
+        self.assertEqual(names("credentials"), ["AKIASYNTEXEMPLO00001"])
+        self.assertEqual([d["context"]["id"] for d in found["target_findings"]], ["ACH-SYNT-00006"])
+        past, found, _ = self.technique("T1530_past_incident")
+        self.assertEqual(past["direct_exposure"], [])
+        self.assertEqual([d["context"]["id"] for d in found["target_incidents"]], ["INC-SYNT-0004"])
+
+    def test_remote_services(self):
+        t, _, names = self.technique("T1021")
+        self.assertEqual((names("peers"), names("peer_identity"), names("peer_reach")),
+                         (["api-antifraude"], ["api-antifraude-role"], ["db-pagamentos"]))
+
+    # Second batch (openspec/changes/archive/2026-12-02-more-technique-patterns).
+    def test_valid_accounts(self):
+        t, found, names = self.technique("T1078")
+        self.assertEqual((names("credentials"), names("reach"), names("crown_jewels")),
+                         (["AKIASYNTEXEMPLO00001"], ["comprovantes-pagamentos"], ["Dados de cartão"]))
+        t, _, names = self.technique("T1078_workload")
+        self.assertEqual((names("users"), names("user_entry_point"), names("assumable_identities")),
+                         (["api-checkout"], ["lb-api-checkout"], ["conciliacao-cross-role"]))
+        self.assertIn("logs-centralizados", names("reach"))
+
+    def test_trusted_relationship(self):
+        t, found, names = self.technique("T1199")
+        self.assertEqual((names("assumers"), names("assumer_users"), names("assumer_entry_point")),
+                         (["api-checkout-role"], ["api-checkout"], ["lb-api-checkout"]))
+        self.assertEqual((names("reach"), names("reach_scope"), names("scope")),
+                         (["logs-centralizados"], ["plataforma-shared"], ["pagamentos-prod"]))
+
+    def test_cloud_instance_metadata_api(self):
+        t, found, names = self.technique("T1552.005")
+        self.assertEqual((names("entry_point"), names("identity"), names("assumable_identities")),
+                         (["lb-api-checkout"], ["api-checkout-role"], ["conciliacao-cross-role"]))
+        self.assertEqual((names("reach_scope"), names("crown_jewels")),
+                         (["pagamentos-prod", "plataforma-shared"], ["Dados de cartão"]))
+
+    def test_data_destruction(self):
+        t, found, names = self.technique("T1485")
+        self.assertEqual((names("data_reach"), names("crown_jewels"), names("users")),
+                         (["comprovantes-pagamentos", "db-pagamentos"], ["Dados de cartão"], ["worker-conciliacao"]))
+
+    def test_pattern_ids_never_leave_the_patterns_folder(self):
+        from cogl import checks
+        for good in ("T1071", "T1078.004", "TRIAGEM-IP"):
+            self.assertTrue(checks.valid_pattern_id(good), good)
+        for bad in ("../ontology", "A/B", "X..Y", "t1071", "", "-X", None):
+            self.assertFalse(checks.valid_pattern_id(bad), bad)
+            with self.assertRaises(FileNotFoundError):
+                validate.load_pattern(bad)
+
     # --- search_facts ---------------------------------------------------
     def test_facts_return_the_answer_key(self):
         found = search_facts(self.facts, self.model, self.pattern, self.traversal)
@@ -123,6 +289,17 @@ class Scenario(unittest.TestCase):
     def test_findings_come_sorted_by_severity(self):
         found = search_facts(self.facts, self.model, self.pattern, self.traversal)
         self.assertEqual(found["repository_findings"][0]["vulnerability"]["severity"], "critical")
+
+    def test_limit_keeps_the_most_severe_and_counts_all(self):
+        # The severity order is applied by Elasticsearch, before the limit: with a limit of 1,
+        # the one kept is the most severe, and the total still counts every match.
+        found, totals = search_facts_with_totals(self.facts, self.model, self.pattern, self.traversal, limit=1)
+        everything = search_facts(self.facts, self.model, self.pattern, self.traversal)
+        for group, docs in everything.items():
+            self.assertEqual(totals[group], len(docs), group)
+            self.assertEqual(found[group][:1], docs[:1], group)
+        severities = [d["vulnerability"]["severity"] for d in everything["repository_findings"]]
+        self.assertEqual(severities, sorted(severities, key=lambda s: SEVERITY_ORDER.get(s, 9)))
 
     def test_findings_carry_bu_and_level(self):
         found = search_facts(self.facts, self.model, self.pattern, self.traversal)

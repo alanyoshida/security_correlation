@@ -18,7 +18,7 @@ except ImportError:  # run as a script: python3 ontology/validate.py
     import discovery  # noqa: F401
 
 from cogl import checks, language, model as ontology_model
-from cogl.checks import as_list, sides, validate_adapter, validate_pattern  # noqa: F401  (used by the project)
+from cogl.checks import as_list, duration, sides, validate_adapter, validate_pattern  # noqa: F401  (used by the project)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -51,6 +51,8 @@ def validate_all(directory=None, proposals_dir=None):
     model, patterns, _, errors = checks.validate_folder(root)
     if model is None:
         return None, patterns, errors
+    from context import crown_jewels
+    errors += crown_jewels.errors(root)
     proposals = Path(proposals_dir) if proposals_dir else root.parent / "proposals"
     for path in sorted(proposals.glob("*/*.yaml")):
         proposal = checks.read_yaml(path, errors)

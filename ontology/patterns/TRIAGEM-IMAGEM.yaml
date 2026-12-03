@@ -1,0 +1,132 @@
+# Triage pattern: a container image, before the attack type is known
+#
+# Not an ATT&CK technique. The first look at an image that appeared in an alert (a
+# critical vulnerability, a suspicious layer, an unexpected push): where it runs,
+# which code it comes from, whose it is, and what the resources running it can
+# reach. The hops "resource" and "identity" follow the names of the other triage
+# patterns. Each tag is its own image (its own digest).
+#
+# The hop fields are described in T1078.004.yaml.
+
+technique: TRIAGEM-IMAGEM
+name: Triagem de uma imagem
+scenario: Uma imagem de container apareceu num alerta e o tipo de ataque ainda não foi identificado.
+start_type: Image
+accepted_observables:
+  - image_digest_or_name
+hops:
+  # --- Where it comes from and whose it is -----------------------------------
+  - id: repository
+    starts_from: start
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    question: De qual repositório vem a imagem?
+  - id: image_business_unit
+    starts_from: start
+    from: Image
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio é a imagem?
+  - id: image_owner
+    starts_from: start
+    from: Image
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem responde pela imagem?
+  - id: repository_business_unit
+    starts_from: repository
+    from: Repository
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio é o repositório?
+  - id: repository_owner
+    starts_from: repository
+    from: Repository
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem responde pelo repositório?
+  # --- Where it runs --------------------------------------------------------
+  - id: resource
+    starts_from: start
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    direction: reverse
+    question: Quais recursos rodam esta imagem?
+  - id: scope
+    starts_from: resource
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas ou projetos, e de qual ambiente?
+  - id: service
+    starts_from: resource
+    from: Resource
+    relationship: PART_OF
+    to: Service
+    question: De quais serviços lógicos esses recursos fazem parte?
+  # --- What it can do -----------------------------------------------------
+  - id: identity
+    starts_from: resource
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com quais identidades agem os recursos que rodam a imagem?
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades elas conseguem se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que um atacante dentro da imagem consegue alcançar?
+facts:
+  # Findings: on the image, its code and the resources running it.
+  - id: image_findings
+    target: start
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: repository_findings
+    target: repository
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: resource_findings
+    target: resource
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  # Incidents: with the resources running it and what they reach.
+  - id: resource_incidents
+    target: resource
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  - id: reach_incidents
+    target: reach
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+activity:
+  - Quando a imagem foi publicada no registro, por quem e a partir de qual commit.
+  - Processos e conexões incomuns nos recursos que rodam a imagem.
+  - Outros registros ou contas que puxaram a mesma imagem.
+expected_output:
+  - Onde a imagem roda, de qual código vem e de quem é.
+  - O que os recursos que a rodam alcançam, pela identidade deles.
+  - Os achados da imagem, do código e dos recursos, e os incidentes em volta.
+  - Uma hipótese de técnica, para seguir com o padrão do ATT&CK correspondente.

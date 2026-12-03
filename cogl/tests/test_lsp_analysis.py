@@ -269,6 +269,14 @@ class Diagnostics(Folder):
         self.assertIn("is_a", labels)
         self.assertNotIn("storage", labels)
 
+    def test_invalid_observation_window_is_underlined(self):
+        relative = "patterns/T1078.004.yaml"
+        self.edit(relative, "    max_depth: 3\n", "    max_depth: 3\n    observed_within: 30 dias\n")
+        errors = self.errors(self.file(relative))
+        self.assertEqual([token(self.file(relative), d) for d in errors], ["30 dias"])
+        self.edit(relative, "    observed_within: 30 dias\n", "    observed_within: P30D\n")
+        self.assertEqual(self.errors(self.file(relative)), [])
+
     def test_unknown_type_in_from_is_underlined(self):
         self.edit("ontology.yaml", "  - name: RUNS_ON\n    from: [Workload]", "  - name: RUNS_ON\n    from: [Workload, Ghost]")
         errors = self.errors(self.file("ontology.yaml"))
@@ -363,7 +371,7 @@ class KeywordCompletion(Folder):
 
     def test_keys_of_a_hop(self):
         labels = self.labels_in_file("patterns/T1078.004.yaml", "    max_depth: 3\n", "    max_depth: 3\n    |\n")
-        self.assertEqual(set(labels), {"direction"})
+        self.assertEqual(set(labels), {"direction", "observed_within"})
         labels = self.labels_in_file("patterns/T1078.004.yaml", "  - id: identity\n", "  - |\n  - id: identity\n")
         for key in ("starts_from", "relationship", "direction", "from", "to", "id"):
             self.assertIn(key, labels)

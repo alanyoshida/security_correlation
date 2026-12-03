@@ -44,11 +44,21 @@ def essence_of_old(old):
     return types, rels
 
 
+# Added to the ontology after the conversion, by later changes (they have no counterpart in the old file).
+ADDED_AFTER_CONVERSION = {
+    "types": {"EntryPoint", "Internet", "CrownJewel",  # attack-paths
+              "ExternalEndpoint", "NetworkFlow"},  # network-flows
+    "relationships": {"EXPOSES", "ROUTES_TO", "DESIGNATES",  # attack-paths
+                      "CONNECTS_TO", "FLOWS_FROM"},  # network-flows
+}
+
+
 def essence_of_new(new):
     types = {name: ((spec or {}).get("is_a"), bool((spec or {}).get("abstract")), (spec or {}).get("storage"),
-                    (spec or {}).get("index"), (spec or {}).get("key")) for name, spec in new["types"].items()}
+                    (spec or {}).get("index"), (spec or {}).get("key")) for name, spec in new["types"].items()
+             if name not in ADDED_AFTER_CONVERSION["types"]}
     rels = {x["name"]: (sorted(x["from"]), sorted(x["to"]), x.get("storage", "graph"), bool(x.get("transitive")))
-            for x in new["relationships"]}
+            for x in new["relationships"] if x["name"] not in ADDED_AFTER_CONVERSION["relationships"]}
     return types, rels
 
 

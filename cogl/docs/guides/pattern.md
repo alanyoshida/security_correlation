@@ -78,6 +78,7 @@ expected_output:
 - [`from`](../reference/pattern.md#from), [`relationship`](../reference/pattern.md#relationship) e [`to`](../reference/pattern.md#to) são escritos como na ontologia: `from` e `to` têm de ser aceitos pela relação (um tipo mais geral também vale, como `Resource` numa relação que aceita `Compute`);
 - [`direction`](../reference/pattern.md#direction) `reverse` percorre a relação ao contrário: em `compute`, a investigação está numa `Identity` e chega aos `Compute` que a usam. O lado de onde o salto sai (`to` no reverso, `from` no normal) tem de ser da mesma linhagem do tipo a que o salto de origem chegou;
 - [`max_depth`](../reference/pattern.md#max_depth) limita quantas vezes uma relação que se repete (como `CAN_ASSUME`, ou `CHILD_OF`, declarada `transitive`) é seguida;
+- [`observed_within`](../reference/pattern.md#observed_within) é uma janela de observação, uma duração ISO 8601 em dias, horas e minutos (`P30D`, `PT12H`, `P1DT6H`). Sem ela, a aresta só conta se está em vigor no horário pedido. Com ela, conta se foi vista na janela que termina nesse horário: começou até ele e terminou depois do início da janela. Serve para relações que registram observações, como `CONNECTS_TO`: uma conexão que terminou dois minutos antes do alerta não estaria "em vigor", mas foi vista. O salto `lateral` de `CAMINHO-ATAQUE` usa `P30D`;
 - [`question`](../reference/pattern.md#question) é a pergunta que o salto responde, em texto livre.
 
 ## Fatos

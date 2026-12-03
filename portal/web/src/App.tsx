@@ -8,7 +8,11 @@ import { OntologyScreen } from "./screens/OntologyScreen";
 import { ProposalsScreen } from "./screens/ProposalsScreen";
 import { CasesScreen } from "./screens/CasesScreen";
 import { AgentScreen } from "./screens/AgentScreen";
+import { TriageScreen } from "./screens/TriageScreen";
+import { AttackPathsScreen } from "./screens/AttackPathsScreen";
+import { InvestigateScreen } from "./screens/InvestigateScreen";
 import { Session } from "./session";
+import { PageIntro } from "./components/PageIntro";
 
 // Monaco is large: the editor loads only when its screen opens.
 const EditorScreen = lazy(() => import("./screens/EditorScreen").then((m) => ({ default: m.EditorScreen })));
@@ -24,6 +28,9 @@ const SCREENS: Screen[] = [
   { id: "proposals", title: "Propostas", role: "reader", render: () => <ProposalsScreen /> },
   { id: "cases", title: "Casos", role: "reader", render: () => <CasesScreen /> },
   { id: "agent", title: "Agente", role: "tester", render: () => <AgentScreen /> },
+  { id: "triage", title: "Triagem", role: "reader", render: () => <TriageScreen /> },
+  { id: "attack-paths", title: "Caminhos de ataque", role: "reader", render: () => <AttackPathsScreen /> },
+  { id: "investigate", title: "Investigar", role: "reader", render: () => <InvestigateScreen /> },
 ];
 
 function useHash() {
@@ -69,7 +76,9 @@ export function App() {
           <button onClick={() => users.signoutRedirect()}>Sair</button>
         </div>
       </header>
-      <main>{person.role ? screen.render() : <div className="error">Sua conta não tem nenhum papel do portal.</div>}</main>
+      <main>{person.role
+        ? <><PageIntro key={screen.id} screen={screen.id} />{screen.render()}</>
+        : <div className="error">Sua conta não tem nenhum papel do portal.</div>}</main>
     </Session.Provider>
   );
 }

@@ -66,6 +66,46 @@ class Edits(unittest.TestCase):
             return r.status_code, r.json()
         return 202, self.app.state.jobs.wait(r.json()["job_id"], timeout=60)
 
+    # triage-and-pattern-assistant 5.3
+    def draft_run(self, run="drf-0123456789"):
+        self.results.save({"kind": "pattern_draft", "run": run, "person": "tester", "summary": "complete",
+                           "detail": {"run": run, "model": "claude-opus-5-5", "draft": {
+                               "technique": "T1071", "gaps": [
+                                   {"kind": "model", "description": "faltam fluxos de rede", "hop": None,
+                                    "source": "agent"},
+                                   {"kind": "data", "description": "salto vazio", "hop": "service",
+                                    "source": "server"}]}}})
+        return run
+
+    def test_edit_from_a_draft_records_its_origin(self):
+        run = self.draft_run()
+        r = self.client.post("/api/edits", json={"summary": "T1071 sem alcance", "drafted_by": run,
+                                                 "files": {"patterns/T1071.yaml": self.without_reach()}},
+                             headers=self.keys.header("tester"))
+        self.assertEqual(r.status_code, 201, r.text)
+        p = self.workspace.read(r.json()["id"])
+        self.assertEqual(language.check_shape(p, "proposal"), [])
+        self.assertEqual(p["created_by"], "Test Tester <tester@portal.test>")
+        origin = p["evidence"]["drafted_by"]
+        self.assertEqual((origin["run"], origin["model"]), (run, "claude-opus-5-5"))
+        self.assertEqual([g["kind"] for g in origin["gaps"]], ["model", "data"])
+        self.assertEqual(self.audit.records[-1]["params"]["drafted_by"], run)
+
+    def test_unknown_origin_is_refused_and_nothing_is_created(self):
+        before = tree_hash(self.tmp / "proposals")
+        r = self.client.post("/api/edits", json={"summary": "x", "drafted_by": "drf-missing",
+                                                 "files": {"patterns/T1071.yaml": self.without_reach()}},
+                             headers=self.keys.header("tester"))
+        self.assertEqual(r.status_code, 422)
+        self.assertIn("drf-missing", r.json()["detail"]["message"])
+        self.assertEqual(tree_hash(self.tmp / "proposals"), before)
+        self.assertEqual(self.audit.records[-1]["result"], "refused")
+
+    def test_edit_without_origin_has_no_drafted_by(self):
+        r = self.save({"patterns/T1071.yaml": self.without_reach()})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertNotIn("drafted_by", self.workspace.read(r.json()["id"])["evidence"])
+
     # 6.1 / 6.4
     def test_valid_edit_becomes_a_pending_proposal(self):
         before = (self.tmp / "ontology" / "ontology.yaml").read_text(encoding="utf-8")
@@ -145,6 +185,30 @@ class Edits(unittest.TestCase):
         self.assertEqual(self.workspace.locate(id_)[0], "approved")
         h = self.client.get("/api/ontology/history", headers=self.keys.header("reader")).json()
         self.assertEqual((h["version"], h["versions"][0]["commit"]), ("0.3.0", result["commit"]))
+
+    # attack-paths 4.4
+    def jewels(self, extra=""):
+        return (self.tmp / "ontology" / "crown_jewels.yaml").read_text(encoding="utf-8") + extra
+
+    LOGS = ("  - id: logs-centrais\n    name: Logs centrais\n    reason: Trilha de auditoria.\n"
+            "    impact: {integrity: high}\n    designates:\n      - {name: logs-centralizados, scope: plataforma-shared}\n")
+
+    def test_crown_jewels_file_is_editable_and_approved(self):
+        files = {f["path"]: f for f in self.client.get("/api/editor/files", headers=self.keys.header("tester")).json()["files"]}
+        self.assertTrue(files["crown_jewels.yaml"]["editable"])
+        r = self.save({"crown_jewels.yaml": self.jewels(self.LOGS)}, summary="logs centrais como pote de ouro")
+        self.assertEqual(r.status_code, 201, r.text)
+        status, job = self.approve(r.json()["id"])
+        self.assertEqual((status, job["state"]), (202, "ok"), job)
+        self.assertIn("logs-centrais", (self.tmp / "ontology" / "crown_jewels.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(job["result"]["reload_crown_jewels"]["command"], "python3 -m context.load --crown-jewels")
+
+    def test_crown_jewel_without_reason_is_refused(self):
+        before = tree_hash(self.tmp / "proposals")
+        r = self.save({"crown_jewels.yaml": self.jewels(self.LOGS.replace("    reason: Trilha de auditoria.\n", ""))})
+        self.assertEqual(r.status_code, 422)
+        self.assertTrue(any("reason" in e for e in r.json()["detail"]["errors"]), r.json())
+        self.assertEqual(tree_hash(self.tmp / "proposals"), before)
 
     def test_stale_base_is_refused(self):
         first = self.save({"ontology.yaml": self.with_attribute()}).json()["id"]

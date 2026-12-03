@@ -1,0 +1,121 @@
+# Triage pattern: a credential, before the attack type is known
+#
+# Not an ATT&CK technique. The first look at an access key, service account key or
+# client secret that appeared in an alert (a leak, a use from an odd place): the
+# identity it authenticates as, and from there what TRIAGEM-IDENTIDADE asks. The
+# hops "identity" and "resource" follow the names of the other triage patterns.
+#
+# The hop fields are described in T1078.004.yaml.
+
+technique: TRIAGEM-CREDENCIAL
+name: Triagem de uma credencial
+scenario: Uma credencial (chave de acesso, chave de service account, segredo) apareceu num alerta e o tipo de ataque ainda não foi identificado.
+start_type: Credential
+accepted_observables:
+  - credential_id_or_name
+hops:
+  # --- Who it is ----------------------------------------------------------
+  - id: identity
+    starts_from: start
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    question: Como qual identidade a credencial autentica?
+  - id: scope
+    starts_from: identity
+    from: Identity
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto está essa identidade?
+  - id: hierarchy
+    starts_from: scope
+    from: Scope
+    relationship: CHILD_OF
+    to: Scope
+    max_depth: 5
+    question: Qual a cadeia de escopos acima?
+  # --- Who else uses the identity -------------------------------------------
+  - id: resource
+    starts_from: identity
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    direction: reverse
+    question: Quais recursos agem com essa mesma identidade?
+  - id: business_unit
+    starts_from: resource
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio são esses recursos? (A ontologia não liga a identidade direto a uma unidade.)
+  - id: owner
+    starts_from: resource
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem responde por esses recursos?
+  - id: credentials
+    starts_from: identity
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    direction: reverse
+    question: Que credenciais autenticam como essa identidade (esta inclusive)?
+  # --- What it can do -----------------------------------------------------
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que quem tem esta credencial consegue alcançar?
+  - id: reach_scope
+    starts_from: reach
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas ou projetos está o que ela alcança?
+facts:
+  # Incidents: with the credential, its identity and what it reaches.
+  - id: credential_incidents
+    target: start
+    from: Incident
+    relationship: INVOLVES
+    to: Credential
+  - id: identity_incidents
+    target: identity
+    from: Incident
+    relationship: INVOLVES
+    to: Identity
+  - id: reach_incidents
+    target: reach
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  # Findings: on what it reaches and on the resources that share the identity.
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: resource_findings
+    target: resource
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - Chamadas de API feitas com a credencial no período, de quais origens, IPs e agentes.
+  - Quando a credencial foi criada, girada ou usada pela última vez.
+  - Se a identidade fez trocas de identidade ou acessos incomuns no período.
+expected_output:
+  - Como qual identidade a credencial autentica, onde ela está e de quem é.
+  - O que a credencial alcança, em quais contas, e os incidentes e achados em volta.
+  - Uma hipótese de técnica, para seguir com o padrão do ATT&CK correspondente (T1078.004 para contas de cloud).

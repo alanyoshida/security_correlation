@@ -59,6 +59,24 @@ $defs:
           key:
             description: Key of the entity it is compared with.
             type: string
+      scope:
+        description: >-
+          Account or project the entity must be located in (LOCATED_IN), read from the document. When the
+          document has this field, only the candidates in a scope whose key matches its value count; a single
+          candidate in another scope is left pending as out_of_scope. Without the field, nothing changes.
+        type: object
+        additionalProperties: false
+        required: [field, value, key]
+        properties:
+          field:
+            description: Raw field that holds the account or project, with dots for nesting.
+            type: string
+          value:
+            description: Normalization of the raw value (see ontology/normalizations.py).
+            type: string
+          key:
+            description: Key of the scope it is compared with.
+            type: string
       proposal:
         description: Discovery proposal that added this entity, or null.
         type: [string, 'null']

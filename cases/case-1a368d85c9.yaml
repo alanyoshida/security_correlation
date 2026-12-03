@@ -1,0 +1,45 @@
+id: case-1a368d85c9
+title: Saída de dados pelo IP do cenário
+question: Em 2026-11-20T03:12:00Z o endereço 10.20.3.17 da vpc-pagamentos-prod enviou um volume incomum para fora.
+  Para onde, e quais dados poderiam ter saído?
+pattern: T1048
+observable: 10.20.3.17
+at: '2026-11-20T03:12:00Z'
+network: vpc-pagamentos-prod
+scope: null
+expected:
+  hops:
+    resource:
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    business_unit:
+    - bu:pagamentos
+    owner:
+    - time-pagamentos@exemplo.test
+    destinations:
+    - external:203.0.113.50
+    identity:
+    - arn:aws:iam::222222222201:role/api-checkout-role
+    assumable_identities:
+    - arn:aws:iam::222222222201:role/conciliacao-cross-role
+    reach:
+    - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+    - arn:aws:s3:::comprovantes-pagamentos
+    - arn:aws:s3:::logs-centralizados
+    crown_jewels:
+    - crown-jewel:dados-de-cartao
+  facts:
+    flows:
+    - flow-0001
+    - flow-0002
+    - flow-0003
+    - flow-0004
+    previous_incidents:
+    - INC-SYNT-0001
+    reach_findings:
+    - ACH-SYNT-00005
+    - ACH-SYNT-00006
+    - ACH-SYNT-00007
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T10:28:50Z'

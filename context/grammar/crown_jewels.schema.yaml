@@ -1,0 +1,59 @@
+# Grammar of the crown jewel declarations (ontology/crown_jewels.yaml).
+# What the organization most needs to protect, declared and reviewed by people; the load
+# turns each declaration into a CrownJewel node and DESIGNATES edges to its resources.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://example.org/security/grammar/crown_jewels.schema.yaml
+title: Crown jewel declarations
+type: object
+additionalProperties: false
+required: [crown_jewels]
+properties:
+  crown_jewels:
+    description: The declarations. Each one may designate several resources.
+    type: array
+    items: {$ref: '#/$defs/crown_jewel'}
+$defs:
+  level:
+    description: high, medium or low.
+    enum: [high, medium, low]
+  crown_jewel:
+    type: object
+    additionalProperties: false
+    required: [id, name, reason, impact, designates]
+    properties:
+      id:
+        description: Short ID of the declaration, lower case with dashes; the node ID is crown-jewel:<id>.
+        type: string
+        pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+        maxLength: 64
+      name: {description: Name for people., type: string, minLength: 1}
+      reason: {description: Why it matters (data held, regulation, business impact)., type: string, minLength: 1}
+      owner: {description: Person or team accountable for it., type: string}
+      impact:
+        description: How much its loss hurts; at least one of the three.
+        type: object
+        additionalProperties: false
+        minProperties: 1
+        properties:
+          confidentiality: {$ref: '#/$defs/level'}
+          integrity: {$ref: '#/$defs/level'}
+          availability: {$ref: '#/$defs/level'}
+      designates:
+        description: The resources that hold it, by ID or by name inside a scope.
+        type: array
+        minItems: 1
+        items: {$ref: '#/$defs/target'}
+  target:
+    description: A resource by its ID, or by its name and the name or ID of its scope.
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required: [id]
+        properties:
+          id: {description: Provider ID of the resource., type: string, minLength: 1, maxLength: 500}
+      - type: object
+        additionalProperties: false
+        required: [name, scope]
+        properties:
+          name: {description: Resource name., type: string, minLength: 1, maxLength: 300}
+          scope: {description: Name or ID of the scope it is located in., type: string, minLength: 1, maxLength: 500}

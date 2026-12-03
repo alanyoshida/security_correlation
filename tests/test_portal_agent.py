@@ -137,6 +137,86 @@ class Loop(unittest.TestCase):
         self.assertIsNone(result["answer"])
 
 
+class Delivery(unittest.TestCase):
+    """The loop with a delivery tool (triage-and-pattern-assistant 1.1 and 1.2)."""
+    FINISH = {"name": "deliver", "description": "d", "strict": True,
+              "input_schema": {"type": "object", "additionalProperties": False, "required": ["x"],
+                               "properties": {"x": {"type": "string"}}}}
+
+    def run_with(self, script):
+        tools = [{**agent.spec("traverse"), "strict": True}, self.FINISH]
+        client, box = FakeClient(script), FakeToolbox()
+        r = agent.run_agent("q", box, client, system="S", tools=tools, finish="deliver")
+        return r, client, box
+
+    def test_delivery_ends_the_run(self):
+        r, client, box = self.run_with([
+            response("tool_use", tool("traverse", "a", pattern="T1071", start=["x"], at=None)),
+            response("tool_use", text("Pronto."), tool("deliver", "b", x="feito")),
+            response("end_turn", text("nunca chega"))])
+        self.assertEqual((r["stop"], r["delivery"], r["answer"]), ("delivered", {"x": "feito"}, "Pronto."))
+        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(client.requests[0]["system"], "S")
+        self.assertEqual([t["name"] for t in client.requests[0]["tools"]], ["traverse", "deliver"])
+        self.assertNotIn("deliver", [name for name, _, _ in box.calls])
+
+    def test_end_turn_without_delivery_is_incomplete(self):
+        r, _, _ = self.run_with([response("end_turn", text("Acho que é T1071."))])
+        self.assertEqual((r["stop"], r["delivery"], r["answer"]), ("end_turn", None, "Acho que é T1071."))
+
+    def test_tool_outside_the_run_is_refused(self):
+        r, _, box = self.run_with([
+            response("tool_use", tool("search_facts", "a", pattern="T1071", traversal_id="tr-1")),
+            response("tool_use", tool("deliver", "b", x="y"))])
+        self.assertTrue(r["tool_calls"][0]["is_error"])
+        self.assertEqual(box.calls, [])
+
+    def test_case_agent_has_no_delivery(self):
+        result, _, _ = Loop().run_script()
+        self.assertIsNone(result["delivery"])
+
+
+class PauseAndResume(unittest.TestCase):
+    """The loop stops to ask the person and resumes where it was (investigation-agent 1.1 and 1.2)."""
+    ASK = {"name": "ask_user", "description": "a", "strict": True,
+           "input_schema": {"type": "object", "additionalProperties": False, "required": ["question"],
+                            "properties": {"question": {"type": "string"}}}}
+
+    def tools(self):
+        return [{**agent.spec("traverse"), "strict": True}, self.ASK, Delivery.FINISH]
+
+    def test_pause_keeps_the_other_results_and_resume_delivers(self):
+        client, box = FakeClient([
+            response("tool_use", text("Preciso saber a rede."),
+                     tool("traverse", "a", pattern="T1071", start=["x"], at=None),
+                     tool("ask_user", "q", question="Qual rede?"))]), FakeToolbox()
+        first = agent.run_agent("o que é o IP?", box, client, system="S", tools=self.tools(), finish="deliver",
+                                pause="ask_user")
+        self.assertEqual((first["stop"], first["answer"]), ("waiting", "Preciso saber a rede."))
+        pending = first["pending"]
+        self.assertEqual((pending["tool_use_id"], pending["input"]), ("q", {"question": "Qual rede?"}))
+        self.assertEqual([r["tool_use_id"] for r in pending["results"]], ["a"])
+        self.assertEqual(first["messages"][-1]["role"], "assistant")
+        json.dumps(first["messages"])  # plain dicts, ready to be stored
+
+        resumed = first["messages"] + [{"role": "user", "content": pending["results"] + [
+            {"type": "tool_result", "tool_use_id": "q", "content": "vpc-pagamentos-prod"}]}]
+        client2 = FakeClient([response("tool_use", tool("deliver", "d", x="api-checkout"))])
+        second = agent.run_agent(None, box, client2, system="S", tools=self.tools(), finish="deliver",
+                                 pause="ask_user", messages=resumed)
+        self.assertEqual((second["stop"], second["delivery"]), ("delivered", {"x": "api-checkout"}))
+        sent = client2.requests[0]["messages"]
+        self.assertEqual(sent[-1]["content"][-1]["content"], "vpc-pagamentos-prod")
+        self.assertEqual(len(sent), 3)
+
+    def test_question_and_delivery_in_the_same_round(self):
+        client = FakeClient([response("tool_use", tool("ask_user", "q", question="?"), tool("deliver", "d", x="y"))])
+        r = agent.run_agent("q", FakeToolbox(), client, system="S", tools=self.tools(), finish="deliver",
+                            pause="ask_user")
+        self.assertEqual((r["stop"], r["pending"]), ("delivered", None))
+        self.assertEqual({c["tool_use_id"] for c in r["messages"][-1]["content"]}, {"q", "d"})
+
+
 class Switch(unittest.TestCase):
     def client(self, enabled):
         keys = Keys()

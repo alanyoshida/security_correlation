@@ -1,0 +1,60 @@
+id: case-b470aa7d9f
+title: Conexão interna a partir do api-checkout
+question: Em 2026-11-20T03:12:00Z o api-checkout de produção abriu conexões para outros recursos internos. Com quem
+  ele falou e o que esses vizinhos alcançam?
+pattern: T1021
+observable: api-checkout
+at: '2026-11-20T03:12:00Z'
+network: null
+scope: pagamentos-prod
+expected:
+  hops:
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    business_unit:
+    - bu:pagamentos
+    owner:
+    - time-pagamentos@exemplo.test
+    peers:
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-antifraude
+    peer_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    peer_owner:
+    - time-pagamentos@exemplo.test
+    peer_image:
+    - sha256:128023dca711d589fc7c8866925ebb3fc83c98a7b3b17596f1a20b27d2793231
+    peer_repository:
+    - https://github.com/org-sintetica/api-antifraude
+    peer_identity:
+    - arn:aws:iam::222222222201:role/api-antifraude-role
+    peer_reach:
+    - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+    peer_crown_jewels:
+    - crown-jewel:dados-de-cartao
+  facts:
+    flows:
+    - flow-0001
+    - flow-0002
+    - flow-0003
+    - flow-0004
+    peer_findings:
+    - ACH-SYNT-00037
+    - ACH-SYNT-00080
+    - ACH-SYNT-00108
+    peer_image_findings:
+    - ACH-SYNT-00013
+    - ACH-SYNT-00028
+    - ACH-SYNT-00029
+    - ACH-SYNT-00072
+    - ACH-SYNT-00076
+    - ACH-SYNT-00077
+    - ACH-SYNT-00129
+    peer_repository_findings:
+    - ACH-SYNT-00010
+    - ACH-SYNT-00045
+    - ACH-SYNT-00110
+    - ACH-SYNT-00125
+    - ACH-SYNT-00142
+    peer_incidents: []
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T10:28:50Z'

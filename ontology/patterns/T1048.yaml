@@ -1,0 +1,105 @@
+# Investigation pattern: exfiltration over an alternative protocol
+#
+# Starts from an IP and a time (a volume alert from the flows) and answers which resource held the IP,
+# which external destinations it talked to in the day ending at the alert, and what data its identity
+# reaches: what may have left. The flows themselves, with bytes and ports, come as facts.
+#
+# The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
+# (openspec/changes/archive/2026-12-02-attack-covered-patterns).
+
+technique: T1048
+name: Exfiltração por protocolo alternativo
+scenario: Um endereço interno enviou um volume incomum de dados para fora.
+start_type: NetworkAddress
+accepted_observables:
+  - ip_with_time
+  - network_or_alert_scope
+hops:
+  - id: resource
+    starts_from: start
+    from: Resource
+    relationship: HAS_ADDRESS
+    to: NetworkAddress
+    direction: reverse
+    question: Qual recurso tinha este endereço naquele horário?
+  - id: scope
+    starts_from: resource
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto ele está?
+  - id: business_unit
+    starts_from: resource
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: resource
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  # --- Where the data went --------------------------------------------------------------------
+  - id: destinations
+    starts_from: resource
+    from: Resource
+    relationship: CONNECTS_TO
+    to: ExternalEndpoint
+    observed_within: P1D
+    question: Com quais destinos fora das redes conhecidas ele falou no último dia?
+  # --- What may have left ---------------------------------------------------------------------
+  - id: identity
+    starts_from: resource
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade o recurso age?
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que essas identidades alcançam?
+  - id: crown_jewels
+    starts_from: reach
+    from: CrownJewel
+    relationship: DESIGNATES
+    to: Resource
+    direction: reverse
+    question: Algum desses recursos guarda um pote de ouro?
+facts:
+  - id: flows
+    target: resource
+    from: NetworkFlow
+    relationship: FLOWS_FROM
+    to: Resource
+  - id: previous_incidents
+    target: resource
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - Volume por destino e por porta na janela do alerta, comparado com os dias anteriores.
+  - Leituras nos recursos de dados alcançados pouco antes da saída.
+  - Outros recursos internos que falaram com os mesmos destinos.
+expected_output:
+  - Qual recurso enviou, para quais destinos, por qual porta e quanto.
+  - "Quais dados poderiam ter saído: o alcance da identidade e os potes de ouro."
+  - "Contenção: bloquear os destinos e isolar o recurso."
+  - Achados dos dados alcançados que agravam o vazamento (bucket público, banco sem criptografia).
+  - Incidentes anteriores do recurso.

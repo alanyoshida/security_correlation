@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from cogl import language, model
+from cogl import checks, language, model
 
 DATA = Path(__file__).resolve().parent / "data"
 FULL = (DATA / "full_ontology.yaml").read_text(encoding="utf-8")
@@ -129,6 +129,34 @@ class Shape(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("present: unknown key", found[0])
         self.assertIn("equals_string", found[0])
+
+
+class ObservationWindow(unittest.TestCase):
+    PATTERN = {"technique": "X", "name": "x", "scenario": "x", "start_type": "Resource", "accepted_observables": ["x"],
+               "hops": [{"id": "peer", "starts_from": "start", "from": "Resource", "relationship": "CONNECTS_TO",
+                         "to": "Resource"}]}
+
+    def shape(self, window):
+        data = copy.deepcopy(self.PATTERN)
+        data["hops"][0]["observed_within"] = window
+        return [str(e) for e in language.check_shape(data, "pattern")]
+
+    def test_durations_accepted_and_refused(self):
+        for good in ("P30D", "PT12H", "PT30M", "P1DT6H30M"):
+            with self.subTest(good=good):
+                self.assertEqual(self.shape(good), [])
+        for bad in ("30 dias", "P", "PT", "P1D2H", "P1W", "30"):
+            with self.subTest(bad=bad):
+                found = self.shape(bad)
+                self.assertEqual(len(found), 1)
+                self.assertIn("is not a duration", found[0])
+
+    def test_duration_value(self):
+        from datetime import timedelta
+        self.assertEqual(checks.duration("P30D"), timedelta(days=30))
+        self.assertEqual(checks.duration("P1DT6H30M"), timedelta(days=1, hours=6, minutes=30))
+        with self.assertRaises(ValueError):
+            checks.duration("30 dias")
 
 
 class Meaning(unittest.TestCase):

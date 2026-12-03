@@ -85,9 +85,15 @@ class Facts:
         self.queries += 1
         return self.call("POST", f"{index}/_search", body)
 
+    BULK_BYTES = 10 * 2**20  # one _bulk request at most; Elasticsearch refuses bodies over 100 MB
+
     def bulk_write(self, index, documents, id_field, skip_fields=()):
-        """id_field: dotted path to the ID, or a function that receives the document."""
-        lines = []
+        """id_field: dotted path to the ID, or a function that receives the document.
+
+        Sends in requests of up to BULK_BYTES; only the last one asks for a refresh, so the
+        documents are searchable when this returns.
+        """
+        chunks, lines, size = [], [], 0
         for doc in documents:
             if callable(id_field):
                 id_ = id_field(doc)
@@ -96,11 +102,20 @@ class Facts:
                 for part in id_field.split("."):
                     id_ = id_[part]
             body = {k: v for k, v in doc.items() if k not in skip_fields}
-            lines.append(json.dumps({"index": {"_index": index, "_id": id_}}))
-            lines.append(json.dumps(body, ensure_ascii=False))
-        body = ("\n".join(lines) + "\n").encode("utf-8")
-        response = self.call("POST", "_bulk?refresh=true", body, content_type="application/x-ndjson")
-        if response.get("errors"):
-            first = next(i for i in response["items"] if i["index"].get("error"))
-            raise StoreError(f"bulk into {index}: {first['index']['error']}")
+            pair = json.dumps({"index": {"_index": index, "_id": id_}}) + "\n" + json.dumps(body, ensure_ascii=False)
+            pair_size = len(pair.encode("utf-8")) + 1
+            if lines and size + pair_size > self.BULK_BYTES:
+                chunks.append(lines)
+                lines, size = [], 0
+            lines.append(pair)
+            size += pair_size
+        if lines or not chunks:
+            chunks.append(lines)
+        for n, chunk in enumerate(chunks):
+            body = ("\n".join(chunk) + "\n").encode("utf-8")
+            refresh = "true" if n == len(chunks) - 1 else "false"
+            response = self.call("POST", f"_bulk?refresh={refresh}", body, content_type="application/x-ndjson")
+            if response.get("errors"):
+                first = next(i for i in response["items"] if i["index"].get("error"))
+                raise StoreError(f"bulk into {index}: {first['index']['error']}")
         return len(documents)

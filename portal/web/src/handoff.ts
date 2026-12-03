@@ -1,0 +1,17 @@
+// Hands data from one screen to the next (the app routes by hash, so screens share no state).
+// The value lives in sessionStorage until the next screen takes it, once.
+
+export type TraversalHandoff = { technique: string; value: string; at: string; network: string; scope: string; note?: string };
+export type DraftHandoff = { run: string; path: string; text: string; technique: string; status: string | null };
+
+export function handOff(key: "traversal" | "draft", value: TraversalHandoff | DraftHandoff, screen: string) {
+  sessionStorage.setItem(`handoff:${key}`, JSON.stringify(value));
+  window.location.hash = screen;
+}
+
+export function take<T>(key: "traversal" | "draft"): T | null {
+  const raw = sessionStorage.getItem(`handoff:${key}`);
+  if (!raw) return null;
+  sessionStorage.removeItem(`handoff:${key}`);
+  try { return JSON.parse(raw) as T; } catch { return null; }
+}

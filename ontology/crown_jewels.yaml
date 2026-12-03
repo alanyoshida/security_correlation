@@ -1,0 +1,21 @@
+# Crown jewels: what the organization most needs to protect.
+#
+# Declared and reviewed by people; this file changes only through an edit proposal
+# (portal editor), with trial, test cases and approval, like the patterns. The load
+# turns each declaration into a CrownJewel node (crown-jewel:<id>) and DESIGNATES
+# edges to its resources; the attack paths end at these resources.
+#
+# A resource is named by its provider ID, or by its name and the scope it is in.
+# Grammar: context/grammar/crown_jewels.schema.yaml
+
+crown_jewels:
+  - id: dados-de-cartao
+    name: Dados de cartão
+    reason: >
+      Dados de titulares de cartão e comprovantes de pagamento, sob o PCI-DSS.
+      Um vazamento obriga a notificar a bandeira e os clientes.
+    owner: time-pagamentos@exemplo.test
+    impact: {confidentiality: high, integrity: high, availability: medium}
+    designates:
+      - {name: db-pagamentos, scope: pagamentos-prod}
+      - {id: "arn:aws:s3:::comprovantes-pagamentos"}

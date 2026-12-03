@@ -1,7 +1,9 @@
 // Ontologia: types and hierarchy, relationships, patterns, version history and the defects of the graph.
+import { Shown } from "../components/Shown";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api";
 import { Failure } from "../components/TrialPicker";
+import { ComputedNote } from "../components/Computed";
 
 type T = { name: string; parent: string | null; abstract: boolean; mixin: boolean; storage: string | null; description: string | null; children: string[]; attributes: Record<string, any> };
 
@@ -21,10 +23,17 @@ export function OntologyScreen() {
   const [history, setHistory] = useState<any>(null);
   const [defects, setDefects] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const loadDefects = () => api("/api/ontology/defects").then(setDefects).catch((e) => setError(errorText(e)));
   useEffect(() => {
     Promise.all([api("/api/ontology"), api("/api/ontology/history"), api("/api/ontology/defects")])
       .then(([a, b, c]) => { setO(a); setHistory(b); setDefects(c); }).catch((e) => setError(errorText(e)));
   }, []);
+  // While the defects are first being computed (or recomputed), ask again every few seconds.
+  useEffect(() => {
+    if (!defects?.computed?.running) return;
+    const t = window.setTimeout(() => void loadDefects(), 3000);
+    return () => window.clearTimeout(t);
+  }, [defects]);
   if (error) return <Failure error={error} />;
   if (!o) return <p className="muted">Carregando a ontologia…</p>;
   const types = new Map<string, T>(o.types.map((t: T) => [t.name, t]));
@@ -39,7 +48,9 @@ export function OntologyScreen() {
             {history.versions.map((v: any) => <tr key={v.version + v.proposal}><td>{v.version}</td><td>{v.proposal}<div className="small muted">{v.summary}</div></td><td>{v.approved_by}</td><td className="small">{v.at}</td><td><code>{v.commit?.slice(0, 10)}</code></td></tr>)}
           </tbody></table></div>
           <h2>Defeitos do grafo</h2>
-          <p className="small">{defects.nodes} nós e {defects.edges} arestas conferidos: {defects.defects.length === 0 ? <span className="badge good">nenhum defeito</span> : Object.entries(defects.summary).map(([k, n]) => <span key={k} className="badge bad">{k}: {String(n)} </span>)}</p>
+          <ComputedNote status={defects.computed} onDone={() => void loadDefects()} />
+          {!defects.computed.pending && <p className="small">{defects.nodes} nós e {defects.edges} arestas conferidos: {defects.defects.length === 0 ? <span className="badge good">nenhum defeito</span> : Object.entries(defects.summary).map(([k, n]) => <span key={k} className="badge bad">{k}: {String(n)} </span>)}</p>}
+          {defects.defects.length > 50 && <p><Shown shown={50} total={defects.defects.length} noun="defeitos" hint="a contagem por classe acima é completa" /></p>}
           {defects.defects.slice(0, 50).map((d: any, i: number) => <div key={i} className="small"><code>{d.class}</code> {d.element}: {d.message}</div>)}
         </section>
       </div>

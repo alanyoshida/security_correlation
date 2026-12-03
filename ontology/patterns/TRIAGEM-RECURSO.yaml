@@ -1,0 +1,209 @@
+# Triage pattern: a cloud resource, before the attack type is known
+#
+# Not an ATT&CK technique. The same first look as TRIAGEM-IP, for when the alert
+# names the resource itself (its ID or its name) instead of an address: where it
+# is, whose it is, what runs there, what it can reach, and every fact about it.
+# The fact groups with target: start are about the resource the search started from.
+#
+# The hop fields are described in T1078.004.yaml.
+
+technique: TRIAGEM-RECURSO
+name: Triagem de um recurso
+scenario: Um recurso da cloud apareceu num alerta e o tipo de ataque ainda não foi identificado.
+start_type: Resource
+accepted_observables:
+  - resource_id_or_name
+  - alert_scope
+hops:
+  # --- Where it is and whose it is ----------------------------------------
+  - id: scope
+    starts_from: start
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto, de qual cloud e de qual ambiente?
+  - id: hierarchy
+    starts_from: scope
+    from: Scope
+    relationship: CHILD_OF
+    to: Scope
+    max_depth: 5
+    question: Qual a cadeia de escopos acima?
+  - id: business_unit
+    starts_from: start
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: start
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  - id: service
+    starts_from: start
+    from: Resource
+    relationship: PART_OF
+    to: Service
+    question: De qual serviço lógico o recurso faz parte?
+  - id: addresses
+    starts_from: start
+    from: Resource
+    relationship: HAS_ADDRESS
+    to: NetworkAddress
+    question: Quais endereços o recurso tinha naquele horário?
+  # --- What runs there ----------------------------------------------------
+  - id: cluster
+    starts_from: start
+    from: Workload
+    relationship: RUNS_ON
+    to: Cluster
+    question: Se for um workload, em qual cluster roda?
+  - id: image
+    starts_from: start
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    question: Qual imagem está em execução?
+  - id: repository
+    starts_from: image
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    question: De qual repositório vem o código?
+  # --- What it can do -----------------------------------------------------
+  - id: identity
+    starts_from: start
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Com qual identidade o recurso age?
+  - id: credentials
+    starts_from: identity
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    direction: reverse
+    question: Que credenciais existem para essa identidade?
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que um atacante neste recurso consegue alcançar?
+  - id: reach_scope
+    starts_from: reach
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas ou projetos está o que ele alcança?
+  # --- Who can reach it ---------------------------------------------------
+  - id: accessed_by
+    starts_from: start
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    direction: reverse
+    question: Quais identidades conseguem chegar a este recurso?
+  # --- Who it talked to (flows) --------------------------------------------
+  - id: external_connections
+    starts_from: start
+    from: Resource
+    relationship: CONNECTS_TO
+    to: ExternalEndpoint
+    question: Com quais destinos fora das redes conhecidas o recurso estava falando naquele horário?
+  - id: internal_connections
+    starts_from: start
+    from: Resource
+    relationship: CONNECTS_TO
+    to: Resource
+    question: Com quais recursos internos o recurso estava falando naquele horário?
+facts:
+  # Findings: on the resource, on its code and on what it reaches.
+  - id: resource_findings
+    target: start
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: image_findings
+    target: image
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: repository_findings
+    target: repository
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  # Risks: of the resource, of its service and of its business unit.
+  - id: resource_risks
+    target: start
+    from: Risk
+    relationship: REFERS_TO
+    to: Resource
+  - id: service_risks
+    target: service
+    from: Risk
+    relationship: REFERS_TO
+    to: Service
+  - id: business_unit_risks
+    target: business_unit
+    from: Risk
+    relationship: REFERS_TO
+    to: BusinessUnit
+  # Incidents: anything already seen with the resource, its addresses, its identity or what it reaches.
+  - id: previous_incidents
+    target: start
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  - id: address_incidents
+    target: addresses
+    from: Incident
+    relationship: INVOLVES
+    to: NetworkAddress
+  - id: identity_incidents
+    target: identity
+    from: Incident
+    relationship: INVOLVES
+    to: Identity
+  - id: credential_incidents
+    target: credentials
+    from: Incident
+    relationship: INVOLVES
+    to: Credential
+  - id: reach_incidents
+    target: reach
+    from: Incident
+    relationship: INVOLVES
+    to: Resource
+  # Flows: every flow from the resource (the hops above keep only the connections in force then).
+  - id: flows
+    target: start
+    from: NetworkFlow
+    relationship: FLOWS_FROM
+    to: Resource
+activity:
+  - Que chamadas de API, conexões e processos o recurso teve no período do alerta.
+  - Se a identidade do recurso ou as credenciais dela foram usadas fora dele.
+  - Quem acessou o recurso no período, pelas identidades que chegam a ele.
+expected_output:
+  - Qual recurso é, de quem é, onde está e que código roda.
+  - O que ele consegue alcançar pela identidade, e quem consegue chegar a ele.
+  - Os achados, riscos e incidentes já conhecidos em volta dele.
+  - Uma hipótese de técnica, para seguir com o padrão do ATT&CK correspondente.

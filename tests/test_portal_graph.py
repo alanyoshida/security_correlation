@@ -197,6 +197,18 @@ class Endpoints(unittest.TestCase):
         self.assertIn("T1071", [p["technique"] for p in r["patterns"]])
 
     def test_defects_match_context_verify(self):
+        # The defects come from the background computation (background-computations); in memory here, so the
+        # test does not read nor write the results of the real portal.
+        from context import computations
+        from discovery.workspace import Workspace
+        from portal.api.computations import Watcher
+        from portal.api.jobs import Jobs, MemoryJobStore
+        jobs = Jobs(MemoryJobStore())
+        self.app.state.computations = Watcher(jobs, Workspace(), Graph, Facts, computations.MemoryResults(),
+                                              computations.MemoryMarks(), interval=0)
+        pending = self.get("/api/ontology/defects").json()
+        self.assertTrue(pending["computed"]["pending"])
+        jobs.wait(pending["computed"]["running"], 60)
         r = self.get("/api/ontology/defects").json()
         expected = verify(validate.load_model(), *read_graph(Graph().cypher))
         self.assertEqual(len(r["defects"]), len(expected))

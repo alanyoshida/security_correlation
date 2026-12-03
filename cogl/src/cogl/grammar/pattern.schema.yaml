@@ -9,8 +9,13 @@ additionalProperties: false
 required: [technique, name, start_type, hops]
 properties:
   technique:
-    description: MITRE ATT&CK technique ID, the same as the file name.
+    description: >-
+      ID of the pattern, the same as the file name. An ATT&CK technique (T1071, T1078.004)
+      or a local ID for what ATT&CK does not cover, such as a triage before the attack is
+      known (TRIAGEM-IP). Uppercase letters and digits, groups joined by "." or "-".
     type: string
+    pattern: '^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$'
+    maxLength: 64
   name:
     description: Name of the technique.
     type: string
@@ -76,6 +81,14 @@ $defs:
         description: Maximum depth when the relationship repeats.
         type: integer
         minimum: 1
+      observed_within:
+        description: >-
+          Observation window, as an ISO 8601 duration in days, hours and minutes (P30D, PT12H).
+          The edge counts when it was seen in the window that ends at the asked time
+          (since at or before that time, until after its start), not only when it is in force
+          at that exact time. For relationships that record observations, such as CONNECTS_TO.
+        type: string
+        pattern: '^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?)?$'
       question:
         description: The question the hop answers, in words.
         type: string

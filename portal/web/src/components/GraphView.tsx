@@ -1,10 +1,33 @@
 // Graph component shared by the neighbourhood, the traversal and the Cypher result (design P9).
 // Final edges are solid; edges under trial are dashed and coloured; highlighted nodes are the current hop.
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export type GNode = { id: string; type?: string | null; name?: string | null; props?: Record<string, unknown> };
-export type GEdge = { id?: string; from: string; to: string; relationship: string; in_trial?: boolean; [k: string]: unknown };
+export type GNode = { id: string; type?: string | null; name?: string | null; props?: Record<string, unknown>;
+  fact?: boolean; severity?: string | null; state?: string | null };
+export type GEdge = { id?: string; from: string; to: string; relationship: string; in_trial?: boolean; fact?: boolean; [k: string]: unknown };
+
+// Facts (findings, incidents, risks) live in Elasticsearch: diamonds coloured by severity, dashed edges.
+const SEVERITY_COLORS: Record<string, string> = { critical: "#b91c1c", high: "#ea580c", medium: "#ca8a04", low: "#65a30d" };
+const FACT_COLOR = "#7c2d12";
+
+const MIN_ZOOM = 0.05, MAX_ZOOM = 3;
+// Fitting a small graph would blow it up to MAX_ZOOM; the automatic fit stops here (the person can still zoom in).
+const FIT_ZOOM = 1.2;
+
+function fit(c: Core) {
+  c.fit(undefined, 20);
+  if (c.zoom() > FIT_ZOOM) { c.zoom(FIT_ZOOM); c.center(); }
+}
+// The zoom bar is logarithmic: each step of the bar multiplies the zoom by the same factor.
+const toBar = (z: number) => Math.round(100 * Math.log(z / MIN_ZOOM) / Math.log(MAX_ZOOM / MIN_ZOOM));
+const fromBar = (v: number) => MIN_ZOOM * Math.pow(MAX_ZOOM / MIN_ZOOM, v / 100);
+// How each layout spreads the nodes: breadthfirst (the traversal, one level per hop) kept compact; cose with
+// long edges and strong repulsion, so that a node with many neighbours leaves room for the edge labels.
+const LAYOUTS = {
+  cose: { name: "cose", idealEdgeLength: () => 110, nodeRepulsion: () => 60000, numIter: 2000 },
+  breadthfirst: { name: "breadthfirst", directed: true, spacingFactor: 0.85, avoidOverlap: true },
+};
 
 const TYPE_COLORS: Record<string, string> = {
   Workload: "#0f766e", VirtualMachine: "#0f766e", Function: "#0f766e", Cluster: "#155e75", Image: "#6d28d9",
@@ -24,28 +47,38 @@ export function GraphView(props: {
   const cy = useRef<Core | null>(null);
   const handlers = useRef(props);
   handlers.current = props;
+  const [bar, setBar] = useState(50);
 
   useEffect(() => {
     const fg = css("--fg"), muted = css("--muted"), trial = css("--trial"), accent = css("--accent");
+    const bg = css("--bg"), line = css("--line");
     cy.current = cytoscape({
       container: box.current!,
-      wheelSensitivity: 0.3,
-      maxZoom: 1.6,
-      minZoom: 0.2,
+      maxZoom: MAX_ZOOM,
+      minZoom: MIN_ZOOM,
       style: [
         { selector: "node", style: { label: "data(label)", "font-size": 10, color: fg, "text-valign": "bottom",
           "text-margin-y": 4, "background-color": "data(color)", width: 22, height: 22, "text-wrap": "ellipsis",
           "text-max-width": "140px" } },
         { selector: "node.hl", style: { "border-width": 4, "border-color": accent, width: 30, height: 30 } },
+        { selector: "node.fact", style: { shape: "diamond", width: 20, height: 20 } },
         { selector: "edge", style: { width: 1.5, "line-color": muted, "target-arrow-color": muted,
-          "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 8,
-          color: muted, "text-rotation": "autorotate" } },
+          "target-arrow-shape": "triangle", "curve-style": "bezier", label: "data(label)", "font-size": 9,
+          color: fg, "text-rotation": "autorotate",
+          // The label sits on a patch of the graph background, so the lines that cross it do not hide it;
+          // below a legible size on screen it is not drawn at all.
+          "text-background-color": bg, "text-background-opacity": 0.9, "text-background-padding": "2px",
+          "text-background-shape": "roundrectangle", "text-border-color": line, "text-border-width": 1,
+          "text-border-opacity": 1, "min-zoomed-font-size": 7 } },
+        { selector: "edge.fact", style: { "line-style": "dashed", width: 1.2 } },
         { selector: "edge.trial", style: { "line-style": "dashed", "line-color": trial, "target-arrow-color": trial,
           color: trial, width: 2.5 } },
       ],
     });
+    if (import.meta.env.DEV) ((window as any).__cyGraphs ??= []).push(cy.current); // for the UI tests only
     cy.current.on("tap", "node", (e) => handlers.current.onNode?.(e.target.data("raw")));
     cy.current.on("tap", "edge", (e) => handlers.current.onEdge?.(e.target.data("raw")));
+    cy.current.on("zoom", () => setBar(toBar(cy.current!.zoom())));
     return () => cy.current?.destroy();
   }, []);
 
@@ -53,18 +86,39 @@ export function GraphView(props: {
     const c = cy.current!;
     const ids = new Set(props.nodes.map((n) => n.id));
     const elements: ElementDefinition[] = [
-      ...props.nodes.map((n) => ({ group: "nodes" as const, data: { id: n.id, label: n.name || n.id, raw: n,
-        color: TYPE_COLORS[n.type ?? ""] ?? "#64748b" }, classes: props.highlight?.includes(n.id) ? "hl" : "" })),
+      ...props.nodes.map((n) => ({ group: "nodes" as const, data: { id: n.id, label: n.fact ? n.id : n.name || n.id, raw: n,
+        color: n.fact ? SEVERITY_COLORS[n.severity ?? ""] ?? FACT_COLOR : TYPE_COLORS[n.type ?? ""] ?? "#64748b" },
+        classes: [props.highlight?.includes(n.id) ? "hl" : "", n.fact ? "fact" : ""].join(" ").trim() })),
       ...props.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e, i) => ({ group: "edges" as const,
         data: { id: e.id ?? `${e.from}|${e.relationship}|${e.to}|${i}`, source: e.from, target: e.to,
-          label: e.relationship, raw: e }, classes: e.in_trial ? "trial" : "" })),
+          label: e.relationship, raw: e }, classes: [e.in_trial ? "trial" : "", e.fact ? "fact" : ""].join(" ").trim() })),
     ];
     c.elements().remove();
     c.add(elements);
-    c.layout({ name: props.layout ?? "cose", animate: false, padding: 20, nodeDimensionsIncludeLabels: true } as any).run();
+    c.layout({ ...LAYOUTS[props.layout ?? "cose"], animate: false, fit: false, nodeDimensionsIncludeLabels: true } as any).run();
+    fit(c);
+    setBar(toBar(c.zoom()));
   }, [props.nodes, props.edges, props.highlight, props.layout]);
 
-  return <div ref={box} className="graph" style={props.height ? { height: props.height } : undefined} />;
+  // Zoom around the centre of the view (the buttons and the bar), so the graph does not slide away.
+  function zoomTo(level: number) {
+    const c = cy.current;
+    if (!c) return;
+    const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, level));
+    c.zoom({ level: z, renderedPosition: { x: c.width() / 2, y: c.height() / 2 } });
+  }
+
+  return (
+    <div className="graph-wrap">
+      <div ref={box} className="graph" style={props.height ? { height: props.height } : undefined} />
+      <div className="zoom" data-testid="graph-zoom">
+        <button type="button" title="Diminuir o zoom" aria-label="Diminuir o zoom" onClick={() => zoomTo((cy.current?.zoom() ?? 1) / 1.4)} data-testid="zoom-out">−</button>
+        <input type="range" min={0} max={100} value={bar} aria-label="Nível de zoom" onChange={(e) => zoomTo(fromBar(Number(e.target.value)))} data-testid="zoom-bar" />
+        <button type="button" title="Aumentar o zoom" aria-label="Aumentar o zoom" onClick={() => zoomTo((cy.current?.zoom() ?? 1) * 1.4)} data-testid="zoom-in">+</button>
+        <button type="button" title="Mostrar o grafo inteiro" onClick={() => cy.current && fit(cy.current)} data-testid="zoom-fit">Ajustar</button>
+      </div>
+    </div>
+  );
 }
 
 export function EdgeDetails({ edge }: { edge: GEdge | null }) {

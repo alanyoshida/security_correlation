@@ -1,6 +1,5 @@
 # Limites da descoberta. Valores iniciais para os dados sintéticos; recalibrar com dados reais.
-min_distinct: 3          # abaixo disso o campo não identifica nada
-min_distinct_ratio: 0.05 # distintos / documentos
+min_distinct: 3          # abaixo disso o campo não identifica nada (número absoluto, não depende do volume)
 proposal_rate: 0.80       # parcela de valores distintos que casam, para propor
 weak_rate: 0.30          # abaixo disso o campo é "sem casamento"
 min_support: 5            # documentos em que o par casa, para propor relação

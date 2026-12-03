@@ -4,7 +4,7 @@
 
 Palavras do arquivo `patterns/<técnica>.yaml`. A descrição de cada uma vem da gramática (`pattern.schema.yaml`), em inglês, como aparece no editor. Os caminhos usam `[]` para "cada item da lista" e `<...>` para um nome escolhido por quem escreve.
 
-[`accepted_observables`](#accepted_observables) · [`activity`](#activity) · [`direction`](#direction) · [`expected_output`](#expected_output) · [`facts`](#facts) · [`from`](#from) · [`hops`](#hops) · [`id`](#id) · [`max_depth`](#max_depth) · [`name`](#name) · [`question`](#question) · [`relationship`](#relationship) · [`scenario`](#scenario) · [`start_type`](#start_type) · [`starts_from`](#starts_from) · [`target`](#target) · [`technique`](#technique) · [`to`](#to)
+[`accepted_observables`](#accepted_observables) · [`activity`](#activity) · [`direction`](#direction) · [`expected_output`](#expected_output) · [`facts`](#facts) · [`from`](#from) · [`hops`](#hops) · [`id`](#id) · [`max_depth`](#max_depth) · [`name`](#name) · [`observed_within`](#observed_within) · [`question`](#question) · [`relationship`](#relationship) · [`scenario`](#scenario) · [`start_type`](#start_type) · [`starts_from`](#starts_from) · [`target`](#target) · [`technique`](#technique) · [`to`](#to)
 
 ## `accepted_observables` { #accepted_observables }
 
@@ -204,6 +204,25 @@ hops:
 name: Application layer protocol
 ```
 
+## `observed_within` { #observed_within }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `hops[].observed_within`
+
+- **Descrição:** Observation window, as an ISO 8601 duration in days, hours and minutes (P30D, PT12H). The edge counts when it was seen in the window that ends at the asked time (since at or before that time, until after its start), not only when it is in force at that exact time. For relationships that record observations, such as CONNECTS_TO.
+- **Valor:** texto
+- **Valores aceitos:** segue `^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?)?$`
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+hops:
+  - {id: lateral, starts_from: routed, from: Compute, relationship: CONNECTS_TO, to: Compute,
+     observed_within: P30D}
+```
+
 ## `question` { #question }
 
 **Origem:** COGL (própria)
@@ -325,9 +344,9 @@ facts:
 
 **Onde aparece:** `technique`
 
-- **Descrição:** MITRE ATT&CK technique ID, the same as the file name.
+- **Descrição:** ID of the pattern, the same as the file name. An ATT&CK technique (T1071, T1078.004) or a local ID for what ATT&CK does not cover, such as a triage before the attack is known (TRIAGEM-IP). Uppercase letters and digits, groups joined by "." or "-".
 - **Valor:** texto
-- **Valores aceitos:** —
+- **Valores aceitos:** segue `^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$`
 - **Obrigatória:** sim
 
 **Exemplo:**

@@ -4,7 +4,7 @@
 
 Palavras do arquivo `adapters/<fonte>.yaml`. A descrição de cada uma vem da gramática (`adapter.schema.yaml`), em inglês, como aparece no editor. Os caminhos usam `[]` para "cada item da lista" e `<...>` para um nome escolhido por quem escreve.
 
-[`description`](#description) · [`entities`](#entities) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`since`](#since) · [`source`](#source) · [`target`](#target) · [`to`](#to) · [`type`](#type) · [`value`](#value) · [`values`](#values)
+[`description`](#description) · [`entities`](#entities) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`scope`](#scope) · [`since`](#since) · [`source`](#source) · [`target`](#target) · [`to`](#to) · [`type`](#type) · [`value`](#value) · [`values`](#values)
 
 ## `description` { #description }
 
@@ -71,6 +71,13 @@ fact:
 **Onde aparece:** `entities.<local_name>.field`
 
 - **Descrição:** Raw field that holds the value, with dots for nesting.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** sim
+
+**Onde aparece:** `entities.<local_name>.scope.field`
+
+- **Descrição:** Raw field that holds the account or project, with dots for nesting.
 - **Valor:** texto
 - **Valores aceitos:** —
 - **Obrigatória:** sim
@@ -199,6 +206,13 @@ index: raw-tenable_vm
 - **Valores aceitos:** —
 - **Obrigatória:** sim
 
+**Onde aparece:** `entities.<local_name>.scope.key`
+
+- **Descrição:** Key of the scope it is compared with.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** sim
+
 **Exemplo:**
 
 ```yaml
@@ -289,6 +303,28 @@ relationships:
     relationship: RUNS_IMAGE
     to: image
     since: scan_time
+```
+
+## `scope` { #scope }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.scope`
+
+- **Descrição:** Account or project the entity must be located in (LOCATED_IN), read from the document. When the document has this field, only the candidates in a scope whose key matches its value count; a single candidate in another scope is left pending as out_of_scope. Without the field, nothing changes.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+entities:
+  machine:
+    field: asset.cloud.instance_id
+    type: VirtualMachine
+    normalization: {value: identity, key: last_segment}
+    scope: {field: cloud.account.id, value: identity, key: last_segment}
 ```
 
 ## `since` { #since }
@@ -390,7 +426,7 @@ entities:
 
 **Origem:** COGL (própria)
 
-**Onde aparece:** `entities.<local_name>.normalization.value`
+**Onde aparece:** `entities.<local_name>.normalization.value`, `entities.<local_name>.scope.value`
 
 - **Descrição:** Normalization of the raw value (see ontology/normalizations.py).
 - **Valor:** texto

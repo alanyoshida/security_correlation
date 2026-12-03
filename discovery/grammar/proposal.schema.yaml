@@ -45,7 +45,7 @@ properties:
       files:
         description: New text of each file an edit changes, by path relative to ontology/.
         type: object
-        propertyNames: {pattern: '^(ontology\.yaml|patterns/[A-Za-z0-9][A-Za-z0-9_.\-]*\.yaml)$'}
+        propertyNames: {pattern: '^(ontology\.yaml|crown_jewels\.yaml|patterns/[A-Za-z0-9][A-Za-z0-9_.\-]*\.yaml)$'}
         additionalProperties: {type: string}
         minProperties: 1
       base:
@@ -126,6 +126,28 @@ properties:
           come_in: {description: Defects only with the edit., type: array, items: {type: object}}
           go_out: {description: Defects only without the edit., type: array, items: {type: object}}
           both: {description: Defects found by both versions., type: integer}
+      drafted_by:
+        description: >-
+          The pattern assistant run the edit started from. The person who saved the edit is still its author;
+          the portal copies these fields from the stored run, never from the request.
+        type: object
+        additionalProperties: false
+        required: [run, model]
+        properties:
+          run: {description: ID of the pattern assistant run., type: string}
+          model: {description: Model that wrote the draft., type: string}
+          gaps:
+            description: Gaps of data or of model the run pointed out.
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [kind, description]
+              properties:
+                kind: {description: data (a valid hop reached nothing) or model (the ontology lacks it)., enum: [data, model]}
+                description: {description: What is missing., type: string}
+                hop: {description: The hop it concerns, when there is one., type: [string, 'null']}
+                source: {description: server (computed) or agent (stated by the model)., enum: [server, agent]}
       counterexamples: {description: Examples that do not match., type: array}
       overlap:
         description: Pairs already linked by other sources.

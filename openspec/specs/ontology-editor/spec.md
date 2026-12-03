@@ -7,7 +7,7 @@ Permite editar a ontologia e os padrões no navegador com a mesma ajuda do edito
 ## Requirements
 
 ### Requirement: Editor com o servidor de linguagem da COGL
-O portal SHALL ter um editor para `ontology.yaml` e `patterns/*.yaml` que use o servidor de linguagem do pacote `cogl`, com diagnósticos, avisos de lint, autocomplete, documentação ao passar o mouse e ir para a definição. O portal MUST NOT reimplementar as regras da linguagem no front.
+O portal SHALL ter um editor para `ontology.yaml`, `patterns/*.yaml` e `crown_jewels.yaml` que use o servidor de linguagem do pacote `cogl`, com diagnósticos, avisos de lint, autocomplete, documentação ao passar o mouse e ir para a definição. O portal MUST NOT reimplementar as regras da linguagem no front. Para `crown_jewels.yaml`, os erros de forma SHALL aparecer no editor, e salvar MUST recusar um arquivo fora da gramática ou que designe um recurso por um ID mal formado.
 
 #### Scenario: Erro enquanto se digita
 - **WHEN** a pessoa escreve `storge: graph` num tipo
@@ -21,6 +21,10 @@ O portal SHALL ter um editor para `ontology.yaml` e `patterns/*.yaml` que use o 
 - **WHEN** a pessoa passa o mouse sobre uma palavra da linguagem
 - **THEN** o texto mostrado tem um link para a página da referência servida pelo próprio portal
 
+#### Scenario: Pote de ouro com campo faltando
+- **WHEN** o testador apaga o motivo de uma declaração em `crown_jewels.yaml` e tenta salvar
+- **THEN** o editor mostra o erro e nenhuma proposta é criada
+
 ### Requirement: Acesso ao editor por papel
 O leitor SHALL abrir o editor só para leitura, com diagnóstico e documentação. Só quem tem o papel testador SHALL poder salvar uma edição como proposta. Os adaptadores MUST abrir só para leitura para todos os papéis.
 
@@ -33,7 +37,15 @@ O leitor SHALL abrir o editor só para leitura, com diagnóstico e documentaçã
 - **THEN** o arquivo aparece sem permitir edição, com o aviso de que adaptadores mudam pelas propostas da descoberta
 
 ### Requirement: Salvar cria uma proposta de edição
-Salvar uma edição SHALL criar uma proposta pendente da espécie `edit`. A proposta guarda o texto novo de cada arquivo alterado, a versão de partida, o resumo, quem editou (vindo do token) e, como evidência, o diff, os avisos de lint e os defeitos do grafo atual que entram e saem com a edição. Uma edição com erro de forma ou de significado MUST NOT virar proposta.
+Salvar uma edição SHALL criar uma proposta pendente da espécie `edit`. A proposta guarda:
+
+- o texto novo de cada arquivo alterado;
+- a versão de partida;
+- o resumo;
+- quem editou, vindo do token;
+- como evidência: o diff, os avisos de lint e os defeitos do grafo atual que entram e saem com a edição.
+
+Uma edição com erro de forma ou de significado MUST NOT virar proposta.
 
 #### Scenario: Edição válida
 - **WHEN** o testador acrescenta um atributo a um tipo e salva com um resumo
@@ -42,6 +54,17 @@ Salvar uma edição SHALL criar uma proposta pendente da espécie `edit`. A prop
 #### Scenario: Edição com erro
 - **WHEN** o testador tenta salvar uma ontologia com uma relação que aponta para um tipo inexistente
 - **THEN** nenhuma proposta é criada e o editor mostra o erro
+
+### Requirement: Origem do rascunho na proposta de edição
+Quando a edição parte de um rascunho do assistente de padrões, a evidência SHALL registrar também a origem: o modelo, o identificador da execução e as lacunas apontadas. Quem salva continua sendo o autor. O portal MUST recusar uma origem que não corresponda a uma execução guardada do assistente.
+
+#### Scenario: Edição a partir de um rascunho do agente
+- **WHEN** o testador salva um padrão aberto a partir de um rascunho do assistente
+- **THEN** a proposta `edt-...` tem o testador como autor e, na evidência, o modelo, a execução de origem e as lacunas
+
+#### Scenario: Origem inexistente
+- **WHEN** o pedido de salvar indica como origem uma execução que não existe
+- **THEN** nenhuma proposta é criada e o portal devolve o erro
 
 ### Requirement: Teste e aprovação da proposta de edição
 Uma proposta de edição em teste SHALL poder ser escolhida na travessia, nos casos e no agente, que então rodam com a ontologia e os padrões editados. A aprovação MUST seguir o bloqueio por caso falhando, MUST ser recusada se a ontologia vigente mudou desde a versão de partida, e MUST conferir os adaptadores contra a ontologia editada antes de gravar.

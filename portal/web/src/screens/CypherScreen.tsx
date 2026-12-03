@@ -1,10 +1,11 @@
 // Cypher: free read-only queries, as a table and as a graph (design P4).
+import { Shown } from "../components/Shown";
 import { useState } from "react";
 import { api, errorText } from "../api";
 import { GraphView } from "../components/GraphView";
 import { Failure } from "../components/TrialPicker";
 
-type Result = { columns: string[]; rows: unknown[][]; row_count: number; truncated: boolean; max_rows: number; elapsed_ms: number; timeout_s: number; graph: { nodes: any[]; edges: any[] }; warning: string };
+type Result = { columns: string[]; rows: unknown[][]; row_count: number; truncated: boolean; total?: number; total_at_least?: number; max_rows: number; elapsed_ms: number; timeout_s: number; graph: { nodes: any[]; edges: any[] }; warning: string };
 
 function cell(v: unknown): string {
   if (v && typeof v === "object" && "node" in (v as any)) return `(${(v as any).labels?.join(":")} ${(v as any).props?.name ?? (v as any).node})`;
@@ -31,7 +32,9 @@ export function CypherScreen() {
       <textarea className="code" rows={5} value={query} onChange={(e) => setQuery(e.target.value)} data-testid="cypher-query"
         onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void run(); }} />
       <div className="row"><button className="primary" disabled={busy} onClick={() => void run()} data-testid="run-cypher">Executar (Ctrl+Enter)</button>
-        {result && <span className="small muted">{result.row_count} linha(s) em {result.elapsed_ms} ms{result.truncated ? ` · cortado em ${result.max_rows}` : ""}</span>}</div>
+        {result && <span className="small muted">{result.elapsed_ms} ms · </span>}
+        {result && <Shown shown={Math.min(200, result.row_count)} total={result.total ?? null} atLeast={result.total_at_least ?? null} noun="linhas"
+          hint={result.row_count > 200 ? `a tabela mostra 200; o servidor devolveu ${result.row_count}` : undefined} />}</div>
       <Failure error={error} />
       {result && (
         <div className="cols2">

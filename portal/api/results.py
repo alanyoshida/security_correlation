@@ -16,7 +16,8 @@ from context.stores import Facts, StoreError
 
 INDEX = "portal-tests"
 MAPPING = {"dynamic": "strict", "properties": {
-    "kind": {"type": "keyword"}, "case": {"type": "keyword"}, "proposal": {"type": "keyword"},
+    "kind": {"type": "keyword"}, "case": {"type": "keyword"}, "run": {"type": "keyword"},
+    "proposal": {"type": "keyword"},
     "ontology_version": {"type": "keyword"}, "person": {"type": "keyword"}, "at": {"type": "date"},
     "passed": {"type": "boolean"}, "passed_without": {"type": "boolean"}, "passed_with": {"type": "boolean"},
     "summary": {"type": "text"}, "detail": {"type": "object", "enabled": False}}}
@@ -47,6 +48,9 @@ class MemoryResults:
         hits = [r for r in self.runs if all(r.get(k) == v for k, v in terms.items())]
         return sorted(hits, key=lambda r: r["at"], reverse=True)
 
+    def count(self, **terms):
+        return len(self.find(**terms))
+
 
 class ElasticResults:
     def __init__(self, facts=None, index=INDEX):
@@ -57,18 +61,28 @@ class ElasticResults:
         except StoreError as error:
             if "resource_already_exists_exception" not in str(error):
                 raise
+            # An index made before a field was added (e.g. run, of the assistants) gets the new fields.
+            self.facts.call("PUT", f"{self.index}/_mapping", {"properties": MAPPING["properties"]})
 
     def save(self, run):
         run = {k: v for k, v in {**run, "at": run.get("at") or now()}.items() if v is not None}
         self.facts.call("POST", f"{self.index}/_doc?refresh=wait_for", run)
         return run
 
-    def find(self, **terms):
+    @staticmethod
+    def query(terms):
         must_not = [{"exists": {"field": k}} for k, v in terms.items() if v is None]
         filters = [{"term": {k: v}} for k, v in terms.items() if v is not None]
+        return {"bool": {"filter": filters, "must_not": must_not}}
+
+    def find(self, **terms):
+        """The newest 500 matching runs (count() says how many there are)."""
         r = self.facts.call("POST", f"{self.index}/_search", {
-            "query": {"bool": {"filter": filters, "must_not": must_not}}, "sort": [{"at": "desc"}], "size": 500})
+            "query": self.query(terms), "sort": [{"at": "desc"}], "size": 500})
         return [h["_source"] for h in r["hits"]["hits"]]
+
+    def count(self, **terms):
+        return self.facts.call("POST", f"{self.index}/_count", {"query": self.query(terms)})["count"]
 
 
 def latest_by_case(results, kind="case", **terms):

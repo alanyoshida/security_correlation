@@ -1,0 +1,150 @@
+# Investigation pattern: cloud instance metadata API
+#
+# Starts from the compute whose metadata may have been read (an SSRF in an exposed application, or the
+# instance credential used from outside) and follows T1190 up to the identity: how the internet reaches
+# it and which code it runs, then the identity the metadata hands out, what it can turn into, what it
+# reaches and in which accounts, and the crown jewels. The metadata service configuration (IMDSv2) is
+# resource configuration, which the project does not load yet (R23).
+#
+# The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
+# (openspec/changes/archive/2026-12-02-more-technique-patterns).
+
+technique: T1552.005
+name: API de metadados da instância
+scenario: A credencial de uma instância pode ter sido lida pelo serviço de metadados, por exemplo por SSRF.
+start_type: Compute
+accepted_observables:
+  - resource_id_or_name
+  - alert_scope
+hops:
+  # --- Where it is and whose it is ------------------------------------------------------------
+  - id: scope
+    starts_from: start
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em qual conta ou projeto ele está?
+  - id: business_unit
+    starts_from: start
+    from: Resource
+    relationship: BELONGS_TO
+    to: BusinessUnit
+    question: De qual unidade de negócio, e de qual nível veio a resposta?
+  - id: owner
+    starts_from: start
+    from: Resource
+    relationship: OWNED_BY
+    to: Owner
+    question: Quem deve ser avisado?
+  # --- How the internet reaches it and which code it runs -------------------------------------
+  - id: entry_point
+    starts_from: start
+    from: EntryPoint
+    relationship: ROUTES_TO
+    to: Compute
+    direction: reverse
+    question: Qual ponto de entrada leva tráfego da internet até ele?
+  - id: entry_exposure
+    starts_from: entry_point
+    from: Internet
+    relationship: EXPOSES
+    to: EntryPoint
+    direction: reverse
+    question: A internet chega a esse ponto de entrada no horário, por qual porta e regra?
+  - id: direct_exposure
+    starts_from: start
+    from: Internet
+    relationship: EXPOSES
+    to: Compute
+    direction: reverse
+    question: A internet chega direto nele, sem ponto de entrada?
+  - id: image
+    starts_from: start
+    from: Compute
+    relationship: RUNS_IMAGE
+    to: Image
+    question: Qual imagem ele roda?
+  - id: repository
+    starts_from: image
+    from: Image
+    relationship: BUILT_FROM
+    to: Repository
+    question: De qual repositório vem o código, onde estaria a falha de SSRF?
+  # --- The credential the metadata hands out --------------------------------------------------
+  - id: identity
+    starts_from: start
+    from: Compute
+    relationship: USES_IDENTITY
+    to: Identity
+    question: Qual identidade a instância entrega a quem lê os metadados?
+  - id: credentials
+    starts_from: identity
+    from: Credential
+    relationship: AUTHENTICATES_AS
+    to: Identity
+    direction: reverse
+    question: Que outras credenciais autenticam como ela?
+  - id: assumable_identities
+    starts_from: identity
+    from: Identity
+    relationship: CAN_ASSUME
+    to: Identity
+    max_depth: 3
+    question: Em quais outras identidades ela consegue se transformar?
+  - id: reach
+    starts_from:
+      - identity
+      - assumable_identities
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    question: O que essas identidades alcançam, e com que nível?
+  - id: reach_scope
+    starts_from: reach
+    from: Resource
+    relationship: LOCATED_IN
+    to: Scope
+    question: Em quais contas ou projetos está o que elas alcançam?
+  - id: crown_jewels
+    starts_from: reach
+    from: CrownJewel
+    relationship: DESIGNATES
+    to: Resource
+    direction: reverse
+    question: Algum pote de ouro está no alcance?
+facts:
+  - id: resource_findings
+    target: start
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+  - id: image_findings
+    target: image
+    from: Finding
+    relationship: AFFECTS
+    to: Image
+  - id: repository_findings
+    target: repository
+    from: Finding
+    relationship: AFFECTS
+    to: Repository
+  - id: identity_incidents
+    target: identity
+    from: Incident
+    relationship: INVOLVES
+    to: Identity
+  - id: reach_findings
+    target: reach
+    from: Finding
+    relationship: AFFECTS
+    to: Resource
+activity:
+  - "Requisições à aplicação com URLs internas ou para o endereço de metadados (169.254.169.254)."
+  - Uso da credencial da instância a partir de endereços que não são dela.
+  - Chamadas feitas com a identidade da instância depois do horário do alerta.
+expected_output:
+  - Se e por onde a internet chega ao recurso.
+  - "Achados de SSRF ou de validação de entrada no recurso, na imagem ou no código: a hipótese de leitura."
+  - "Contenção: revogar as sessões da identidade da instância e exigir IMDSv2."
+  - Raio de impacto pela identidade, com as contas e os potes de ouro alcançados.
+  - Incidentes anteriores da identidade.

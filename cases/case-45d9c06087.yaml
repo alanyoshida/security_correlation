@@ -1,0 +1,51 @@
+id: case-45d9c06087
+title: Triagem da role api-checkout-role de produção
+question: Em 2026-11-20T03:12:00Z a role api-checkout-role da conta pagamentos-prod apareceu num alerta. Quem a
+  usa, em que ela se transforma e o que alcança?
+pattern: TRIAGEM-IDENTIDADE
+observable: api-checkout-role
+at: '2026-11-20T03:12:00Z'
+network: null
+scope: pagamentos-prod
+expected:
+  hops:
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    hierarchy:
+    - arn:aws:organizations::111111111111:organization/o-synt000001
+    - arn:aws:organizations::111111111111:ou/o-synt000001/ou-synt-prod
+    resource:
+    - arn:aws:eks:sa-east-1:222222222201:cluster/eks-pagamentos/namespaces/apps/deployments/api-checkout
+    resource_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    business_unit:
+    - bu:pagamentos
+    owner:
+    - time-pagamentos@exemplo.test
+    credentials: []
+    assumable_identities:
+    - arn:aws:iam::222222222201:role/conciliacao-cross-role
+    reach:
+    - arn:aws:rds:sa-east-1:222222222201:db:db-pagamentos
+    - arn:aws:s3:::comprovantes-pagamentos
+    - arn:aws:s3:::logs-centralizados
+    reach_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222204
+  facts:
+    identity_incidents: []
+    credential_incidents: []
+    reach_incidents:
+    - INC-SYNT-0001
+    resource_findings:
+    - ACH-SYNT-00004
+    - ACH-SYNT-00025
+    reach_findings:
+    - ACH-SYNT-00005
+    - ACH-SYNT-00006
+    - ACH-SYNT-00007
+    business_unit_risks:
+    - RSK-SYNT-0001
+    - RSK-SYNT-0002
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T00:26:29Z'

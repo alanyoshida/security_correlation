@@ -1,0 +1,37 @@
+id: case-ec43748359
+title: Triagem da chave de acesso AKIASYNTEXEMPLO00001
+question: Em 2026-11-20T03:12:00Z a chave AKIASYNTEXEMPLO00001 apareceu num alerta de uso fora do padrão. De quem
+  é e o que ela alcança?
+pattern: TRIAGEM-CREDENCIAL
+observable: AKIASYNTEXEMPLO00001
+at: '2026-11-20T03:12:00Z'
+network: null
+scope: null
+expected:
+  hops:
+    identity:
+    - arn:aws:iam::222222222201:user/ana.exemplo
+    scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+    hierarchy:
+    - arn:aws:organizations::111111111111:organization/o-synt000001
+    - arn:aws:organizations::111111111111:ou/o-synt000001/ou-synt-prod
+    resource: []
+    business_unit: []
+    owner: []
+    credentials:
+    - AKIASYNTEXEMPLO00001
+    assumable_identities: []
+    reach:
+    - arn:aws:s3:::comprovantes-pagamentos
+    reach_scope:
+    - arn:aws:organizations::111111111111:account/o-synt000001/222222222201
+  facts:
+    credential_incidents: []
+    identity_incidents: []
+    reach_incidents: []
+    reach_findings:
+    - ACH-SYNT-00006
+    resource_findings: []
+created_by: Test Tester <tester@portal.test>
+created_at: '2026-12-02T00:26:29Z'
