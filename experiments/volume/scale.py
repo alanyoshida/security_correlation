@@ -8,11 +8,17 @@ is the original, so the IP scenario and its answer key keep working.
 --findings-factor F multiplies the findings of the raw sources inside each copy
 (same targets, new IDs), for the facts test: many more facts per entity.
 
+--flow-destinations N adds N network flows to each copy, from the same sources as the
+original flows (taken in turn), each one to a distinct external destination in
+198.18.0.0/15 with a port from a short list: the shape of real flow logs, where the
+destinations are many. It measures how the CONNECTS_TO summary and the ExternalEndpoint
+nodes grow (storage-split-check). Deterministic: no randomness.
+
 The renaming is done on the serialized JSON of each file, keeping the case of each
 match, because some sources carry IDs in upper case (source_x.hx_ref).
 
 Usage, from the project root:
-  .venv/bin/python experiments/volume/scale.py --copies 100 [--findings-factor 1] --dest experiments/volume/data/x100
+  .venv/bin/python experiments/volume/scale.py --copies 100 [--findings-factor 1] [--flow-destinations 0] --dest experiments/volume/data/x100
 Then load it with:  .venv/bin/python -m context.load --source-dir experiments/volume/data/x100
 """
 import argparse
@@ -89,7 +95,24 @@ def multiply_findings(docs, factor):
     return out
 
 
-def scale(copies, dest, findings_factor=1, source=SOURCE):
+PORTS = (443, 80, 53, 22, 8443)
+
+
+def spread_flows(docs, n, k):
+    """docs plus n flows of copy k, each to a distinct external destination (198.18.0.0/15)."""
+    if n <= 0 or not docs:
+        return docs
+    extra = []
+    for i in range(n):
+        base = docs[i % len(docs)]
+        flow = dict(base)
+        flow.update(flow_id=f"flow-spread-c{k:04d}-{i:06d}", dst_ip=f"198.{18 + i // 65536}.{i // 256 % 256}.{i % 256}",
+                    dst_port=PORTS[i % len(PORTS)], protocol="tcp")
+        extra.append(flow)
+    return docs + extra
+
+
+def scale(copies, dest, findings_factor=1, source=SOURCE, flow_destinations=0):
     dest = Path(dest)
     if dest.exists():
         shutil.rmtree(dest)
@@ -120,6 +143,8 @@ def scale(copies, dest, findings_factor=1, source=SOURCE):
             docs = json.loads(rename(text))
             if name in ("snyk", "tenable_vm", "tenable_cs"):
                 docs = multiply_findings(docs, findings_factor)
+            if name == "vpc_flow":
+                docs = spread_flows(docs, flow_destinations, k)
             raw[name].extend(docs)
         for row in csv.DictReader(io.StringIO(rename(spreadsheet_text))):
             key = tuple(row.values())
@@ -141,7 +166,7 @@ def scale(copies, dest, findings_factor=1, source=SOURCE):
         w.writerows(rows)
     for name in ("scenario.json", "discovery_answer_key.json"):
         shutil.copy(source / name, dest / name)
-    return {"copies": copies, "findings_factor": findings_factor, "nodes": len(nodes), "edges": len(edges),
+    return {"copies": copies, "findings_factor": findings_factor, "flow_destinations": flow_destinations, "nodes": len(nodes), "edges": len(edges),
             "raw": {name: len(docs) for name, docs in raw.items()},
             "incidents": len(merged["incidents"]), "risks": len(merged["risks"]), "spreadsheet_rows": len(rows)}
 
@@ -150,9 +175,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--copies", type=int, required=True)
     p.add_argument("--findings-factor", type=int, default=1)
+    p.add_argument("--flow-destinations", type=int, default=0)
     p.add_argument("--dest", required=True)
     args = p.parse_args()
-    print(json.dumps(scale(args.copies, args.dest, args.findings_factor), indent=1))
+    print(json.dumps(scale(args.copies, args.dest, args.findings_factor, flow_destinations=args.flow_destinations),
+                     indent=1))
 
 
 if __name__ == "__main__":

@@ -100,6 +100,28 @@ class Located(unittest.TestCase):
         self.assertTrue(any("fact.actor names a nonexistent entity usuario" in str(p) for p in found), found)
         self.assert_located(adapter, found)
 
+    def test_event_log_without_graph_edges(self):
+        """A log of events (fact with actor) keeps the pair in the fact; other adapters may create edges."""
+        m = model.load(EXAMPLE)
+        rule = {"id": "machine_runs_image_image", "from": "machine", "relationship": "RUNS_IMAGE", "to": "image",
+                "since": "@timestamp", "proposal": None}
+        findings = yaml.safe_load((EXAMPLE / "adapters" / "tenable_vm.yaml").read_text(encoding="utf-8"))
+        findings["relationships"] = [rule]
+        self.assertFalse(checks.is_event_log(findings))
+        self.assertEqual(checks.validate_adapter(m, findings, "tenable_vm.yaml"), [])
+        events = copy.deepcopy(findings)
+        events["fact"]["actor"] = "image"
+        self.assertTrue(checks.is_event_log(events))
+        found = checks.validate_adapter(m, events, "tenable_vm.yaml")
+        self.assertTrue(any("a log of events (fact with actor) does not create graph edges" in str(p) for p in found),
+                        found)
+        self.assert_located(events, found)
+        events["relationships"] = []
+        self.assertEqual(checks.validate_adapter(m, events, "tenable_vm.yaml"), [])
+        inventory = yaml.safe_load((EXAMPLE / "adapters" / "compute_inventory.yaml").read_text(encoding="utf-8"))
+        self.assertFalse(checks.is_event_log(inventory))
+        self.assertEqual(checks.validate_adapter(m, inventory, "compute_inventory.yaml"), [])
+
     def test_facts_window(self):
         m = model.load(EXAMPLE)
         pattern = yaml.safe_load((EXAMPLE / "patterns" / "T1078.004.yaml").read_text(encoding="utf-8"))

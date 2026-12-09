@@ -163,6 +163,35 @@ Medido em 2026-12-01 na escala de 10, com `attack_paths_timing.py` (cinco chamad
 
 O salto custa uma consulta a mais e quase nada de tempo. Os caminhos não crescem com as cópias porque o pote de ouro designa os recursos da cópia 0 pelo nome e pelo escopo.
 
+## Fluxos espalhados: o resumo `CONNECTS_TO` (R25)
+
+Rodado em 09/12/2026, para a change `storage-split-check`. A pergunta: com flow logs reais, em que os destinos são muitos, o resumo dos fluxos em arestas `CONNECTS_TO` e os nós `ExternalEndpoint` crescem com as entidades ou com os eventos?
+
+O `scale.py --flow-destinations N` acrescenta N fluxos a uma cópia (`--copies 1`), das mesmas origens dos fluxos do cenário, cada um para um destino externo diferente na faixa 198.18.0.0/15. Depois da carga, `python3 -m context.storage_check` mediu o grafo:
+
+| N | Nós | Arestas | `CONNECTS_TO` | Média por origem (máx.) | `ExternalEndpoint` | Avisos | Carga |
+|---|---|---|---|---|---|---|---|
+| 0 (cenário) | 138 | 253 | 3 | 1,5 (2) | 2 (1,5%) | nenhum | — |
+| 10 | 147 | 262 | 12 | 6,0 (10) | 11 (7,5%) | nenhum | 4,4 s |
+| 1.000 | 972 | 1.087 | 837 | 418,5 (670) | 836 (86%) | média e destinos | 5,5 s |
+| 10.000 | 8.472 | 8.587 | 8.337 | 4.168,5 (6.670) | 8.336 (98%) | média e destinos | 8,5 s |
+
+Um sexto dos fluxos novos fica sem origem (167 de 1.000), porque copia os dois fluxos do cenário cujo IP de origem não tem dono no grafo: é o comportamento esperado.
+
+**Leitura:**
+
+- O resumo junta os fluxos repetidos (mesma origem, destino, porta e protocolo), mas não junta destinos diferentes. Com destinos externos variados, que é o normal em flow logs reais (CDNs, APIs de terceiros, atualizações), cada destino novo vira um nó e uma aresta. O grafo passa a crescer com o tráfego, e não com o número de recursos.
+- Com 10.000 destinos, 98% dos nós do grafo são destinos externos, e as duas origens concentram 8.337 arestas. A conferência avisa a partir de algumas dezenas de destinos por origem.
+- A carga continua rápida nessa escala: o problema é a forma do grafo, e não o tempo. A travessia e a vizinhança de um recurso que fala com a internet trariam milhares de vizinhos.
+
+**Decisão:** o resumo `CONNECTS_TO` entre recursos internos fica, porque o movimento lateral (R17) depende dele e ele cresce com os pares de recursos. Para destinos externos, o resumo precisa mudar antes de receber flow logs reais. As opções, para uma change própria:
+
+1. **Destinos externos só nos fatos:** o fluxo para fora continua no índice `flows`, com origem, destino, porta e bytes. Nenhum nó `ExternalEndpoint` e nenhuma aresta são criados, e os padrões de exfiltração (T1048) leem os fatos.
+2. **Corte com total:** guarda no grafo só os K destinos externos de mais bytes por origem, com a contagem dos demais na própria aresta ("N de M").
+3. **Agregar por rede ou por serviço conhecido:** um nó por /24 ou por provedor, em vez de um por IP.
+
+A opção 1 segue a regra do R25 sem exceção. As opções 2 e 3 mantêm a exposição visível no grafo. A medida com um flow log real (o LANL, do R27) deve vir antes da escolha.
+
 ## O que não foi medido
 
 - Consultas em paralelo: todas as medidas são de uma chamada por vez.

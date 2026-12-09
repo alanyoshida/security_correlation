@@ -42,8 +42,9 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R22 | Logs de acesso a dados | concluído | M | [data-access-logs](../openspec/changes/archive/2026-12-09-data-access-logs/proposal.md) |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
-| R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | ideia | P | `storage-split-check` |
+| R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | concluído | P | [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
+| R27 | Bases públicas de logs reais para testar o pipeline | ideia | M | `public-datasets` |
 | R28 | Assistente de Cypher em linguagem natural | concluído | M | [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) |
 
 **Decisões que são suas, fora das changes:**
@@ -332,7 +333,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 
 
 ### R25. Conferir o que fica no grafo e o que fica no Elasticsearch
-**Estado:** ideia · **Change sugerida:** `storage-split-check` · **Tamanho:** P
+**Estado:** concluído em 2026-12-09 · **Change:** [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) · **Tamanho:** P
 
 **A regra:** o Neo4j guarda a estrutura (entidades e relações que mudam pouco, como quem pode acessar o quê); o Elasticsearch guarda os logs e os fatos (achados, incidentes, riscos, fluxos, acessos), que são muitos e chegam o tempo todo.
 
@@ -342,6 +343,8 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 - rever os resumos que já estão no grafo, a começar pelas arestas `CONNECTS_TO` dos fluxos (R8): com flow logs reais, o número de pares de origem, destino, porta e protocolo pode ser grande, principalmente para destinos externos. Medir no teste de volume e decidir se o resumo fica, ganha um corte ou sai do grafo.
 
 **De onde veio:** a conversa sobre o R22 (2026-12-02), com a preocupação de não levar logs ao banco de grafo.
+
+**Resultado da medida (2026-12-09):** com 10.000 destinos externos diferentes, 98% dos nós do grafo viram `ExternalEndpoint` e as duas origens concentram 8.337 arestas `CONNECTS_TO` ([relatório de volume](../experiments/volume/RELATORIO.md)). O resumo entre recursos internos fica. O dos destinos externos precisa mudar antes de receber flow logs reais. As opções estão no relatório: só nos fatos, corte com total, ou agregar por rede. A escolha fica para uma change própria, de preferência depois de medir com o LANL (R27).
 
 ### R26. Acessos observados na tela, ao lado da permissão
 **Estado:** concluído em 2026-12-09 · **Change:** [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) · **Tamanho:** M
@@ -404,3 +407,28 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 | Padrões das técnicas cobertas do ATT&CK (R21) | `attack-covered-patterns` (arquivada) | 2026-12-02 |
 | Padrões das técnicas, segundo lote (R21) | `more-technique-patterns` (arquivada) | 2026-12-02 |
 | Assistente de Cypher em linguagem natural (R28) | `cypher-assistant` (arquivada) | 2026-12-09 |
+
+### R27. Bases públicas de logs reais para testar o pipeline
+**Estado:** ideia · **Change sugerida:** `public-datasets` · **Tamanho:** M
+
+**O problema:** tudo roda nos dados sintéticos, e os dados reais da empresa dependem do aval da segurança. Faltam logs reais para ver o pipeline diante de volume, formatos e ruído de verdade.
+
+**A ideia:** usar bases públicas feitas para pesquisa. As páginas foram conferidas em 2026-12-09:
+
+| Base | O que traz | Licença |
+|---|---|---|
+| [flaws.cloud CloudTrail](https://summitroute.com/blog/2020/10/09/public_dataset_of_cloudtrail_logs_from_flaws_cloud/) | 1,9 milhão de eventos CloudTrail reais de pessoas atacando um CTF (2017 a 2020), anonimizados | sem licença declarada: só baixar |
+| [Splunk attack_data](https://github.com/splunk/attack_data) | logs por técnica ATT&CK, com CloudTrail (T1530, T1562.008 e outras) e Azure AD | Apache-2.0 |
+| [Splunk BOTS v3](https://github.com/splunk/botsv3) | CloudTrail, S3 access logs, auditoria do RDS, VPC flow e GuardDuty no mesmo ambiente | CC0; vem pré-indexado no Splunk (2018) |
+| [Invictus aws_dataset](https://github.com/invictus-ir/aws_dataset) | CloudTrail pequeno de uma simulação com o Stratus Red Team | MIT |
+| [LANL multi-source](https://csr.lanl.gov/data/cyber1/) | 58 dias de autenticação, fluxos e DNS reais, com os eventos do red team | CC0, com cadastro; sem cloud |
+
+**Como:**
+- um script de download, e não cópia no repositório, para as bases sem licença ou grandes. Só as pequenas e com licença aberta podem virar fixture;
+- os adaptadores de CloudTrail que já existem (`cloudtrail_data`) lidos sobre o formato `{Records: [...]}` dessas bases, com um adaptador novo para os eventos de gerenciamento;
+- o attack_data como gabarito: cada pasta diz a técnica, e o teste confere se o pipeline chega nela;
+- nenhuma base traz inventário de IAM. A permissão viria do próprio log (chamadas bem-sucedidas), marcada como observada, ou de rodar o Stratus Red Team ou o Grimoire numa conta AWS sandbox nossa;
+- o flaws.cloud e o LANL têm atividade real de pessoas, ainda que anonimizada: ler os termos antes, citar a fonte e não levar a um LLM sem decidir isso antes.
+
+**De onde veio:** pedido de 2026-12-09, para resolver a falta de dados reais. A medida dos fluxos do R25 pode usar o LANL.
+

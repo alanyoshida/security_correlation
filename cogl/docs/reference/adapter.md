@@ -12,7 +12,7 @@ Palavras do arquivo `adapters/<fonte>.yaml`. A descrição de cada uma vem da gr
 
 **Onde aparece:** `fact.actor`
 
-- **Descrição:** Local name of the entity that acted (for example, the identity of an access), kept in context.actor next to the target.
+- **Descrição:** Local name of the entity that acted (for example, the identity of an access), kept in context.actor next to the target. An adapter with an actor is a log of events and declares no relationships.
 - **Valor:** texto
 - **Valores aceitos:** segue `^[a-z][a-z0-9_]*$`
 - **Obrigatória:** não
@@ -306,7 +306,7 @@ relationships:
 
 **Onde aparece:** `relationships`
 
-- **Descrição:** Pairs of entities of the same document that become graph edges.
+- **Descrição:** Pairs of entities of the same document that become graph edges. Must be empty in a log of events (an adapter whose fact has an actor): the pair of each event stays in the fact.
 - **Valor:** lista de mapas
 - **Valores aceitos:** —
 - **Obrigatória:** sim

@@ -124,6 +124,13 @@ def validate_pattern(model, pattern, file_name):
     return errors
 
 
+def is_event_log(adapter):
+    """A source whose fact has an actor (who did what to which entity) is a log of events. The pair actor and
+    target is the content of each fact, in the facts store: it never becomes a graph edge, so the volume of the
+    log never reaches the graph. Discovery uses the same test to not propose those pairs as relationships."""
+    return bool(((adapter or {}).get("fact") or {}).get("actor"))
+
+
 def validate_adapter(model, ad, file_name):
     """Grammar errors of the adapter or, when there are none, its meaning errors:
     types, relationships, normalizations and local names."""
@@ -173,6 +180,9 @@ def validate_adapter(model, ad, file_name):
         actor = fact.get("actor")
         if actor is not None and actor not in entities:
             errors.append(Problem(f"{file_name}: fact.actor names a nonexistent entity {actor}", ("fact", "actor")))
+    if is_event_log(ad) and ad["relationships"]:
+        errors.append(Problem(f"{file_name}: relationships: a log of events (fact with actor) does not create graph "
+                              "edges; the actor and target of each event stay in the fact", ("relationships",)))
     ids = set()
     for i, rule in enumerate(ad["relationships"]):
         where, at = f"{file_name}: relationships.{rule['id']}", ("relationships", i)
