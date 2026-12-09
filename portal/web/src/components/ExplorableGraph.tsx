@@ -4,7 +4,8 @@
 // (openspec/changes/investigation-agent, spec result-graph).
 import { useMemo, useState } from "react";
 import { api, errorText } from "../api";
-import { EdgeDetails, GraphView, type GEdge, type GNode } from "./GraphView";
+import { ACCESS_TYPES, EdgeDetails, GraphView, type GEdge, type GNode } from "./GraphView";
+import { type Observed } from "../screens/GraphScreen";
 import { Shown } from "./Shown";
 import { Failure } from "./TrialPicker";
 
@@ -26,19 +27,22 @@ export function ExplorableGraph({ title, nodes, edges, at, proposal, onAsk, note
   const [last, setLast] = useState<React.ReactNode>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Observed accesses: drawn over the graph; an unused permission replaces its ACCESSES edge.
+  const [unused, setUnused] = useState<GEdge[]>([]);
 
   const all = useMemo(() => {
     const byId = new Map<string, GNode>();
     [...nodes, ...extraNodes].forEach((n) => byId.set(n.id, { ...byId.get(n.id), ...n }));
     const seen = new Set<string>();
-    const es = [...edges, ...extraEdges].filter((e) => {
+    const marks = new Map(unused.map((u) => [`${u.from}|${u.relationship}|${u.to}`, u]));
+    const es = [...edges, ...extraEdges, ...unused].map((e) => marks.has(`${e.from}|${e.relationship}|${e.to}`) ? { ...e, ...marks.get(`${e.from}|${e.relationship}|${e.to}`) } : e).filter((e) => {
       const key = `${e.from}|${e.relationship}|${e.to}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
     return { nodes: [...byId.values()], edges: es };
-  }, [nodes, edges, extraNodes, extraEdges]);
+  }, [nodes, edges, extraNodes, extraEdges, unused]);
 
   function add(ns: GNode[], es: GEdge[]) {
     setExtraNodes((cur) => [...cur, ...ns]);
@@ -77,6 +81,17 @@ export function ExplorableGraph({ title, nodes, edges, at, proposal, onAsk, note
     </>);
   });
 
+  const observe = (n: GNode) => run(async () => {
+    const r = await api<Observed>("/api/entities/observed-access", { query: { id: n.id, window: "P1D", at: at ?? null, proposal: proposal ?? null } });
+    add(r.nodes, r.edges);
+    setUnused((cur) => [...cur, ...r.unused]);
+    setLast(r.window ? <>
+      Acessos observados de <strong>{n.name ?? n.id}</strong> (1 dia até {r.window.end}): <Shown shown={r.shown} total={r.total_pairs} noun="pares" />
+      {" "}· {r.summary.permitted} com permissão · {r.summary.not_permitted} sem permissão no grafo · {r.summary.unused} permissões sem uso
+      {r.without_actor > 0 && <> · {r.without_actor} sem ator</>}
+    </> : <>Nenhum acesso registrado para <strong>{n.name ?? n.id}</strong>.</>);
+  });
+
   const targets = (n: GNode) => run(async () => {
     const r = await api<{ relationship: string; targets: GNode[] }>(`/api/facts/${encodeURIComponent(n.id)}`);
     add(r.targets, r.targets.map((t) => ({ from: n.id, to: t.id, relationship: r.relationship, fact: true })));
@@ -96,6 +111,7 @@ export function ExplorableGraph({ title, nodes, edges, at, proposal, onAsk, note
           <div className="row">
             {!selected.fact && <button disabled={busy} onClick={() => void expand(selected)} data-testid="expand-node">Expandir vizinhos</button>}
             {!selected.fact && <button disabled={busy} onClick={() => void facts(selected)} data-testid="node-facts">Ver fatos</button>}
+            {!selected.fact && ACCESS_TYPES.has(selected.type ?? "") && <button disabled={busy} onClick={() => void observe(selected)} data-testid="node-observed">Ver acessos observados</button>}
             {selected.fact && <button disabled={busy} onClick={() => void targets(selected)} data-testid="fact-targets">Ver alvos</button>}
             {onAsk && <button onClick={() => onAsk(selected)} data-testid="ask-about-node">Perguntar sobre este nó</button>}
           </div>

@@ -119,10 +119,12 @@ class OutOfTheGraph(unittest.TestCase):
             "actor": {"terms": {"field": "context.actor.id"}}}})
         operations = {b["key"]: b["count"] for b in r["aggregations"]["operation"]["buckets"]}
         actors = {b["key"]: b["count"] for b in r["aggregations"]["actor"]["buckets"]}
-        self.assertEqual(operations, {"read": 41, "delete": 60})
+        # 40 reads of api-checkout-role, one of the unknown role and one of api-antifraude-role (no permission).
+        self.assertEqual(operations, {"read": 42, "delete": 60})
         self.assertEqual(actors[ROLE], 60)
         self.assertEqual(actors["arn:aws:iam::222222222201:role/api-checkout-role"], 40)
-        self.assertEqual(r["total"], 101)
+        self.assertEqual(actors["arn:aws:iam::222222222201:role/api-antifraude-role"], 1)
+        self.assertEqual(r["total"], 102)
 
 
 if __name__ == "__main__":

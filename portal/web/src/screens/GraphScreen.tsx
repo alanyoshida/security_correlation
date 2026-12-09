@@ -1,9 +1,15 @@
 // Grafo: search an entity, expand its neighbourhood, choose a proposal under trial (spec graph-visualization).
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api, errorText } from "../api";
-import { EdgeDetails, GraphView, type GEdge, type GNode } from "../components/GraphView";
+import { ACCESS_TYPES, EdgeDetails, GraphView, type GEdge, type GNode } from "../components/GraphView";
 import { Shown } from "../components/Shown";
 import { Failure, TrialPicker } from "../components/TrialPicker";
+
+export type Observed = { node: GNode; side: "target" | "actor"; window: { start: string; end: string; size: string; at_given: boolean } | null;
+  total_pairs: number; shown: number; limit: number; total_accesses: number; without_actor: number;
+  summary: { permitted: number; not_permitted: number; unused: number }; nodes: GNode[]; edges: GEdge[]; unused: GEdge[] };
+export const WINDOWS: [string, string][] = [["PT1H", "1 hora"], ["P1D", "1 dia"], ["P7D", "7 dias"], ["P30D", "30 dias"]];
+const edgeKey = (x: GEdge) => `${x.from}|${x.relationship}|${x.to}|${x.since ?? ""}`;
 
 type Neighbors = { node: GNode; total: number; shown: number; limit: number; by_relationship: Record<string, number>; nodes: GNode[]; edges: GEdge[] };
 
@@ -19,10 +25,35 @@ export function GraphScreen() {
   const [edge, setEdge] = useState<GEdge | null>(null);
   const [node, setNode] = useState<GNode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [observed, setObserved] = useState<Observed | null>(null);
+  const [obsAt, setObsAt] = useState("");
+  const [obsWindow, setObsWindow] = useState("P1D");
+
+  // The observed accesses only live on the screen: they are drawn over the neighbourhood, the unused
+  // permissions replace their ACCESSES edge, and searching another entity drops them.
+  const shownNodes = useMemo(() => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    observed?.nodes.forEach((n) => { if (!byId.has(n.id)) byId.set(n.id, n); });
+    return [...byId.values()];
+  }, [nodes, observed]);
+  const shownEdges = useMemo(() => {
+    const byKey = new Map(edges.map((x) => [edgeKey(x), x]));
+    observed?.unused.forEach((x) => byKey.set(edgeKey(x), { ...byKey.get(edgeKey(x)), ...x }));
+    observed?.edges.forEach((x) => byKey.set(edgeKey(x), x));
+    return [...byKey.values()];
+  }, [edges, observed]);
+
+  async function observe() {
+    if (!node) return;
+    setError(null);
+    try { setObserved(await api<Observed>("/api/entities/observed-access", { query: { id: node.id, window: obsWindow, at: obsAt.trim() || null, proposal: proposal || null } })); }
+    catch (err) { setError(errorText(err)); }
+  }
 
   async function search(e?: React.FormEvent) {
     e?.preventDefault();
     setError(null);
+    setObserved(null);
     try { const r = await api<{ entities: GNode[]; total: number }>("/api/entities", { query: { q } }); setFound(r.entities); setFoundTotal(r.total); }
     catch (err) { setError(errorText(err)); }
   }
@@ -33,6 +64,7 @@ export function GraphScreen() {
       const r = await api<Neighbors>("/api/entities/neighbors", { query: { id, proposal, relationship: rel } });
       setLast(r);
       setNode(r.node);
+      if (reset && observed && observed.node.id !== id) setObserved(null);
       const merge = <T,>(old: T[], add: T[], key: (x: T) => string) => {
         const seen = new Map((reset ? [] : old).map((x) => [key(x), x]));
         add.forEach((x) => seen.set(key(x), x));
@@ -73,7 +105,23 @@ export function GraphScreen() {
             <span className="muted">Clique num nó para expandir.</span>
           </div>
         )}
-        <GraphView nodes={nodes} edges={edges} highlight={node ? [node.id] : []} onNode={(n) => void expand(n.id)} onEdge={setEdge} />
+        {node && ACCESS_TYPES.has(node.type ?? "") && (
+          <div className="observed-box small" data-testid="observed-access">
+            <strong>Acessos observados</strong> <span className="muted">quem de fato acessou, pelo log; nada é gravado no grafo</span>
+            <div className="row">
+              <label>Fim da janela<input value={obsAt} onChange={(e) => setObsAt(e.target.value)} placeholder="vazio = último acesso" data-testid="observed-at" /></label>
+              <label>Janela
+                <select value={obsWindow} onChange={(e) => setObsWindow(e.target.value)} data-testid="observed-window">
+                  {WINDOWS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+              <button type="button" onClick={() => void observe()} data-testid="observed-run">Ver acessos observados</button>
+              {observed && <button type="button" onClick={() => setObserved(null)} data-testid="observed-clear">Limpar</button>}
+            </div>
+            {observed && <ObservedLegend r={observed} />}
+          </div>
+        )}
+        <GraphView nodes={shownNodes} edges={shownEdges} highlight={node ? [node.id] : []} onNode={(n) => void expand(n.id)} onEdge={setEdge} />
       </section>
       <aside className="panel">
         <h3>Aresta</h3>
@@ -83,7 +131,28 @@ export function GraphScreen() {
           {Object.entries(node.props ?? {}).map(([k, v]) => [<dt key={k}>{k}</dt>, <dd key={k + "v"}>{String(v)}</dd>])}</dl>
           : <p className="muted small">Nenhum nó escolhido.</p>}
         <p className="small"><span className="badge">definitiva</span> linha cheia · <span className="badge trial">em teste</span> tracejada</p>
+        {observed && <p className="small"><span className="badge observed">observada</span> pontilhada, do log ·{" "}
+          <span className="badge not-permitted">sem permissão</span> · <span className="badge unused">permissão sem uso</span> traço longo</p>}
       </aside>
+    </div>
+  );
+}
+
+export function ObservedLegend({ r }: { r: Observed }) {
+  if (!r.window) return <p data-testid="observed-legend">Nenhum acesso registrado para {r.node.name ?? r.node.id}.</p>;
+  const names = new Map(r.nodes.map((n) => [n.id, n.name ?? n.id]));
+  const unusedNames = r.unused.map((u) => names.get(r.side === "target" ? u.from : u.to) ?? u.from);
+  return (
+    <div data-testid="observed-legend">
+      <p>Janela de {r.window.start} a {r.window.end}{r.window.at_given ? "" : " (fim no último acesso)"} ·{" "}
+        <Shown shown={r.shown} total={r.total_pairs} noun="pares" hint="encurte a janela" /> · {r.total_accesses} acessos</p>
+      <p>
+        <span className="badge observed">{r.summary.permitted} com permissão</span>{" "}
+        <span className="badge not-permitted">{r.summary.not_permitted} sem permissão no grafo</span>{" "}
+        <span className="badge unused">{r.summary.unused} permissões sem uso</span>
+        {r.without_actor > 0 && <> · {r.without_actor} {r.without_actor === 1 ? "acesso sem ator" : "acessos sem ator"} (identidade fora do grafo)</>}
+      </p>
+      {unusedNames.length > 0 && <p className="muted">Sem uso na janela: {unusedNames.join(", ")}</p>}
     </div>
   );
 }

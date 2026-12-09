@@ -198,6 +198,7 @@ expected:
     - ct-data-0109
     - ct-data-0110
     - ct-data-0111
+    - ct-data-0113
     - db-audit-0001
     - db-audit-0002
     - db-audit-0003

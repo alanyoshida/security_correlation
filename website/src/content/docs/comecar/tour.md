@@ -27,6 +27,10 @@ Escolhido o Workload de produção, o grafo mostra os vizinhos ("Mostrando 19 de
 
 O filtro "Proposta em teste" mostra como o grafo ficaria se uma proposta fosse aprovada: as arestas dela aparecem tracejadas.
 
+![Tela Grafo: acessos observados do bucket comprovantes-pagamentos na janela de 1 dia até 03:12, com 2 pares com permissão, 1 sem permissão no grafo em vermelho e 3 permissões sem uso tracejadas](../../../assets/screens/graph-observed-access.png)
+
+Num bucket, num banco ou numa identidade, o bloco **Acessos observados** traz do log quem de fato acessou, ao lado da permissão do grafo. No bucket de comprovantes, na janela de 1 dia que termina às 03:12 do alerta, a `api-checkout-role` leu 40 objetos e a `worker-conciliacao-role` apagou 60, as duas com permissão. A `api-antifraude-role` leu um objeto sem ter permissão no grafo, e a aresta dela aparece em vermelho. As permissões que ninguém usou na janela, como a da `ana.exemplo`, ficam tracejadas e esmaecidas. Nada disso vai para o grafo: são arestas só da tela.
+
 ## Travessia: um padrão, salto a salto
 
 ![Tela Travessia: o padrão T1071 rodado a partir do IP 10.20.3.17, com onze saltos, o grafo percorrido e os fatos à direita](../../../assets/screens/traversal-reach.png)

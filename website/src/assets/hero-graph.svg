@@ -71,7 +71,7 @@
   <g>
     <rect x="58" y="372" width="276" height="64" rx="12" fill="#14213a" stroke="#22d3ee" stroke-opacity="0.5" stroke-dasharray="4 4"/>
     <text x="72" y="394" fill="#67e8f9" font-size="10.5" font-weight="700" letter-spacing="0.06em">DATAACCESS · JANELA DE 1 DIA</text>
-    <text x="72" y="412" fill="#e2e8f0" font-size="12" font-weight="600">101 acessos · 60 exclusões</text>
+    <text x="72" y="412" fill="#e2e8f0" font-size="12" font-weight="600">102 acessos · 60 exclusões</text>
     <text x="72" y="427" fill="#94a3b8" font-size="10.5">CloudTrail data events · 03:00–03:12</text>
   </g>
 

@@ -909,6 +909,16 @@ def data_access_records(scopes, resources, identities):
                            "s3": {"object": {"key": key}}},
                    "cloud": {"provider": "aws", "account": {"id": account}},
                    "source": {"ip": ip}, "user_agent": {"original": agent}, "synthetic": True})
+    # A read without permission in the graph (observed-access-view): api-antifraude-role may only read
+    # db-pagamentos. It gets a fixed ID after the numbering, so the IDs above do not shift.
+    s3.append({"@timestamp": "2026-11-20T03:11:00Z", "event": {"id": "ct-data-0113", "action": S3_ACTION["read"],
+                                                             "provider": "s3.amazonaws.com", "dataset": "aws.cloudtrail"},
+               "aws": {"cloudtrail": {"user_identity": {"type": "AssumedRole",
+                                                        "arn": f"arn:aws:sts::{account}:assumed-role/{role('api-antifraude')}/sessao-9"},
+                                      "resources": {"arn": f"arn:aws:s3:::{bucket}"}},
+                       "s3": {"object": {"key": "2026/11/comprovante-0012.pdf"}}},
+               "cloud": {"provider": "aws", "account": {"id": account}},
+               "source": {"ip": "10.20.3.21"}, "user_agent": {"original": "aws-sdk-go/1.44"}, "synthetic": True})
     database = [("2026-11-20T03:09:10Z", "orders", 1), ("2026-11-20T03:09:40Z", "payments", 2),
                 ("2026-11-20T03:10:20Z", "receipts", 3)]
     audit = []
