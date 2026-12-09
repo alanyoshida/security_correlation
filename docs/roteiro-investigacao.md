@@ -21,6 +21,15 @@ O projeto guarda os dados em dois lugares, cada um com uma função:
 
 Logs e eventos nunca entram no grafo: eles crescem com o volume, e o grafo cresce só com o número de coisas que existem. O documento guarda os IDs dos nós, e a investigação junta os dois na hora da consulta.
 
+Duas verificações mantêm essa divisão:
+
+- **Na validação:** um adaptador de log de eventos, isto é, cujo fato declara `actor`, não pode declarar relações do grafo. O validador recusa.
+- **Depois da carga:** `python3 -m context.storage_check` conta os nós por tipo, as arestas por relação e os documentos de cada índice de fatos. Ele avisa em dois casos:
+  - quando uma relação passa de 20 arestas, em média, por nó de origem, o sinal de uma aresta por evento;
+  - quando os destinos externos dos fluxos (`ExternalEndpoint`) passam de 25% dos nós.
+
+  O resultado também aparece no resumo da carga, em `storage`, e o CI falha se o cenário sintético passar de um limite.
+
 O grafo responde "quem é e com quem se liga". O Elasticsearch responde "o que já se sabe de ruim sobre ele".
 
 ### Entidade (nó)

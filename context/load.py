@@ -6,7 +6,9 @@ the ones with an adapter in ontology/adapters/ become facts and edges through
 the adapter. The owner and business unit cascade is applied and written to
 both stores. The full load replaces whatever was there before. At the end the
 graph verifier (context/verify.py) runs on what was loaded and its count per
-defect class goes into the summary; a defect does not undo the load.
+defect class goes into the summary; a defect does not undo the load. The check of
+the split between the stores (context/storage_check.py) goes into the summary too,
+under "storage"; a warning does not undo the load either.
 
 reload_source reprocesses a single source, without deleting the others (option --source).
 load_crown_jewels (re)creates the CrownJewel nodes and DESIGNATES edges from the declarations in
@@ -20,7 +22,7 @@ import json
 import sys
 from pathlib import Path
 
-from context import cascade, computations, crown_jewels, flows, verify
+from context import cascade, computations, crown_jewels, flows, storage_check, verify
 from context.adapt import EntityIndex, apply
 from context.stores import Facts, Graph
 from ontology import validate
@@ -318,6 +320,11 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
     }
     if jewels["missing"]:
         summary["crown_jewel_targets_missing"] = jewels["missing"]
+    # The split between the stores (context/storage_check.py): counts and warnings; a warning does not undo the load.
+    split = storage_check.check(graph, facts, model)
+    summary["storage"] = {"graph": {"nodes": split["graph"]["nodes"], "edges": split["graph"]["edges"]},
+                          "facts": split["facts"], "external_endpoints": split["external_endpoints"],
+                          "warnings": [w["message"] for w in split["warnings"]]}
     expected = {"nodes": len(nodes) + jewels["nodes"] + len(flow_nodes),
                 "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges) + jewels["edges"]
                 + len(flow_edges)}
