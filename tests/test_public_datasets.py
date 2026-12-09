@@ -73,12 +73,19 @@ class Convert(unittest.TestCase):
         self.assertEqual(counts["records"], 4)
         self.assertEqual(counts["discarded"], {"not_s3": 1, "s3_not_object_call": 1, "no_event_id": 1})
 
-    def test_denied_call_stays_apart_and_creates_no_entity(self):
-        accepted, denied, counts = to_ecs.convert([record(error="AccessDenied")], "sample")
-        self.assertEqual((accepted, counts["denied"]), ([], 1))
+    def test_denied_call_is_an_attempt_and_creates_no_entity(self):
+        accepted, denied, counts = to_ecs.convert([record(), record(error="AccessDenied", event_id="e-2")], "sample")
+        self.assertEqual((len(accepted), counts["denied"]), (1, 1))
         self.assertEqual(denied[0]["event"]["outcome"], "failure")
         self.assertEqual(denied[0]["aws"]["cloudtrail"]["error_code"], "AccessDenied")
         self.assertEqual(entities.graph_of(denied)[0]["nodes"], [])
+        # Through the production adapter, the fact keeps the outcome (openspec/changes/cloudtrail-denied-calls).
+        model = validate.load_model()
+        graph, _ = entities.graph_of(accepted)
+        index = adapt.EntityIndex.from_file(graph["nodes"], model, graph["edges"])
+        facts, _, _ = adapt.apply(validate.load_adapters()["cloudtrail_data"], accepted + denied, index, model.version)
+        outcome = {f["context"]["id"]: (f["data_access"].get("outcome"), f["data_access"].get("error")) for f in facts}
+        self.assertEqual(outcome, {"e-1": ("success", None), "e-2": ("failure", "AccessDenied")})
 
     def test_identity_kinds(self):
         self.assertEqual(entities.identity_node(f"arn:aws:iam::{ACCOUNT}:user/console"),

@@ -93,9 +93,10 @@ O grafo guarda só a permissão: a aresta `ACCESSES` diz que uma identidade pode
   - **com permissão:** o par tem `ACCESSES`;
   - **sem permissão no grafo:** acessou sem `ACCESSES`, em vermelho. É o caso que mais interessa à segurança;
   - **permissão sem uso:** a aresta `ACCESSES` sem nenhum acesso na janela, tracejada e esmaecida;
-- **corte e total:** os pares vêm do último acesso mais recente para o mais antigo, até o limite, e a tela diz "mostrando N de M" quando há corte. Os acessos sem ator (uma identidade que o grafo não conhece) são contados à parte.
+- **corte e total:** os pares vêm do último acesso mais recente para o mais antigo, até o limite, e a tela diz "mostrando N de M" quando há corte. Os acessos sem ator (uma identidade que o grafo não conhece) são contados à parte;
+- **tentativas negadas:** uma chamada negada (`AccessDenied` e outras, `data_access.outcome: failure`) é uma tentativa, e não um acesso. Ela não entra nos pares, no total nem na comparação com a permissão. A tela mostra "N tentativas negadas" e lista os pares com os erros, sem desenhar aresta. Um fato sem o resultado conta como acesso.
 
-Nada disso é gravado: buscar outra entidade tira os acessos da tela. No cenário sintético, com fim às 03:12 do dia do alerta, o `comprovantes-pagamentos` tem 3 pares e 102 acessos: a `api-checkout-role` (40 leituras) e a `worker-conciliacao-role` (60 exclusões) com permissão, a `api-antifraude-role` (1 leitura) sem permissão no grafo, e um acesso sem ator.
+Nada disso é gravado: buscar outra entidade tira os acessos da tela. No cenário sintético, com fim às 03:12 do dia do alerta, o `comprovantes-pagamentos` tem 3 pares e 102 acessos: a `api-checkout-role` (40 leituras) e a `worker-conciliacao-role` (60 exclusões) com permissão, a `api-antifraude-role` (1 leitura) sem permissão no grafo, e um acesso sem ator. À parte vêm 2 tentativas negadas da `api-antifraude-role`, com `AccessDenied`.
 
 No grafo da resposta do agente (tela Investigar), o menu de um nó de dados ou de identidade tem **Ver acessos observados**, com o instante e a proposta da sessão e a janela de 1 dia. A consulta vai ao portal direto, sem passar pelo agente.
 

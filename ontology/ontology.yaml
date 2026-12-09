@@ -248,7 +248,8 @@ types:
     description: >
       One read, write, delete or list in a bucket or database, from the data access logs (S3 data
       events, database audit). Only in Elasticsearch, never in the graph: the target is the data store
-      and the actor is the identity that acted (context.actor).
+      and the actor is the identity that acted (context.actor). data_access.outcome says whether it
+      happened (success) or was denied (failure, with data_access.error); without it, it counts as done.
   Risk: {storage: facts, index: risks, key: risk_id}
 
 relationships:

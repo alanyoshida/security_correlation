@@ -7,7 +7,12 @@ import { Failure, TrialPicker } from "../components/TrialPicker";
 
 export type Observed = { node: GNode; side: "target" | "actor"; window: { start: string; end: string; size: string; at_given: boolean } | null;
   total_pairs: number; shown: number; limit: number; total_accesses: number; without_actor: number;
-  summary: { permitted: number; not_permitted: number; unused: number }; nodes: GNode[]; edges: GEdge[]; unused: GEdge[] };
+  summary: { permitted: number; not_permitted: number; unused: number }; nodes: GNode[]; edges: GEdge[]; unused: GEdge[];
+  denied: Denied };
+// Denied calls (AccessDenied and others): attempts, not accesses. Listed apart, never drawn as an edge
+// (openspec/changes/cloudtrail-denied-calls).
+export type Denied = { total: number; total_pairs: number; shown: number;
+  pairs: { from: string; to: string; count: number; first: string | null; last: string | null; errors: Record<string, number> }[] };
 export const WINDOWS: [string, string][] = [["PT1H", "1 hora"], ["P1D", "1 dia"], ["P7D", "7 dias"], ["P30D", "30 dias"]];
 const edgeKey = (x: GEdge) => `${x.from}|${x.relationship}|${x.to}|${x.since ?? ""}`;
 
@@ -138,9 +143,32 @@ export function GraphScreen() {
   );
 }
 
+function DeniedList({ d, names }: { d: Denied; names: Map<string, string> }) {
+  if (!d || d.total === 0) return null;
+  const name = (id: string) => names.get(id) ?? id.split("/").pop() ?? id;
+  return (
+    <div data-testid="observed-denied">
+      <p><span className="badge not-permitted">{d.total} {d.total === 1 ? "tentativa negada" : "tentativas negadas"}</span>{" "}
+        <Shown shown={d.shown} total={d.total_pairs} noun="pares" hint="encurte a janela" /> · tentativas, não acessos: não entram no grafo</p>
+      <ul className="small">
+        {d.pairs.map((p) => (
+          <li key={`${p.from}|${p.to}`}>{name(p.from)} → {name(p.to)}: {p.count}×{" "}
+            {Object.entries(p.errors).map(([e, n]) => `${e} (${n})`).join(", ")} · {p.first} a {p.last}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ObservedLegend({ r }: { r: Observed }) {
-  if (!r.window) return <p data-testid="observed-legend">Nenhum acesso registrado para {r.node.name ?? r.node.id}.</p>;
   const names = new Map(r.nodes.map((n) => [n.id, n.name ?? n.id]));
+  names.set(r.node.id, r.node.name ?? r.node.id);
+  if (!r.window) return (
+    <div data-testid="observed-legend">
+      <p>Nenhum acesso registrado para {r.node.name ?? r.node.id}.</p>
+      <DeniedList d={r.denied} names={names} />
+    </div>
+  );
   const unusedNames = r.unused.map((u) => names.get(r.side === "target" ? u.from : u.to) ?? u.from);
   return (
     <div data-testid="observed-legend">
@@ -153,6 +181,7 @@ export function ObservedLegend({ r }: { r: Observed }) {
         {r.without_actor > 0 && <> · {r.without_actor} {r.without_actor === 1 ? "acesso sem ator" : "acessos sem ator"} (identidade fora do grafo)</>}
       </p>
       {unusedNames.length > 0 && <p className="muted">Sem uso na janela: {unusedNames.join(", ")}</p>}
+      <DeniedList d={r.denied} names={names} />
     </div>
   );
 }

@@ -2,8 +2,8 @@
 
 Steps (openspec/changes/archive/2026-12-09-public-datasets):
 1. converts each dataset to the format of the Elastic integration (to_ecs.py), counting what is discarded;
-2. builds a source directory with the graph from the log (entities.py), the accepted calls as the raw source
-   cloudtrail_data and the denied calls as cloudtrail_denied (raw index only, no adapter);
+2. builds a source directory with the graph from the log (entities.py) and every call, accepted or denied, as the
+   raw source cloudtrail_data: the adapter keeps the outcome in the fact;
 3. copies the ontology, with the adapters marking context.public_dataset instead of context.synthetic and no
    crown jewels;
 4. runs context.load against the Neo4j and the Elasticsearch of the experiment (docker-compose.yml), and checks
@@ -58,12 +58,12 @@ def ontology_copy(target):
     return target
 
 
-def source_dir(target, accepted, denied):
+def source_dir(target, docs):
     """The directory context.load reads: graph from the log, no spreadsheet rows, incidents or risks."""
     if target.exists():
         shutil.rmtree(target)
     (target / "raw").mkdir(parents=True)
-    graph, skipped = entities.graph_of(accepted)
+    graph, skipped = entities.graph_of(docs)
     (target / "graph.json").write_text(json.dumps(graph, indent=1), encoding="utf-8")
     for name in ("incidents", "risks"):
         (target / f"{name}.json").write_text("[]\n", encoding="utf-8")
@@ -71,8 +71,7 @@ def source_dir(target, accepted, denied):
     with open(target / "business_units.csv", encoding="utf-8") as f:
         header = f.readline()
     (target / "business_units.csv").write_text(header, encoding="utf-8")
-    (target / "raw" / "cloudtrail_data.json").write_text(json.dumps(accepted), encoding="utf-8")
-    (target / "raw" / "cloudtrail_denied.json").write_text(json.dumps(denied), encoding="utf-8")
+    (target / "raw" / "cloudtrail_data.json").write_text(json.dumps(docs), encoding="utf-8")
     return graph, skipped
 
 
@@ -119,13 +118,13 @@ def main(argv=None):
 
     # Event IDs repeat across datasets only by accident; the load keys facts by ID, so keep the first.
     seen, unique = set(), []
-    for doc in accepted:
+    for doc in accepted + denied:
         if doc["event"]["id"] not in seen:
             seen.add(doc["event"]["id"])
             unique.append(doc)
-    result["duplicate_event_ids"] = len(accepted) - len(unique)
+    result["duplicate_event_ids"] = len(accepted) + len(denied) - len(unique)
 
-    graph, skipped = source_dir(RUN / "source", unique, denied)
+    graph, skipped = source_dir(RUN / "source", unique)
     result["graph_from_log"] = {"nodes": len(graph["nodes"]),
                                 "by_type": {t: sum(1 for n in graph["nodes"] if n["type"] == t)
                                             for t in sorted({n["type"] for n in graph["nodes"]})},

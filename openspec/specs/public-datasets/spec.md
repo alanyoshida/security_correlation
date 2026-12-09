@@ -30,7 +30,7 @@ A conversão SHALL transformar registros CloudTrail (`{"Records": [...]}`) em do
 
 #### Scenario: Chamada negada
 - **WHEN** um registro tem `errorCode` (por exemplo `AccessDenied`)
-- **THEN** ele vira documento com `event.outcome: failure` e o código do erro, vai para a fonte à parte `cloudtrail_denied` (só o índice bruto, sem adaptador, porque o `cloudtrail_data` não lê o resultado da chamada) e não cria entidade
+- **THEN** ele vira documento com `event.outcome: failure` e o código do erro, passa pelo adaptador `cloudtrail_data` como um fato `DataAccess` com resultado `failure` e não cria entidade
 
 ### Requirement: Entidades vindas do log
 Sem inventário, o experimento SHALL criar nós para os buckets e as identidades que aparecem em chamadas bem-sucedidas, marcados com a base de origem, e um `Scope` para a conta de cada bucket, com a aresta `LOCATED_IN`. Ele MUST NOT criar outras arestas a partir dos eventos.

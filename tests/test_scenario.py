@@ -300,7 +300,8 @@ class Scenario(unittest.TestCase):
         docs = self.facts.search("data_access", {"size": 1000, "query": {"match_all": {}}})["hits"]["hits"]
         loaded = sorted(({"id": d["_source"]["context"]["id"], "target": d["_source"]["context"]["target"]["id"],
                           "actor": (d["_source"]["context"].get("actor") or {}).get("id"),
-                          "operation": d["_source"]["data_access"]["operation"], "at": d["_source"]["@timestamp"]}
+                          "operation": d["_source"]["data_access"]["operation"],
+                          "outcome": d["_source"]["data_access"].get("outcome"), "at": d["_source"]["@timestamp"]}
                          for d in docs), key=lambda a: a["id"])
         self.assertEqual(loaded, wanted)
 
