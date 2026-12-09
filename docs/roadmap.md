@@ -39,7 +39,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
 | R21 | Padrões das técnicas cobertas do ATT&CK | concluído (dois lotes) | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md) |
-| R22 | Logs de acesso a dados | em andamento | M | [data-access-logs](../openspec/changes/data-access-logs/proposal.md) |
+| R22 | Logs de acesso a dados | concluído | M | [data-access-logs](../openspec/changes/archive/2026-12-09-data-access-logs/proposal.md) |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | ideia | P | `storage-split-check` |
@@ -288,7 +288,7 @@ As sugestões passam pela mesma revisão da edição.
 - **Filtrar o alcance pelo nível de acesso.** A `T1485` mostra leitura e escrita juntas. Separar as duas exige que a travessia filtre pelo atributo `level` da aresta, ou que a ferramenta `traverse` mostre esse atributo.
 
 ### R22. Logs de acesso a dados
-**Estado:** em andamento (implementado, falta arquivar) · **Change:** [data-access-logs](../openspec/changes/data-access-logs/proposal.md) · **Tamanho:** M
+**Estado:** concluído · **Change:** [data-access-logs](../openspec/changes/archive/2026-12-09-data-access-logs/proposal.md) · **Tamanho:** M
 
 **A ideia:** carregar leituras e escritas em buckets e bancos (S3 access logs, Data Access logs, auditoria de banco) como fatos ligados ao recurso e à identidade. É o dado que falta para dizer se alguém de fato leu um pote de ouro (`T1530`, `T1213`, `T1485`).
 
