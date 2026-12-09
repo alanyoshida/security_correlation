@@ -28,6 +28,7 @@ import Stats from '../../components/landing/Stats.astro';
 import Stores from '../../components/landing/Stores.astro';
 import Features from '../../components/landing/Features.astro';
 import Flow from '../../components/landing/Flow.astro';
+import Screens from '../../components/landing/Screens.astro';
 
 <Stats />
 
@@ -155,6 +156,18 @@ type Compute: is_a: cycle in the hierarchy (Compute -> VirtualMachine -> Compute
 
 <LinkButton href="/security_correlation/cogl/quickstart/" icon="right-arrow">Quick start da COGL</LinkButton>
 <LinkButton href="/security_correlation/cogl/concepts/" variant="minimal">Conceitos</LinkButton>
+</section>
+
+<section class="landing-section">
+<span class="eyebrow">Por dentro</span>
+
+## O portal, tela por tela
+
+<p class="lead">Quem investiga, quem testa e quem aprova usam o mesmo portal. Estas são telas reais, rodando sobre o cenário sintético.</p>
+
+<Screens />
+
+<LinkButton href="/security_correlation/comecar/tour/" icon="right-arrow">Ver o tour completo</LinkButton>
 </section>
 
 <section class="landing-section cta">

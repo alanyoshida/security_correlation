@@ -43,6 +43,7 @@ export default defineConfig({
 				{
 					label: 'Usar',
 					items: [
+						{ label: 'Tour pelo portal', slug: 'comecar/tour' },
 						{ label: 'Roteiro de investigação', slug: 'projeto/roteiro-investigacao' },
 						{ label: 'Portal da ontologia', slug: 'projeto/portal' },
 						{ label: 'Servidor MCP', slug: 'projeto/mcp' },

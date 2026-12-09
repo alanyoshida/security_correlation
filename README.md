@@ -13,6 +13,7 @@ Um grafo que liga recursos, identidades, código, achados e logs de todas as fon
 
 [**Site e documentação**](https://alanyoshida.github.io/security_correlation/) ·
 [Primeiros passos](https://alanyoshida.github.io/security_correlation/comecar/primeiros-passos/) ·
+[Tour pelo portal](https://alanyoshida.github.io/security_correlation/comecar/tour/) ·
 [Linguagem COGL](https://alanyoshida.github.io/security_correlation/cogl/) ·
 [Roadmap](docs/roadmap.md)
 
