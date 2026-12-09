@@ -157,6 +157,8 @@ O editor abre `ontology.yaml`, `patterns/*.yaml` e, só para leitura, os adaptad
 
 Cada sessão do editor abre uma conexão WebSocket com a API, que copia a pasta da ontologia para uma pasta temporária e inicia ali o `python -m cogl.lsp`. O token vai na primeira mensagem, e não na URL. Os limites são 4 sessões ao mesmo tempo e 10 minutos parada.
 
+O `crown_jewels.yaml` também tem os erros enquanto se digita: a sessão leva ao servidor a gramática dos potes de ouro (`context/grammar/crown_jewels.schema.yaml`). São os erros de forma e o autocomplete das chaves. O id repetido continua aparecendo só ao salvar. A lista de gramáticas da sessão é fixa no portal e o navegador não a troca.
+
 Salvar não grava na ontologia. Cria uma proposta `edt-<hash>`, da espécie `edit`, com:
 
 - o texto novo de cada arquivo;

@@ -281,6 +281,15 @@ class Screens(unittest.TestCase):
         text = page.evaluate("window.__coglEditor.getModel().getValue()")
         self.assertIn("id: db-pagamentos-dev", text)
         self.assertIn("dados-de-cartao", text)  # the existing declaration is kept
+        # lsp-registered-grammars 3.2: the draft follows the grammar; without `reason`, the error shows before saving.
+        page.wait_for_selector("text=servidor de linguagem conectado", timeout=30000)
+        page.wait_for_selector("text=0 erro(s)", timeout=15000)
+        page.evaluate("""() => {
+            const model = window.__coglEditor.getModel();
+            model.setValue(model.getValue().replace(/    reason: >\\n      \\(por que[^\\n]*\\n(?![\\s\\S]*    reason: >\\n      \\(por que)/, ''));
+        }""")
+        page.wait_for_selector("text=/[1-9]\\d* erro\\(s\\)/", timeout=15000)
+        self.assertNotIn("(por que este recurso", page.evaluate("window.__coglEditor.getModel().getValue()"))
 
     # investigation-agent 5.4: the session is scripted (no model); the expansions hit the real API.
     def test_investigation_screen(self):

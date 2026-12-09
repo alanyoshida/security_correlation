@@ -33,7 +33,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R12 | Novas capacidades no servidor MCP | ideia | M | `mcp-triage-and-paths` |
 | R13 | Carga em fluxo | concluído | M | [streaming-load](../openspec/changes/archive/2026-12-09-streaming-load/proposal.md) |
 | R14 | Busca de entidade com índice de texto | concluído | P | [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) |
-| R15 | Servidor de linguagem com as gramáticas do projeto | ideia | M | `lsp-registered-grammars` |
+| R15 | Servidor de linguagem com as gramáticas do projeto | concluído | M | [lsp-registered-grammars](../openspec/changes/archive/2026-12-09-lsp-registered-grammars/proposal.md) |
 | R17 | Movimento lateral nos caminhos de ataque | concluído | M | [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) |
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
@@ -233,11 +233,13 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** relatório de volume ("o que cresce com o total").
 
 ### R15. Servidor de linguagem com as gramáticas do projeto
-**Estado:** ideia · **Change sugerida:** `lsp-registered-grammars` · **Tamanho:** M
+**Estado:** concluído em 2026-12-09 · **Change:** [lsp-registered-grammars](../openspec/changes/archive/2026-12-09-lsp-registered-grammars/proposal.md) · **Tamanho:** M
 
 **O problema:** o servidor de linguagem da COGL só analisa `ontology.yaml`, `adapters/*.yaml` e `patterns/*.yaml`. Os arquivos do projeto com gramática própria, como `crown_jewels.yaml`, os casos e as propostas, não têm erro enquanto se digita. O erro só aparece ao salvar.
 
 **A ideia:** a COGL aceitaria uma lista de gramáticas extras na configuração do servidor, com o padrão de arquivo de cada uma, e daria pelo menos os erros de forma e o autocomplete das chaves.
+
+**Feito:** o servidor aceita gramáticas extras nas opções de inicialização (`grammars`, com o tipo, o JSON Schema e os padrões de arquivo). Os arquivos delas têm os erros de YAML e de forma enquanto se digita, o autocomplete das chaves e a descrição ao passar o mouse. A extensão do VS Code tem `cogl.grammars`, e o projeto declara em `.vscode/settings.json` os potes de ouro, os casos e as propostas. No Editor do portal, o `crown_jewels.yaml` tem os erros enquanto se digita. Ficou de fora: as conferências de significado (como o id repetido), que continuam ao salvar.
 
 **De onde veio:** a tarefa 4.3 de `attack-paths`.
 

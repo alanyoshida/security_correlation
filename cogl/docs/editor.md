@@ -47,6 +47,35 @@ E dois comandos na paleta:
 | `cogl.pythonPath` | `${workspaceFolder}/.venv/bin/python` | Interpretador que roda o servidor. |
 | `cogl.filePatterns` | `**/ontology.yaml`, `**/adapters/*.yaml`, `**/patterns/*.yaml` | Arquivos atendidos como ontologia, adaptador e padrão. Uma pasta com outro nome, como `**/meus-padroes/*.yaml`, passa a ser atendida ao ser acrescentada aqui. |
 | `cogl.docsUrl` | o endereço do `mkdocs serve` (`http://127.0.0.1:8000`) | Base dos links da documentação, que levam a `<docsUrl>/reference/<tipo>/#<palavra>`. |
+| `cogl.grammars` | vazia | Gramáticas extras para os arquivos do próprio projeto (veja abaixo). |
+
+### Gramáticas do projeto
+
+Um projeto pode ter arquivos YAML com gramática própria, fora da COGL. Na `cogl.grammars`, cada item dá três coisas:
+
+- **o tipo:** um nome livre, que não pode ser `ontology`, `adapter` nem `pattern`;
+- **a gramática:** um JSON Schema em YAML, como as da COGL, com o caminho absoluto ou relativo à pasta aberta;
+- **os padrões de arquivo** que ela cobre.
+
+```json
+"cogl.grammars": [
+  {"kind": "crown_jewels", "schema": "context/grammar/crown_jewels.schema.yaml", "files": ["**/ontology/crown_jewels.yaml"]}
+]
+```
+
+Nesses arquivos o servidor dá, enquanto se digita:
+- os erros de leitura do YAML, incluindo a chave repetida;
+- os erros de forma da gramática;
+- o autocomplete das chaves;
+- a descrição de cada chave ao passar o mouse.
+
+Ele não confere significado nem estilo e não tem "ir para a definição": essas conferências ficam no código do projeto, ao salvar.
+
+Um arquivo da COGL continua sendo da COGL, mesmo que um padrão de gramática extra o cubra. Uma gramática que não existe ou não é um JSON Schema válido fica de fora. Cada arquivo dela recebe um aviso na primeira linha com o motivo, e as outras gramáticas seguem funcionando.
+
+Este repositório já declara, em `.vscode/settings.json`, três gramáticas: os potes de ouro, os casos (`cases/*.yaml`) e as propostas (`proposals/**/*.yaml`).
+
+Quem usa o servidor por outro editor passa a mesma lista nas opções de inicialização, em `grammars`.
 
 Se o interpretador configurado não tiver o pacote `cogl` com o servidor, a extensão mostra uma mensagem com o comando de instalação (`pip install -e ./cogl[lsp]`) e não inicia; o arquivo continua editável como YAML comum.
 

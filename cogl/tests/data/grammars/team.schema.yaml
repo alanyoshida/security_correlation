@@ -1,0 +1,17 @@
+# A project's own grammar, for the tests of the extra grammars (lsp-registered-grammars).
+$schema: https://json-schema.org/draft/2020-12/schema
+type: object
+additionalProperties: false
+required: [teams]
+properties:
+  teams:
+    description: The teams of the project.
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, owner]
+      properties:
+        id: {description: Short name of the team., type: string}
+        owner: {description: E-mail of who answers for the team., type: string}
+        level: {description: How critical the team is., enum: [low, medium, high]}

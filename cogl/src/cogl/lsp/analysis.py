@@ -22,7 +22,7 @@ import yaml
 from cogl import checks, language, lint, normalizations
 from cogl.lsp import positions
 from cogl.lsp.context import cursor_context, scalar, word_at
-from cogl.lsp.workspace import folder_of, kind_of
+from cogl.lsp.workspace import folder_of
 
 
 @dataclass
@@ -67,14 +67,18 @@ def _file_label(path, kind):
 
 
 def diagnostics(path, workspace):
-    kind = kind_of(path)
+    kind = workspace.kind_of(path)
     text = workspace.text(path)
     if kind is None or text is None:
         return []
     lines = text.split("\n")
+    grammar = workspace.grammar_of(path)
+    if grammar is not None and grammar.problem:
+        return [Diagnostic(positions.line_range(lines, 0), f"grammar {kind}: {grammar.problem}", "warning")]
     root, error_line = positions.compose(text)
     found = []      # [(Problem, message)]
     extra = []      # [Diagnostic] about the ontology in use
+    name = Path(path).name
     if kind == "ontology":
         state = workspace.model_state(folder_of(path))
         if state.text == text:
@@ -84,8 +88,10 @@ def diagnostics(path, workspace):
         found = [(p, f"ontology.yaml: {p}") for p in problems]
         if data is not None and not problems:
             found += [(w, f"ontology.yaml: {w}") for w in lint.lint_ontology(data, text)]
+    elif grammar is not None:  # a project's own file: its YAML and its shape only
+        data, problems = language.check_text(text, kind)
+        found = [(p, f"{name}: {p}") for p in problems]
     else:
-        name = Path(path).name
         try:
             data = language.load_yaml(text)
         except language.LanguageError as error:
@@ -347,15 +353,16 @@ def _declared_mixin(tree, name):
 
 # --- Completion -------------------------------------------------------------------------
 def completions(path, line, character, workspace):
-    kind = kind_of(path)
+    kind = workspace.kind_of(path)
     text = workspace.text(path)
-    if kind is None or text is None:
+    grammar = workspace.grammar_of(path)
+    if kind is None or text is None or (grammar is not None and grammar.problem):
         return []
     tree = workspace.outline(path, text)
     ctx = cursor_context(text, line, character, tree)
     if ctx is None:
         return []
-    model = workspace.model_state(folder_of(path)).model
+    model = workspace.model_state(folder_of(path)).model if grammar is None else None
     replace = ((line, ctx.start), (line, character))
     items = []
     if ctx.mode == "key":
@@ -365,7 +372,7 @@ def completions(path, line, character, workspace):
         if ctx.mode == "item" and _is_object(target):
             items = _key_completions(kind, ctx.value_path, frozenset(), model, ctx.flow)
         else:
-            dynamic = _dynamic(kind, ctx, model, tree)
+            dynamic = _dynamic(kind, ctx, model, tree) if grammar is None else None
             items = dynamic if dynamic is not None else _fixed_values(target)
             if ctx.mode == "item":
                 items = [c for c in items if c.label not in ctx.items]
@@ -418,9 +425,10 @@ def _fixed_values(schemas):
 
 # --- Hover ------------------------------------------------------------------------------
 def hover(path, line, character, workspace):
-    kind = kind_of(path)
+    kind = workspace.kind_of(path)
     text = workspace.text(path)
-    if kind is None or text is None:
+    grammar = workspace.grammar_of(path)
+    if kind is None or text is None or (grammar is not None and grammar.problem):
         return None
     found = word_at(text, line, character)
     if found is None:
@@ -434,7 +442,12 @@ def hover(path, line, character, workspace):
     if ctx.mode == "key" and ctx.prefix == word:
         keys = _keys_at(kind, ctx.path)
         if word in keys:
+            if grammar is not None:  # a project's grammar has no page in the COGL reference
+                markdown = f"**{word}** — {kind} key" + (f"\n\n{keys[word]}" if keys[word] else "")
+                return Hover(markdown, where)
             return Hover(_keyword_markdown(kind, word, keys[word], workspace.docs_url), where)
+    if grammar is not None:
+        return None
     model = workspace.model_state(folder_of(path)).model
     markdown = _name_markdown(model, word) if model is not None else None
     return Hover(markdown, where) if markdown else None
@@ -565,9 +578,9 @@ def _name_markdown(model, word):
 
 # --- Definition -------------------------------------------------------------------------
 def definition(path, line, character, workspace):
-    kind = kind_of(path)
+    kind = workspace.kind_of(path)
     text = workspace.text(path)
-    if kind is None or text is None:
+    if kind is None or text is None or workspace.grammar_of(path) is not None:
         return None
     found = word_at(text, line, character)
     if found is None:

@@ -9,6 +9,11 @@ Initialization options (all optional):
   docsUrl        base address of the documentation site, for the links of the
                  hover text (default http://127.0.0.1:8000, what mkdocs serve uses)
   filePatterns   list of globs of the files to answer for (default above)
+  grammars       extra grammars for a project's own files: [{kind, schema, files}],
+                 with the schema (JSON Schema in YAML) absolute or relative to the
+                 workspace root, and the globs of its files. Those files get their
+                 YAML and shape errors, key completion and key hover; a grammar that
+                 cannot be used gives one warning on each of its files
 
 This module only translates between the protocol and ``cogl.lsp.analysis``,
 which holds the behavior and is tested without the protocol.
@@ -128,8 +133,15 @@ server = CoglLanguageServer()
 def initialize(ls, params):
     options = params.initialization_options if isinstance(params.initialization_options, dict) else {}
     patterns = options.get("filePatterns")
+    root = uris.to_fs_path(params.root_uri) if params.root_uri else params.root_path
+    if not root and params.workspace_folders:
+        root = uris.to_fs_path(params.workspace_folders[0].uri)
     ls.cogl = Workspace(file_patterns=patterns if isinstance(patterns, list) and patterns else None,
-                        docs_url=options.get("docsUrl") if isinstance(options.get("docsUrl"), str) else None)
+                        docs_url=options.get("docsUrl") if isinstance(options.get("docsUrl"), str) else None,
+                        grammars=options.get("grammars"), root=root)
+    for grammar in ls.cogl.grammars:
+        if grammar.problem:
+            log.warning("grammar %s left out: %s", grammar.kind, grammar.problem)
 
 
 @server.feature(types.TEXT_DOCUMENT_DID_OPEN)
