@@ -46,7 +46,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
 | R27 | Bases públicas de logs reais para testar o pipeline | concluído (primeira fatia) | M | [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) |
 | R28 | Assistente de Cypher em linguagem natural | concluído | M | [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) |
-| R29 | Chamadas negadas no adaptador de CloudTrail | ideia | P | `cloudtrail-denied-calls` |
+| R29 | Chamadas negadas no adaptador de CloudTrail | concluído | P | [cloudtrail-denied-calls](../openspec/changes/archive/2026-12-09-cloudtrail-denied-calls/proposal.md) |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -446,7 +446,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 3. o BOTS v3, se valer o trabalho de tirar os dados do Splunk.
 
 ### R29. Chamadas negadas no adaptador de CloudTrail
-**Estado:** ideia · **Change sugerida:** `cloudtrail-denied-calls` · **Tamanho:** P
+**Estado:** concluído em 2026-12-09 · **Change:** [cloudtrail-denied-calls](../openspec/changes/archive/2026-12-09-cloudtrail-denied-calls/proposal.md) · **Tamanho:** P
 
 **O problema:** o adaptador `cloudtrail_data` não lê `event.outcome` nem o código do erro. A integração do Elastic traz as chamadas negadas junto com as outras, então uma leitura negada vira um fato `DataAccess` igual a uma leitura que aconteceu e aparece nos acessos observados como acesso. Nas bases públicas, 78% das chamadas do flaws.cloud deram erro.
 

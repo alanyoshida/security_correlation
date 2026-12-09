@@ -902,7 +902,8 @@ def data_access_records(scopes, resources, identities):
     s3 = []
     for n, (when, who, operation, ip, agent, key) in enumerate(sorted(plan)):
         s3.append({"@timestamp": when, "event": {"id": f"ct-data-{n + 1:04d}", "action": S3_ACTION[operation],
-                                                 "provider": "s3.amazonaws.com", "dataset": "aws.cloudtrail"},
+                                                 "provider": "s3.amazonaws.com", "dataset": "aws.cloudtrail",
+                                                 "outcome": "success"},
                    "aws": {"cloudtrail": {"user_identity": {"type": "AssumedRole",
                                                             "arn": f"arn:aws:sts::{account}:assumed-role/{who}/sessao-{n % 7}"},
                                           "resources": {"arn": f"arn:aws:s3:::{bucket}"}},
@@ -912,23 +913,38 @@ def data_access_records(scopes, resources, identities):
     # A read without permission in the graph (observed-access-view): api-antifraude-role may only read
     # db-pagamentos. It gets a fixed ID after the numbering, so the IDs above do not shift.
     s3.append({"@timestamp": "2026-11-20T03:11:00Z", "event": {"id": "ct-data-0113", "action": S3_ACTION["read"],
-                                                             "provider": "s3.amazonaws.com", "dataset": "aws.cloudtrail"},
+                                                             "provider": "s3.amazonaws.com", "dataset": "aws.cloudtrail",
+                                                             "outcome": "success"},
                "aws": {"cloudtrail": {"user_identity": {"type": "AssumedRole",
                                                         "arn": f"arn:aws:sts::{account}:assumed-role/{role('api-antifraude')}/sessao-9"},
                                       "resources": {"arn": f"arn:aws:s3:::{bucket}"}},
                        "s3": {"object": {"key": "2026/11/comprovante-0012.pdf"}}},
                "cloud": {"provider": "aws", "account": {"id": account}},
                "source": {"ip": "10.20.3.21"}, "user_agent": {"original": "aws-sdk-go/1.44"}, "synthetic": True})
+    # Two denied reads (cloudtrail-denied-calls): attempts, not accesses. Fixed IDs after the numbering.
+    for event_id, when, key in (("ct-data-0114", "2026-11-20T03:10:00Z", "2026/11/comprovante-0031.pdf"),
+                                ("ct-data-0115", "2026-11-20T03:10:20Z", "2026/11/comprovante-0032.pdf")):
+        s3.append({"@timestamp": when, "event": {"id": event_id, "action": S3_ACTION["read"],
+                                                 "provider": "s3.amazonaws.com", "dataset": "aws.cloudtrail",
+                                                 "outcome": "failure"},
+                   "aws": {"cloudtrail": {"user_identity": {"type": "AssumedRole",
+                                                            "arn": f"arn:aws:sts::{account}:assumed-role/{role('api-antifraude')}/sessao-9"},
+                                          "resources": {"arn": f"arn:aws:s3:::{bucket}"}, "error_code": "AccessDenied"},
+                           "s3": {"object": {"key": key}}},
+                   "cloud": {"provider": "aws", "account": {"id": account}},
+                   "source": {"ip": "10.20.3.21"}, "user_agent": {"original": "aws-sdk-go/1.44"}, "synthetic": True})
     database = [("2026-11-20T03:09:10Z", "orders", 1), ("2026-11-20T03:09:40Z", "payments", 2),
                 ("2026-11-20T03:10:20Z", "receipts", 3)]
     audit = []
     for n, (when, table, _) in enumerate(database):
-        audit.append({"@timestamp": when, "event": {"id": f"db-audit-{n + 1:04d}", "dataset": "aws.rds_audit"},
+        audit.append({"@timestamp": when, "event": {"id": f"db-audit-{n + 1:04d}", "dataset": "aws.rds_audit",
+                                                    "outcome": "success"},
                       "db": {"instance": "db-pagamentos", "user": {"name": role("worker-conciliacao")},
                              "statement": {"operation": DB_STATEMENT["delete"], "table": table}},
                       "cloud": {"provider": "aws", "account": {"id": account}},
                       "source": {"ip": "10.20.3.40"}, "synthetic": True})
-    audit.append({"@timestamp": "2026-11-18T14:00:00Z", "event": {"id": "db-audit-0004", "dataset": "aws.rds_audit"},
+    audit.append({"@timestamp": "2026-11-18T14:00:00Z", "event": {"id": "db-audit-0004", "dataset": "aws.rds_audit",
+                                                                  "outcome": "success"},
                   "db": {"instance": "db-pagamentos", "user": {"name": role("api-antifraude")},
                          "statement": {"operation": DB_STATEMENT["read"], "table": "payments"}},
                   "cloud": {"provider": "aws", "account": {"id": account}},
@@ -949,11 +965,11 @@ def expected_data_access(scopes, resources, raw):
         who = role_id(d["aws"]["cloudtrail"]["user_identity"]["arn"].split("/")[1])
         out.append({"id": d["event"]["id"], "target": d["aws"]["cloudtrail"]["resources"]["arn"],
                     "actor": who if who in known else None, "operation": operation[d["event"]["action"]],
-                    "at": d["@timestamp"]})
+                    "outcome": d["event"]["outcome"], "at": d["@timestamp"]})
     for d in raw["db_audit"]:
         out.append({"id": d["event"]["id"], "target": resources[("pagamentos-prod", d["db"]["instance"])],
                     "actor": role_id(d["db"]["user"]["name"]), "operation": operation[d["db"]["statement"]["operation"]],
-                    "at": d["@timestamp"]})
+                    "outcome": d["event"]["outcome"], "at": d["@timestamp"]})
     return {"accesses": sorted(out, key=lambda a: a["id"]), "unknown_role": UNKNOWN_ROLE}
 
 

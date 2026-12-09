@@ -4,6 +4,10 @@ The graph keeps only the permission (ACCESSES: the identity may access the resou
 accessed what lives in Elasticsearch, as DataAccess facts (R22). This endpoint aggregates those facts
 per identity -> resource pair in a time window and marks each pair against the ACCESSES edges in force
 at the end of the window. Nothing is written anywhere: the edges exist only on the screen.
+
+A denied call (data_access.outcome: failure, such as AccessDenied) is an attempt, not an access: it stays out of
+the pairs, the total and the comparison with the permission, and comes apart, per pair, with its error codes
+(openspec/changes/cloudtrail-denied-calls). A fact without outcome counts as an access.
 """
 from datetime import datetime, timedelta, timezone
 
@@ -21,6 +25,7 @@ WINDOWS = {"PT1H": timedelta(hours=1), "P1D": timedelta(days=1), "P7D": timedelt
 PAIR_LIMIT = 50
 PAGE = 1000
 ACTOR, TARGET = "context.actor.id", "context.target.id"
+DENIED = {"term": {"data_access.outcome": "failure"}}
 
 
 def iso(moment):
@@ -57,16 +62,37 @@ def pairs_of(facts, index, filters, exclude):
                                      "first": {"min": {"field": "@timestamp"}},
                                      "last": {"max": {"field": "@timestamp"}},
                                      "operations": {"terms": {"field": "data_access.operation", "size": 10}},
+                                     "errors": {"terms": {"field": "data_access.error", "size": 10}},
                                      "sources": {"terms": {"field": "context.source", "size": 20}}}}}})
         agg = r["aggregations"]["pairs"]
         for b in agg["buckets"]:
             out.append({"from": b["key"]["actor"], "to": b["key"]["target"], "count": b["doc_count"],
                         "first": b["first"].get("value_as_string"), "last": b["last"].get("value_as_string"),
                         "operations": {o["key"]: o["doc_count"] for o in b["operations"]["buckets"]},
+                        "errors": {o["key"]: o["doc_count"] for o in b["errors"]["buckets"]},
                         "sources": [s["key"] for s in b["sources"]["buckets"]]})
         after = agg.get("after_key")
         if not after or len(agg["buckets"]) < PAGE:
             return out
+
+
+def denied_of(facts, index, mine, exclude, window, size, limit):
+    """The denied attempts of the entity in the window, per pair: the attempts, the pairs found and those shown.
+
+    window is (start, end); None when the entity has no access at all, and then the window of the given size
+    ends at the latest attempt, the same rule as the accesses. Attempts without an actor stay out of the pairs."""
+    filters = [*mine, DENIED]
+    if window is None:
+        latest = facts.search(index, {"size": 1, "_source": ["@timestamp"], "sort": [{"@timestamp": "desc"}],
+                                      "query": {"bool": {"filter": filters, "must_not": exclude}}})["hits"]["hits"]
+        if not latest:
+            return {"total": 0, "total_pairs": 0, "shown": 0, "pairs": []}
+        end = instant(latest[0]["_source"]["@timestamp"])
+        window = (iso(end - WINDOWS[size]), iso(end))
+    filters = [*filters, {"range": {"@timestamp": {"gte": window[0], "lte": window[1]}}}]
+    pairs = sorted(pairs_of(facts, index, filters, exclude), key=lambda p: (p["last"] or "", p["from"]), reverse=True)
+    return {"total": sum(p["count"] for p in pairs), "total_pairs": len(pairs), "shown": min(limit, len(pairs)),
+            "pairs": pairs[:limit]}
 
 
 @router.get("/api/entities/observed-access")
@@ -93,6 +119,8 @@ def observed_access(request: Request, id: str = Query(min_length=1, max_length=5
     index = validate.load_model(ontology_of(state, {"proposal": proposal})).index_of("DataAccess")
     trial, exclude = trial_filter(facts, index, proposal)
     mine = [{"term": {side: id}}, *trial]
+    attempts = [*exclude]       # the denied calls of the entity
+    exclude = [*exclude, DENIED]  # everything else: the accesses that happened
 
     if at:
         end = instant(at)
@@ -103,7 +131,7 @@ def observed_access(request: Request, id: str = Query(min_length=1, max_length=5
             return {"node": node, "side": "target" if side == TARGET else "actor", "window": None,
                     "total_pairs": 0, "shown": 0, "limit": limit, "total_accesses": 0, "without_actor": 0,
                     "summary": {"permitted": 0, "not_permitted": 0, "unused": 0},
-                    "nodes": [], "edges": [], "unused": []}
+                    "nodes": [], "edges": [], "unused": [], "denied": denied_of(facts, index, mine, attempts, None, window, limit)}
         end = instant(latest[0]["_source"]["@timestamp"])
     start, end_text = iso(end - WINDOWS[window]), iso(end)
     filters = [*mine, {"range": {"@timestamp": {"gte": start, "lte": end_text}}}]
@@ -114,6 +142,7 @@ def observed_access(request: Request, id: str = Query(min_length=1, max_length=5
     total_accesses = counted["hits"]["total"]["value"]
     without_actor = counted["aggregations"]["without_actor"]["doc_count"]
     pairs = sorted(pairs_of(facts, index, filters, exclude), key=lambda p: (p["last"] or "", p["from"]), reverse=True)
+    denied = denied_of(facts, index, mine, attempts, (start, end_text), window, limit)
     shown = pairs[:limit]
 
     # The permission side: ACCESSES edges of the entity in force at the end of the window.
@@ -147,4 +176,4 @@ def observed_access(request: Request, id: str = Query(min_length=1, max_length=5
             "total_pairs": len(pairs), "shown": len(edges), "limit": limit,
             "total_accesses": total_accesses, "without_actor": without_actor,
             "summary": {"permitted": permitted, "not_permitted": len(pairs) - permitted, "unused": len(unused)},
-            "nodes": nodes, "edges": edges, "unused": unused}
+            "nodes": nodes, "edges": edges, "unused": unused, "denied": denied}

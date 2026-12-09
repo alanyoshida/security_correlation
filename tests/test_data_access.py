@@ -114,7 +114,9 @@ class OutOfTheGraph(unittest.TestCase):
         box = Toolbox(self.graph, self.facts)
         r = box.run("search_facts_query", {"index": "data_access", "size": 0, "query": {"bool": {"filter": [
             {"term": {"context.target.id": BUCKET}},
-            {"range": {"@timestamp": {"gte": "2026-11-20T00:00:00Z", "lte": AT}}}]}}, "aggs": {
+            {"range": {"@timestamp": {"gte": "2026-11-20T00:00:00Z", "lte": AT}}}],
+            # The denied attempts are not accesses (cloudtrail-denied-calls).
+            "must_not": [{"term": {"data_access.outcome": "failure"}}]}}, "aggs": {
             "operation": {"terms": {"field": "data_access.operation"}},
             "actor": {"terms": {"field": "context.actor.id"}}}})
         operations = {b["key"]: b["count"] for b in r["aggregations"]["operation"]["buckets"]}
@@ -125,6 +127,16 @@ class OutOfTheGraph(unittest.TestCase):
         self.assertEqual(actors["arn:aws:iam::222222222201:role/api-checkout-role"], 40)
         self.assertEqual(actors["arn:aws:iam::222222222201:role/api-antifraude-role"], 1)
         self.assertEqual(r["total"], 102)
+
+    def test_denied_attempts_carry_the_outcome(self):
+        box = Toolbox(self.graph, self.facts)
+        r = box.run("search_facts_query", {"index": "data_access", "size": 0, "query": {"bool": {"filter": [
+            {"term": {"context.target.id": BUCKET}}, {"term": {"data_access.outcome": "failure"}}]}}, "aggs": {
+            "actor": {"terms": {"field": "context.actor.id"}}, "error": {"terms": {"field": "data_access.error"}}}})
+        self.assertEqual(r["total"], 2)
+        self.assertEqual({b["key"]: b["count"] for b in r["aggregations"]["actor"]["buckets"]},
+                         {"arn:aws:iam::222222222201:role/api-antifraude-role": 2})
+        self.assertEqual({b["key"]: b["count"] for b in r["aggregations"]["error"]["buckets"]}, {"AccessDenied": 2})
 
 
 if __name__ == "__main__":

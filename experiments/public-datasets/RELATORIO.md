@@ -74,10 +74,10 @@ A tela de acessos observados mostrou o par `console → security-content` com as
   - O flaws.cloud, apesar do tamanho, é 95% de chamadas do EC2 e não traz nenhum evento de dados: a conta não registrava eventos de dados do S3.
   - Por isso, esta fatia não mediu volume nos fatos, só na leitura do bruto. O volume no pipeline depende da próxima fatia, com um adaptador para os eventos de gerenciamento.
 - **Ruído real:** 78% dos registros do flaws.cloud (1.507.714) são chamadas com erro, como `AccessDenied` e `UnauthorizedOperation`. É gente testando credenciais vazadas. Com dados reais, um adaptador que não olha o resultado da chamada transforma tentativas em atividade.
-- **Achado para produção:** o adaptador `cloudtrail_data` não lê `event.outcome` nem o código do erro.
+- **Achado para produção:** o adaptador `cloudtrail_data` não lia `event.outcome` nem o código do erro.
   - A integração do Elastic traz as chamadas negadas junto com as outras. Em produção, uma leitura negada viraria um fato `DataAccess` igual a uma leitura que aconteceu, e apareceria nos acessos observados.
   - Nenhuma das bases desta fatia tem leitura de objeto negada, então isso não apareceu nos números.
-  - O experimento separa as negadas numa fonte à parte (`cloudtrail_denied`). A correção no adaptador ficou registrada no roadmap.
+  - A change `cloudtrail-denied-calls` (R29) corrigiu isso: o fato guarda `data_access.outcome` e `data_access.error`, e os acessos observados mostram as tentativas negadas à parte. As negadas das bases passam pelo adaptador como as outras chamadas.
 - **Sem inventário, o grafo nasce do log.** Os buckets e as identidades vêm das chamadas bem-sucedidas, e a conta vem do `recipientAccountId`. A carga exige que todo recurso esteja num escopo, então a conta vira um `Scope` com `LOCATED_IN`. Nenhum evento vira aresta.
 
 ## O que não foi medido

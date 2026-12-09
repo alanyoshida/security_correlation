@@ -23,6 +23,13 @@ Cada evento de acesso a um bucket ou banco SHALL virar um fato `DataAccess` no �
 - **WHEN** a carga lê da auditoria do `db-pagamentos` um `DELETE` feito pela `worker-conciliacao-role`
 - **THEN** existe um fato `DataAccess` com a operação `delete`, o `db-pagamentos` como alvo e a `worker-conciliacao-role` como ator
 
+### Requirement: Resultado da chamada
+Todo fato `DataAccess` SHALL trazer o resultado (`success` ou `failure`) e, quando a fonte traz, o código do erro. Um evento sem resultado na fonte SHALL ficar sem o campo, e as consultas SHALL contá-lo como bem-sucedido.
+
+#### Scenario: Leitura negada
+- **WHEN** a carga lê um `GetObject` da `api-antifraude-role` no `comprovantes-pagamentos` com `event.outcome: failure` e o erro `AccessDenied`
+- **THEN** existe um fato `DataAccess` com a operação `read`, o resultado `failure` e o erro `AccessDenied`
+
 ### Requirement: Logs de acesso fora do grafo
 A carga dos logs de acesso MUST NOT criar nós nem arestas no Neo4j. O total de nós e arestas do grafo MUST ser o mesmo com e sem essas fontes.
 A descoberta da ontologia MUST NOT propor relações de grafo a partir de uma fonte de log, isto é, de um adaptador cujo fato declara um ator. O relatório da descoberta registra o par descartado com o motivo `event_log`.

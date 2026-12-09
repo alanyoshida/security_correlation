@@ -49,6 +49,7 @@ fact:
         DROP: delete
         TRUNCATE: delete
     data_access.action: db.statement.operation
+    data_access.outcome: event.outcome
     data_access.object: db.statement.table
     source.ip: source.ip
   fixed:

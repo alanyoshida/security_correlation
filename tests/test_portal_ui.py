@@ -186,6 +186,10 @@ class Screens(unittest.TestCase):
         for expected in ("2026-11-19T03:12:00Z", "3 pares", "102 acessos", "2 com permissão",
                          "1 sem permissão no grafo", "1 acesso sem ator", "ana.exemplo"):
             self.assertIn(expected, legend)
+        # cloudtrail-denied-calls: the denied reads come apart, never as an edge.
+        denied = page.inner_text("[data-testid=observed-denied]")
+        for expected in ("2 tentativas negadas", "api-antifraude-role → comprovantes-pagamentos", "AccessDenied (2)"):
+            self.assertIn(expected, denied)
         classes = page.evaluate("""() => { const cy = window.__cyGraphs.filter(g => !g.destroyed()).at(-1);
             return cy.edges().map(e => [e.data('raw').relationship, e.data('raw').from.split('/').pop(), e.classes().join(' ')]); }""")
         marked = {(r, who): c for r, who, c in classes}

@@ -42,6 +42,10 @@ fact:
         ListObjects: list
         ListObjectsV2: list
     data_access.action: event.action
+    # The result of the call: a denied call (AccessDenied) is an attempt, not an access. Without it in the
+    # document, the fact has no outcome and counts as an access (openspec/changes/cloudtrail-denied-calls).
+    data_access.outcome: event.outcome
+    data_access.error: aws.cloudtrail.error_code
     data_access.object: aws.s3.object.key
     source.ip: source.ip
     user_agent.original: user_agent.original

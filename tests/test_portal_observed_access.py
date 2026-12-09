@@ -78,6 +78,23 @@ class ObservedAccess(unittest.TestCase):
                          [ROLE("worker-conciliacao-role"), ROLE("api-antifraude-role"), ROLE("api-checkout-role")])
         self.assertTrue(all(e["relationship"] == "ACCESSED" and e["observed"] for e in r["edges"]))
 
+    # cloudtrail-denied-calls: the two denied reads of api-antifraude-role are attempts, not accesses.
+    def test_denied_attempts_come_apart(self):
+        r = self.get(id=BUCKET, at=AT).json()
+        antifraude = self.pairs(r)[ROLE("api-antifraude-role")]
+        self.assertEqual((antifraude["count"], antifraude["errors"]), (1, {}))
+        self.assertEqual(r["total_accesses"], 102)
+        denied = r["denied"]
+        self.assertEqual((denied["total"], denied["total_pairs"], denied["shown"]), (2, 1, 1))
+        pair = denied["pairs"][0]
+        self.assertEqual((pair["from"], pair["to"], pair["count"], pair["errors"], pair["operations"]),
+                         (ROLE("api-antifraude-role"), BUCKET, 2, {"AccessDenied": 2}, {"read": 2}))
+        self.assertEqual((pair["first"], pair["last"]), ("2026-11-20T03:10:00.000Z", "2026-11-20T03:10:20.000Z"))
+
+    def test_no_denied_attempts(self):
+        r = self.get(id=ROLE("worker-conciliacao-role"), at=AT).json()
+        self.assertEqual(r["denied"], {"total": 0, "total_pairs": 0, "shown": 0, "pairs": []})
+
     def test_cut_and_total(self):
         r = self.get(id=BUCKET, at=AT, limit=1).json()
         self.assertEqual((r["shown"], r["total_pairs"], r["limit"]), (1, 3, 1))

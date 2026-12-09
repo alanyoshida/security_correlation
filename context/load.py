@@ -56,7 +56,8 @@ FACTS_MAPPING = {
         }},
         # Data access logs (DataAccess): the normalized operation and the action of the source.
         "data_access": {"properties": {"operation": {"type": "keyword"}, "action": {"type": "keyword"},
-                                       "object": {"type": "keyword"}}},
+                                       "object": {"type": "keyword"}, "outcome": {"type": "keyword"},
+                                       "error": {"type": "keyword"}}},
         "source": {"properties": {"ip": {"type": "keyword"}}},
         "user_agent": {"properties": {"original": {"type": "keyword"}}},
         # Network flows (context/flows.py): keywords and numbers, so that they can be filtered and aggregated.

@@ -161,8 +161,9 @@ INVESTIGATION_SPECS = [
                         "destination.id (a resource, or external:<ip>); in data_access (reads, writes, deletes and lists in "
                         "buckets and databases) context.target.id is the data store, context.actor.id the identity "
                         "that acted, data_access.operation (read, write, delete, list), data_access.action (the "
-                        "source's action, such as DeleteObject), data_access.object, source.ip, "
-                        "user_agent.original. At most 50 documents and "
+                        "source's action, such as DeleteObject), data_access.object, data_access.outcome (success, or "
+                        "failure for a denied attempt such as AccessDenied, with data_access.error; a document "
+                        "without it is an access that happened), source.ip, user_agent.original. At most 50 documents and "
                         "50 buckets; 'total' is the real number of matching documents, and 'other' in a terms "
                         "aggregation counts the documents outside the returned buckets."),
         "input_schema": {

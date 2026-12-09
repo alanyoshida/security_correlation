@@ -7,8 +7,8 @@ the experiment converts to that format and tests the production adapter as it is
 
 The first slice keeps only the S3 object-level calls the adapter knows (the keys of data_access.operation). The
 rest is discarded and counted by reason. Calls with an errorCode (AccessDenied and others) are converted with
-event.outcome: failure, but go to a separate list: the adapter does not read the outcome, so a denied call
-would become a DataAccess fact like an access that happened.
+event.outcome: failure and the error code; the adapter keeps both in the fact (data_access.outcome,
+data_access.error), so a denied call is an attempt, not an access (openspec/changes/cloudtrail-denied-calls).
 """
 import gzip
 import io
@@ -100,7 +100,7 @@ def to_ecs(record, dataset):
 
 
 def convert(records, dataset):
-    """(accepted, denied, counts): the documents of the slice, the denied calls apart, and the counts."""
+    """(accepted, denied, counts): the documents of the slice that happened, the denied ones, and the counts."""
     accepted, denied, discarded = [], [], Counter()
     total = 0
     for record in records:
