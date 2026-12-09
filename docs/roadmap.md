@@ -29,7 +29,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/archive/2026-12-01-network-flows/proposal.md) |
 | R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
 | R10 | Padrões de triagem para outros observáveis | concluído | M | [more-triage-patterns](../openspec/changes/archive/2026-12-01-more-triage-patterns/proposal.md) |
-| R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
+| R11 | Sugestão de potes de ouro | concluído | M | [crown-jewel-suggestions](../openspec/changes/archive/2026-12-09-crown-jewel-suggestions/proposal.md) |
 | R12 | Novas capacidades no servidor MCP | ideia | M | `mcp-triage-and-paths` |
 | R13 | Carga em fluxo | concluído | M | [streaming-load](../openspec/changes/archive/2026-12-09-streaming-load/proposal.md) |
 | R14 | Busca de entidade com índice de texto | concluído | P | [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) |
@@ -195,9 +195,11 @@ Isso é arrumação, não precisa de change.
 **A ideia:** padrões de triagem para identidade (quem é, o que assume, o que alcança, quem a usa), credencial e imagem (onde roda, de qual repositório vem). O assistente de padrões pode rascunhá-los, e eles entram pelas propostas de edição.
 
 ### R11. Sugestão de potes de ouro
-**Estado:** ideia · **Change sugerida:** `crown-jewel-suggestions` · **Tamanho:** M · **Depende de:** R1
+**Estado:** concluído em 2026-12-09 · **Change:** [crown-jewel-suggestions](../openspec/changes/archive/2026-12-09-crown-jewel-suggestions/proposal.md) · **Tamanho:** M · **Depende de:** R1
 
-**A ideia:** os potes de ouro continuam declarados por pessoas, mas o sistema sugere candidatos como propostas pendentes, cada um com a evidência. Os sinais seriam:
+**Feito:** a tela de caminhos lista os bancos e buckets sem pote, com cinco sinais e a evidência de cada um (classificação, risco da unidade, escrita, uso observado e nome). A sugestão vira proposta só quando uma pessoa a completa no Editor e salva; o servidor recalcula os sinais em `evidence.suggested_by`. Ficou de fora: propostas pendentes criadas sozinhas, porque a declaração precisa de motivo, dono e impacto.
+
+**A ideia original:** os potes de ouro continuam declarados por pessoas, mas o sistema sugere candidatos como propostas pendentes, cada um com a evidência. Os sinais seriam:
 - classificação de dados vinda das fontes;
 - riscos ligados à unidade de negócio;
 - muitas identidades com escrita no recurso;

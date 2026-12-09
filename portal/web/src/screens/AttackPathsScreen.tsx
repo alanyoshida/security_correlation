@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../api";
 import { GraphView, type GEdge, type GNode } from "../components/GraphView";
 import { Failure, TrialPicker } from "../components/TrialPicker";
+import { Shown } from "../components/Shown";
+import { handOff } from "../handoff";
+import { useCan } from "../session";
 
 type Step = { node: { id: string; type: string; name?: string; kind?: string }; edge: null | Record<string, any> };
 type Finding = { id: string; title?: string; severity?: string; public_exploit: boolean; target: string };
@@ -68,6 +71,43 @@ export function PathDetail({ path }: { path: AttackPath }) {
         </>
       )}
       <GraphView nodes={nodes} edges={edges} layout="breadthfirst" height={320} />
+    </div>
+  );
+}
+
+type Signal = { kind: string; evidence: Record<string, any> };
+type Candidate = { id: string; name: string; type: string; scope?: string; signals: Signal[]; draft: string };
+type Suggestions = { total: number; shown: number; candidates: Candidate[] };
+const SIGNAL: Record<string, (e: Record<string, any>) => string> = {
+  classification: (e) => `classificação ${e.data_classification}`,
+  business_risk: (e) => `risco da unidade: ${(e.risks ?? []).map((r: any) => `${r.title} (${r.severity})`).join("; ")}`,
+  writers: (e) => `${e.identities.length} identidades com escrita`,
+  observed_use: (e) => `${e.identities} identidade(s) acessaram e ${e.denied} tentativa(s) negada(s) em ${e.window_days} dias`,
+  name: (e) => `nome com ${e.words.join(", ")}`,
+};
+
+// Data stores that look like crown jewels and nobody declared (openspec/specs/crown-jewel-suggestions).
+function JewelSuggestions({ at }: { at: string }) {
+  const canPropose = useCan("tester");
+  const [result, setResult] = useState<Suggestions | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<Suggestions>("/api/crown-jewels/suggestions", { query: { at: at || null, limit: 5 } })
+      .then(setResult).catch((e) => setError(errorText(e)));
+  }, [at]);
+  return (
+    <div data-testid="jewel-suggestions">
+      <h3>Sugestões de potes de ouro</h3>
+      <p className="small muted">Bancos e buckets que nenhum pote designa, com os sinais que apontam para eles. Nada muda sem uma proposta revisada.</p>
+      <Failure error={error} />
+      {result && <Shown shown={result.shown} total={result.total} noun="sugestão(ões)" />}
+      {result?.candidates.map((c) => (
+        <div key={c.id} className="small" data-testid="jewel-suggestion">
+          <strong>{c.name}</strong> <span className="muted">({c.type}{c.scope ? `, ${c.scope}` : ""})</span>
+          <ul>{c.signals.map((s) => <li key={s.kind}>{(SIGNAL[s.kind] ?? (() => s.kind))(s.evidence)}</li>)}</ul>
+          {canPropose && <button onClick={() => handOff("suggestion", { resource: c.id, name: c.name, draft: c.draft }, "editor")}
+            data-testid="propose-jewel">Propor</button>}
+        </div>))}
     </div>
   );
 }
@@ -138,6 +178,7 @@ export function AttackPathsScreen() {
             <div className="ids">{j.targets.map((t) => <span key={t}>{t}</span>)}</div>
             {j.missing.length > 0 && <div className="error">Não encontrado no grafo: {j.missing.map((m) => m.id ?? `${m.name} em ${m.scope}`).join(", ")}</div>}
           </div>))}
+        <JewelSuggestions at={result ? at : ""} />
       </aside>
     </div>
   );

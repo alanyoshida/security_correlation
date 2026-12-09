@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api";
 import { FilePicker } from "../components/FilePicker";
 import { Failure } from "../components/TrialPicker";
-import { take, type DraftHandoff } from "../handoff";
+import { take, type DraftHandoff, type SuggestionHandoff } from "../handoff";
 import { CoglClient, ROOT } from "../lsp";
 import { useCan } from "../session";
 
@@ -24,6 +24,7 @@ export function EditorScreen() {
   const [saved, setSaved] = useState<{ id: string; commit: string; files: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftHandoff | null>(null);
+  const [suggestion, setSuggestion] = useState<SuggestionHandoff | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const diffBox = useRef<HTMLDivElement>(null);
@@ -65,6 +66,23 @@ export function EditorScreen() {
         setDraft(draft);
         setSummary(`${draft.technique}: rascunho do assistente de padrões (${draft.run})`);
       }
+      // A crown jewel suggestion, opened from the attack paths screen: the declaration drafted at the end of
+      // crown_jewels.yaml, for the person to complete (reason, owner, impact).
+      const suggested = take<SuggestionHandoff>("suggestion");
+      let first = draft?.path ?? "ontology.yaml";
+      if (suggested) {
+        const uri = monaco.Uri.parse(`${ROOT}/ontology/crown_jewels.yaml`);
+        const model = monaco.editor.getModel(uri);
+        if (model) model.setValue(model.getValue().replace(/\n*$/, "\n") + suggested.draft);
+        else {
+          monaco.editor.createModel("crown_jewels:\n" + suggested.draft, "yaml", uri);
+          originals.current.set("crown_jewels.yaml", "");
+          list = [...list, { path: "crown_jewels.yaml", text: "", editable: true, reason: null }];
+        }
+        setSuggestion(suggested);
+        setSummary(`Pote de ouro sugerido: ${suggested.name}`);
+        first = "crown_jewels.yaml";
+      }
       setFiles(list);
       // Files whose text differs from what was loaded, marked with a dot in the picker.
       const prefix = `${ROOT}/ontology/`;
@@ -74,7 +92,7 @@ export function EditorScreen() {
         .map(([path]) => path)));
       monaco.editor.getModels().forEach((m) => m.onDidChangeContent(recount));
       recount();
-      show(draft?.path ?? "ontology.yaml", list);
+      show(first, list);
       await c.connect();
       if (!alive) return;
       c.registerProviders();
@@ -106,7 +124,8 @@ export function EditorScreen() {
     setError(null); setSaved(null);
     const edited = changed();
     if (!Object.keys(edited).length) { setError("Nada mudou."); return; }
-    try { setSaved(await api("/api/edits", { body: { summary, files: edited, drafted_by: draft?.run ?? null } })); }
+    try { setSaved(await api("/api/edits", { body: { summary, files: edited, drafted_by: draft?.run ?? null,
+      suggestion: suggestion?.resource ?? null } })); }
     catch (e) { setError(errorText(e)); }
   }
 
@@ -136,6 +155,11 @@ export function EditorScreen() {
           Rascunho do assistente de padrões ({draft.run}) aberto em <code>{draft.path}</code>
           {draft.status === "changes_existing" ? ", sobre o padrão existente" : ", como padrão novo"}. Revise antes de salvar: ao salvar, você é o autor da proposta, e a evidência registra a origem do rascunho.
           {draft.status === "changes_existing" && <button onClick={() => setShowDiff(!showDiff)} data-testid="toggle-diff">{showDiff ? "Esconder a diferença" : "Ver a diferença"}</button>}
+        </div>)}
+      {suggestion && (
+        <div className="notice small" data-testid="suggestion-notice">
+          Sugestão de pote de ouro para <strong>{suggestion.name}</strong> esboçada no fim de <code>crown_jewels.yaml</code>.
+          Complete o motivo, o dono e o impacto antes de salvar: ao salvar, você é o autor da proposta, e a evidência registra os sinais, calculados de novo no servidor.
         </div>)}
       {showDiff && <div ref={diffBox} className="editor" data-testid="draft-diff" />}
       {file && !file.editable && <div className="notice small">{file.reason ?? "Somente leitura para o seu papel."}</div>}

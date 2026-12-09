@@ -19,7 +19,7 @@ from context.stores import Facts, Graph, config
 from discovery import decision
 from discovery.workspace import Workspace
 from discovery import edit
-from portal.api import agent, assistants, attack_paths, computations, cypher_assistant, investigate, observed_access, cases as case_routes, editor, \
+from portal.api import agent, assistants, attack_paths, computations, crown_jewel_suggestions, cypher_assistant, investigate, observed_access, cases as case_routes, editor, \
     graph as graph_routes, lsp, proposals as proposal_routes
 from portal.api.audit import Audit
 from portal.api.jobs import ElasticJobStore, Jobs
@@ -94,6 +94,7 @@ def create_app(settings=None, keys=None, audit=None, new_graph=Graph, new_facts=
     app.include_router(agent.router)
     app.include_router(assistants.router)
     app.include_router(attack_paths.router)
+    app.include_router(crown_jewel_suggestions.router)
     app.include_router(computations.router)
     app.include_router(investigate.router)
     app.include_router(editor.router)

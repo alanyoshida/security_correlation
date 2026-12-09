@@ -3,13 +3,16 @@
 
 export type TraversalHandoff = { technique: string; value: string; at: string; network: string; scope: string; note?: string };
 export type DraftHandoff = { run: string; path: string; text: string; technique: string; status: string | null };
+// A crown jewel suggestion opened in the editor (openspec/specs/crown-jewel-suggestions).
+export type SuggestionHandoff = { resource: string; name: string; draft: string };
+type Key = "traversal" | "draft" | "suggestion";
 
-export function handOff(key: "traversal" | "draft", value: TraversalHandoff | DraftHandoff, screen: string) {
+export function handOff(key: Key, value: TraversalHandoff | DraftHandoff | SuggestionHandoff, screen: string) {
   sessionStorage.setItem(`handoff:${key}`, JSON.stringify(value));
   window.location.hash = screen;
 }
 
-export function take<T>(key: "traversal" | "draft"): T | null {
+export function take<T>(key: Key): T | null {
   const raw = sessionStorage.getItem(`handoff:${key}`);
   if (!raw) return null;
   sessionStorage.removeItem(`handoff:${key}`);

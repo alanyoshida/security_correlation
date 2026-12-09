@@ -39,6 +39,8 @@ class SaveEdit(BaseModel):
     files: dict[str, str] = Field(min_length=1, max_length=50)
     # The pattern assistant run the edit started from; the evidence is read from the stored run.
     drafted_by: str | None = Field(None, max_length=40)
+    # The crown jewel suggestion (a data store ID) the edit started from; its signals are computed again here.
+    suggestion: str | None = Field(None, max_length=400)
 
 
 @router.post("/api/edits", status_code=201)
@@ -46,7 +48,8 @@ def save_edit(body: SaveEdit, request: Request, person: Person = Depends(require
     from portal.api.assistants import drafted_by
     audit = request.app.state.audit
     author = person.author
-    params = {"files": sorted(body.files), **({"drafted_by": body.drafted_by} if body.drafted_by else {})}
+    params = {"files": sorted(body.files), **({"drafted_by": body.drafted_by} if body.drafted_by else {}),
+              **({"suggestion": body.suggestion} if body.suggestion else {})}
     if any(len(t) > MAX_FILE_CHARS for t in body.files.values()):
         raise HTTPException(413, f"a file passes {MAX_FILE_CHARS} characters")
     origin = None
@@ -56,13 +59,36 @@ def save_edit(body: SaveEdit, request: Request, person: Person = Depends(require
             message = f"no pattern assistant run {body.drafted_by}"
             audit.record(request, person, "refused", action="save_edit", target=None, detail=message, params=params)
             raise HTTPException(422, {"message": message, "errors": [message]})
+    suggested = None
+    if body.suggestion:
+        suggested, message = suggestion_evidence(request, body)
+        if message:
+            audit.record(request, person, "refused", action="save_edit", target=None, detail=message, params=params)
+            raise HTTPException(422, {"message": message, "errors": [message]})
     try:
         p = edit.create_edit(request.app.state.workspace, body.files, body.summary, author,
-                             graph_run=request.app.state.new_graph().cypher, drafted_by=origin)
+                             graph_run=request.app.state.new_graph().cypher, drafted_by=origin,
+                             suggested_by=suggested)
     except edit.EditError as error:
         audit.record(request, person, "refused", action="save_edit", target=None, detail=str(error), params=params)
         raise HTTPException(422, {"message": str(error).split(":")[0], "errors": error.errors or [str(error)]})
     audit.record(request, person, "ok", action="save_edit", target=p["id"], commit=p["commit"],
                  params={"files": sorted(p["diff"]["files"]), "summary": p["summary"],
-                         **({"drafted_by": body.drafted_by} if body.drafted_by else {})})
+                         **({"drafted_by": body.drafted_by} if body.drafted_by else {}),
+                         **({"suggestion": body.suggestion} if body.suggestion else {})})
     return {"id": p["id"], "commit": p["commit"], "files": sorted(p["diff"]["files"]), "evidence": p["evidence"]}
+
+
+def suggestion_evidence(request, body):
+    """(evidence, None) of the suggestion the edit started from, computed again now; (None, reason) when the
+    edit does not declare it or the store is no longer a candidate (crown-jewel-suggestions)."""
+    from context import crown_jewel_suggestions as suggestions
+    if body.suggestion not in body.files.get("crown_jewels.yaml", ""):
+        return None, f"the edit of crown_jewels.yaml does not designate the suggested {body.suggestion}"
+    state = request.app.state
+    found = suggestions.suggest(state.new_graph(), state.new_facts(), only=body.suggestion)["candidates"]
+    if not found:
+        return None, f"{body.suggestion} is no longer a crown jewel candidate (designated already, or no signal)"
+    c = found[0]
+    return {"resource": c["id"], "name": c["name"], "at": suggestions.iso(suggestions.datetime.now(
+        suggestions.timezone.utc)), "signals": c["signals"]}, None
