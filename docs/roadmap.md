@@ -44,7 +44,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | ideia | P | `storage-split-check` |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
-| R28 | Assistente de Cypher em linguagem natural | em andamento | M | [cypher-assistant](../openspec/changes/cypher-assistant/proposal.md) |
+| R28 | Assistente de Cypher em linguagem natural | concluído | M | [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -363,7 +363,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **De onde veio:** a conversa sobre o R22 (2026-12-09): o grafo fica com a permissão, e o acesso observado vem do log.
 
 ### R28. Assistente de Cypher em linguagem natural
-**Estado:** em andamento · **Change:** [cypher-assistant](../openspec/changes/cypher-assistant/proposal.md) · **Tamanho:** M
+**Estado:** concluído em 2026-12-09 · **Change:** [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) · **Tamanho:** M
 
 **O problema:** a tela Cypher só serve a quem sabe Cypher e conhece os nomes da ontologia, a vigência das arestas e o que fica no grafo e o que fica no Elasticsearch.
 
@@ -403,3 +403,4 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 | Mapa de cobertura do ATT&CK (R20) | `attack-coverage` (arquivada) | 2026-12-01 |
 | Padrões das técnicas cobertas do ATT&CK (R21) | `attack-covered-patterns` (arquivada) | 2026-12-02 |
 | Padrões das técnicas, segundo lote (R21) | `more-technique-patterns` (arquivada) | 2026-12-02 |
+| Assistente de Cypher em linguagem natural (R28) | `cypher-assistant` (arquivada) | 2026-12-09 |

@@ -27,7 +27,7 @@
 ## 6. Tela Cypher
 
 - [x] 6.1 Em `portal/web/src/screens/CypherScreen.tsx`, acrescentar acima do editor o campo da pergunta, os botões "Gerar consulta" e "Refinar", o "Desfazer", e o painel com a explicação, as suposições, os tipos e relações usados, o aviso de `unchecked` e a mensagem de `outside_graph` com o link para Investigar. Acrescentar também o aviso de que a pergunta vai para a API da Anthropic. Verificar com `npm run build` e no navegador, com o portal de pé: gerar, revisar, executar, ver "N de M" numa consulta grande e confirmar que nada roda antes do clique.
-- [ ] 6.2 Ler `GET /api/agent/status` e, desligado, desabilitar o campo com o motivo, mantendo Executar. Verificar no navegador com o portal sem `ANTHROPIC_API_KEY`. (Feito no código e coberto pelo 503 da API e pelo ramo do teste de tela; falta ver no navegador, porque o `.env` desta máquina tem a chave.)
+- [x] 6.2 Ler `GET /api/agent/status` e, desligado, desabilitar o campo com o motivo, mantendo Executar. Verificar no navegador com o portal sem `ANTHROPIC_API_KEY`. (Conferido num navegador de teste com o `/api/agent/status` respondendo desligado, porque o `.env` desta máquina tem a chave: o campo e os botões ficam desabilitados com o motivo, e Executar funciona.)
 - [x] 6.3 Acrescentar a `tests/test_portal_ui.py` um teste de que o testador vê o campo da pergunta na tela Cypher e o leitor não vê a tela. Verificar rodando o teste com o portal e o Keycloak de pé; sem eles, ele se pula.
 
 ## 7. Documentação
