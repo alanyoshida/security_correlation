@@ -3,7 +3,10 @@
 The full load reads the inventory graph, the spreadsheet, the incidents, the
 risks and the raw sources. Each raw source goes to the raw-<source> index;
 the ones with an adapter in ontology/adapters/ become facts and edges through
-the adapter. The owner and business unit cascade is applied and written to
+the adapter. The raw sources are read one document at a time and written in batches of RAW_BATCH: raw
+documents, facts of the adapter, owner and business unit, so that memory does not grow with the size of a
+source (openspec/changes/archive/2026-12-09-streaming-load). The network flows are the exception: flows.build needs all the
+records of the source at once. The owner and business unit cascade is applied and written to
 both stores. The full load replaces whatever was there before. At the end the
 graph verifier (context/verify.py) runs on what was loaded and its count per
 defect class goes into the summary; a defect does not undo the load. The check of
@@ -28,6 +31,7 @@ from context.stores import Facts, Graph
 from ontology import validate
 
 BATCH = 500
+RAW_BATCH = 5000  # raw documents per batch of the load (openspec/changes/archive/2026-12-09-streaming-load)
 FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow", "DataAccess", "ApiCall")
 
 FACTS_MAPPING = {
@@ -79,19 +83,81 @@ CASCADE_EDGES = (("business_unit", "BELONGS_TO", "BusinessUnit"), ("owner", "OWN
 
 
 def read_source_dir(source_dir):
+    """The small files, whole: graph, incidents, risks and spreadsheet. The raw sources are read in a stream
+    (raw_files and iter_json_array)."""
     source_dir = Path(source_dir)
     data = {n: json.loads((source_dir / f"{n}.json").read_text(encoding="utf-8"))
             for n in ("graph", "incidents", "risks")}
     with open(source_dir / "business_units.csv", encoding="utf-8") as f:
         data["spreadsheet"] = list(csv.DictReader(f))
-    data["raw"] = {c.stem: json.loads(c.read_text(encoding="utf-8"))
-                   for c in sorted((source_dir / "raw").glob("*.json"))}
     return data
 
 
+def raw_files(source_dir):
+    return sorted((Path(source_dir) / "raw").glob("*.json"))
+
+
+_SEPARATORS = " \t\r\n,"
+
+
+def iter_json_array(path, chunk=1 << 20):
+    """The documents of a file with a JSON array, one at a time, reading the file in blocks of chunk
+    characters. An empty file has no documents."""
+    decoder = json.JSONDecoder()
+    with open(path, encoding="utf-8") as f:
+        buf, pos, eof, opened = "", 0, False, False
+
+        def fill():
+            nonlocal buf, pos, eof
+            data = f.read(chunk)
+            eof = not data
+            buf, pos = buf[pos:] + data, 0
+
+        while True:
+            while pos < len(buf) and buf[pos] in _SEPARATORS:
+                pos += 1
+            if pos >= len(buf):
+                if eof:
+                    if opened:
+                        raise ValueError(f"{path}: the JSON array is not closed")
+                    return
+                fill()
+                continue
+            if not opened:
+                if buf[pos] != "[":
+                    raise ValueError(f"{path}: not a JSON array")
+                opened, pos = True, pos + 1
+                continue
+            if buf[pos] == "]":
+                return
+            try:
+                doc, end = decoder.raw_decode(buf, pos)
+            except json.JSONDecodeError:
+                if eof:
+                    raise
+                fill()  # the document goes on in the next block
+                continue
+            if end >= len(buf) and not eof:  # a number or a literal may go on in the next block
+                fill()
+                continue
+            pos = end
+            yield doc
+
+
+def batches_of(items, size):
+    """Lists of at most size items, from any iterable."""
+    batch = []
+    for item in items:
+        batch.append(item)
+        if len(batch) == size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
+
+
 def in_batches(items):
-    for i in range(0, len(items), BATCH):
-        yield items[i:i + BATCH]
+    yield from batches_of(items, BATCH)
 
 
 def raw_index(source):
@@ -191,32 +257,46 @@ def load_crown_jewels(graph, ontology=None, model=None):
     return {"nodes": len(nodes), "edges": len(edges), "missing": missing}
 
 
+def reset_raw_index(facts, source):
+    index = raw_index(source)
+    facts.call("DELETE", f"{index}?ignore_unavailable=true")
+    # load.order is load metadata (not a source field): it gives the reading order.
+    facts.call("PUT", index, {"mappings": {"dynamic": True, "properties": {
+        "load": {"properties": {"order": {"type": "long"}}}}}})
+    return index
+
+
+def write_raw(facts, index, docs, first):
+    """Writes a batch of raw documents numbered from first; returns how many."""
+    numbered = [{**d, "load": {"order": first + i}} for i, d in enumerate(docs)]
+    return facts.bulk_write(index, numbered, lambda d: f"{d['load']['order']:06d}") if docs else 0
+
+
 def load_raw(facts, raw):
     count = {}
     for source, docs in raw.items():
-        index = raw_index(source)
-        facts.call("DELETE", f"{index}?ignore_unavailable=true")
-        # load.order is load metadata (not a source field): it gives the reading order.
-        facts.call("PUT", index, {"mappings": {"dynamic": True, "properties": {
-            "load": {"properties": {"order": {"type": "long"}}}}}})
-        numbered = [{**d, "load": {"order": i}} for i, d in enumerate(docs)]
-        count[index] = facts.bulk_write(
-            index, numbered, lambda d: f"{d['load']['order']:06d}") if docs else 0
+        count[reset_raw_index(facts, source)] = write_raw(facts, raw_index(source), docs, 0)
     return count
 
 
-def read_index(facts, index, query=None, batch=1000):
-    """Every document of an index, in insertion order."""
-    docs, after = [], None
+def read_index_pages(facts, index, query=None, batch=1000):
+    """The documents of an index in insertion order, one page (list) at a time."""
+    after = None
     while True:
         body = {"size": batch, "sort": [{"load.order": "asc"}], "query": query or {"match_all": {}}}
         if after:
             body["search_after"] = after
         hits = facts.call("POST", f"{index}/_search", body)["hits"]["hits"]
-        docs += [{k: v for k, v in h["_source"].items() if k != "load"} for h in hits]
+        if hits:
+            yield [{k: v for k, v in h["_source"].items() if k != "load"} for h in hits]
         if len(hits) < batch:
-            return docs
+            return
         after = hits[-1]["sort"]
+
+
+def read_index(facts, index, query=None, batch=1000):
+    """Every document of an index, in insertion order."""
+    return [doc for page in read_index_pages(facts, index, query, batch) for doc in page]
 
 
 def fact_index(model, type_):
@@ -227,17 +307,19 @@ def fact_indices(model):
     return sorted({model.index_of(t) for t in FACT_ROOTS})
 
 
-def apply_adapters(model, adapters, raw, index, mark=None):
-    """Facts by index, edges and pending items of every source with an adapter."""
-    by_index, edges, pending = {}, [], {}
-    for source, ad in sorted(adapters.items()):
-        docs = raw.get(source, [])
-        facts_, edges_, pend = apply(ad, docs, index, model.version, mark)
-        if ad.get("fact"):
-            by_index.setdefault(fact_index(model, ad["fact"]["type"]), []).extend(facts_)
-        edges += edges_
-        pending.update(pend)
-    return by_index, edges, pending
+def merge_edges(edges, new):
+    """Adds the edges of one batch to edges ({key: edge}), keeping the earliest since of each, as the adapter
+    does inside a batch."""
+    for e in new:
+        key = (e["from"], e["relationship"], e["to"])
+        current = edges.get(key)
+        if current is None or (e["props"]["since"] and (current["props"]["since"] or "") > e["props"]["since"]):
+            edges[key] = e
+
+
+def merge_pending(pending, new):
+    for key, values in new.items():
+        pending[key] = sorted(set(pending.get(key, [])) | set(values))
 
 
 def enrich(docs, resolved):
@@ -258,15 +340,46 @@ def fact_id(doc):
     return f"{c['id']}~{c['proposal']}" if c.get("load_state") == "in_trial" else c["id"]
 
 
-def load_facts(facts, by_index, model):
+def reset_fact_indices(facts, model):
     count = {}
     for root in FACT_ROOTS:
         index = model.index_of(root)
         facts.call("DELETE", f"{index}?ignore_unavailable=true")
         facts.call("PUT", index, {"mappings": FACTS_MAPPING})
-        docs = by_index.get(index, [])
-        count[index] = facts.bulk_write(index, docs, fact_id) if docs else 0
+        count[index] = 0
     return count
+
+
+def load_facts(facts, by_index, model):
+    count = reset_fact_indices(facts, model)
+    for index, docs in by_index.items():
+        count[index] += facts.bulk_write(index, docs, fact_id) if docs else 0
+    return count
+
+
+def load_sources(facts, model, adapters, source_dir, index, enrichment, batch_size):
+    """Reads each raw source in a stream and writes it in batches: raw documents, then the facts of the
+    adapter with owner and business unit. Returns the counts, the adapter edges, the pending items and the
+    records of the network flows (read whole: flows.build needs them all)."""
+    facts_count, raw_count = reset_fact_indices(facts, model), {}
+    edges, pending, flow_records = {}, {}, []
+    for path in raw_files(source_dir):
+        source, ad = path.stem, adapters.get(path.stem)
+        raw = reset_raw_index(facts, source)
+        raw_count[raw] = 0
+        for batch in batches_of(iter_json_array(path), batch_size):
+            raw_count[raw] += write_raw(facts, raw, batch, raw_count[raw])
+            if source == flows.SOURCE:
+                flow_records += batch
+            if not ad:
+                continue
+            new, new_edges, new_pending = apply(ad, batch, index, model.version)
+            merge_edges(edges, new_edges)
+            merge_pending(pending, new_pending)
+            if ad.get("fact") and new:
+                target = fact_index(model, ad["fact"]["type"])
+                facts_count[target] += facts.bulk_write(target, enrich(new, enrichment), fact_id)
+    return facts_count, raw_count, list(edges.values()), pending, flow_records
 
 
 def verify_loaded(graph, model):
@@ -274,7 +387,7 @@ def verify_loaded(graph, model):
     return verify.verify(model, *verify.read_graph(graph.cypher))
 
 
-def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
+def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None, batch_size=RAW_BATCH):
     model = validate.load_model(ontology)
     adapters = validate.load_adapters(ontology)
     data = read_source_dir(source_dir)
@@ -284,21 +397,22 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None):
         data["graph"], data["spreadsheet"], model)
     nodes = data["graph"]["nodes"] + extra_nodes
     index = EntityIndex.from_file(nodes, model, data["graph"]["edges"] + extra_edges)
-    by_index, adapter_edges, adapter_pending = apply_adapters(model, adapters, data["raw"], index)
+    enrichment = {**resolved, **derived}
+    facts_count, raw_count, adapter_edges, adapter_pending, flow_records = load_sources(
+        facts, model, adapters, source_dir, index, enrichment, batch_size)
     pending.update(adapter_pending)
-    by_index.setdefault(model.index_of("Incident"), []).extend(data["incidents"])
-    by_index.setdefault(model.index_of("Risk"), []).extend(data["risks"])
-    for docs in by_index.values():
-        enrich(docs, {**resolved, **derived})
+    for type_, docs in (("Incident", data["incidents"]), ("Risk", data["risks"])):
+        if docs:
+            facts_count[model.index_of(type_)] += facts.bulk_write(
+                model.index_of(type_), enrich(docs, enrichment), fact_id)
 
     load_graph(graph, nodes, data["graph"]["edges"] + extra_edges + adapter_edges, model)
     jewels = load_crown_jewels(graph, ontology, model)
-    flow_docs, flow_nodes, flow_edges, flow_summary = flows.build(graph, data["raw"].get(flows.SOURCE, []), model.version)
+    flow_docs, flow_nodes, flow_edges, flow_summary = flows.build(graph, flow_records, model.version)
     flows.write_graph(graph, model, flow_nodes, flow_edges)
     if flow_docs:
-        by_index.setdefault(model.index_of("NetworkFlow"), []).extend(flow_docs)
-    raw_count = load_raw(facts, data["raw"])
-    facts_count = load_facts(facts, by_index, model)
+        flow_index = model.index_of("NetworkFlow")
+        facts_count[flow_index] += facts.bulk_write(flow_index, flow_docs, fact_id)
     Path(source_dir, "pending.json").write_text(
         json.dumps(pending, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
@@ -383,16 +497,20 @@ def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
     if not ad:
         computations.mark(facts, "source", ontology, detail=source, version=model.version)
         return {"source": source, "edges": 0, "facts": 0}
-    docs = read_index(facts, raw_index(source))
     index = EntityIndex.from_graph(graph, model)
-    new, edges, pending = apply(ad, docs, index, model.version)
-    create_edges(graph, edges)
-    if new:
-        targets = {f["context"]["target"]["id"] for f in new if f["context"].get("target")}
-        enrich(new, bu_and_owner_from_graph(graph, targets))
-        facts.bulk_write(fact_index(model, ad["fact"]["type"]), new, fact_id)
+    edges, pending, count = {}, {}, 0
+    # One page of the raw index at a time (openspec/changes/archive/2026-12-09-streaming-load).
+    for page in read_index_pages(facts, raw_index(source), batch=RAW_BATCH):
+        new, new_edges, new_pending = apply(ad, page, index, model.version)
+        merge_edges(edges, new_edges)
+        merge_pending(pending, new_pending)
+        if new:
+            targets = {f["context"]["target"]["id"] for f in new if f["context"].get("target")}
+            enrich(new, bu_and_owner_from_graph(graph, targets))
+            count += facts.bulk_write(fact_index(model, ad["fact"]["type"]), new, fact_id)
+    create_edges(graph, list(edges.values()))
     computations.mark(facts, "source", ontology, detail=source, version=model.version)
-    return {"source": source, "edges": len(edges), "facts": len(new),
+    return {"source": source, "edges": len(edges), "facts": count,
             "pending": {k: len(v) for k, v in pending.items()}}
 
 

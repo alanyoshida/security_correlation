@@ -27,7 +27,7 @@ O `run.py`:
 - carrega tudo no Neo4j (porta 7476) e no Elasticsearch (porta 9201) do experimento;
 - confere o gabarito pela tela de acessos observados (R26).
 
-O resultado vai para `data/result.json`. Com o flaws.cloud, a carga usa uns 8 GB de memória. O `--sample N` lê só os primeiros N registros de cada base.
+O resultado vai para `data/result.json`. Com o flaws.cloud, o experimento usa 1 GB de memória no pico. O `--sample N` lê só os primeiros N registros de cada base.
 
 ## As bases
 
@@ -109,7 +109,25 @@ Rodado em 09/12/2026, para a change `cloudtrail-management-events`. Cada chamada
   | 300.000 registros | 225.532 | 48 s | 1,6 GB |
   | inteiro | 1.174.060 | 4 min 26 s | 8,1 GB |
 
-  Com o CloudTrail da empresa, que cresce todo dia, a carga precisa ler e enviar cada fonte em lotes. Isso ficou registrado no roadmap.
+  Com o CloudTrail da empresa, que cresce todo dia, a carga precisa ler e enviar cada fonte em lotes. Isso foi feito no R13, descrito logo abaixo.
+
+## Carga em lotes (R13)
+
+Rodado em 09/12/2026, para a change `streaming-load`. A carga passou a ler cada fonte bruta um documento por vez e a gravar em lotes de 5.000 documentos: os brutos, os fatos do adaptador e a unidade de negócio e o dono.
+
+| | Antes | Em lotes |
+|---|---|---|
+| Limite de memória do processo | 6 GB (parou) e 13 GB (passou) | 4 GB (passou) |
+| Pico de memória | 8,1 GB | 1,0 GB |
+| Tempo da carga | 4 min 26 s | 5 min |
+| Fatos `ApiCall` | 1.174.060 | 1.174.060 |
+| Pendências (alvos e identidades) | 108 e 7 | 108 e 7 |
+| Conferência da divisão entre os bancos | sem avisos | sem avisos |
+
+- **O pico de 1 GB é da conversão do experimento, e não da carga.** Ele vem do conjunto de `eventID` já vistos e do grafo montado na leitura das bases. A carga em lotes não subiu esse pico.
+- **O tempo subiu 13%**, porque cada lote pede um refresh do Elasticsearch para que os documentos fiquem buscáveis.
+- **O tamanho dos índices** variou um pouco (266 MB no `api_calls`), porque o Elasticsearch ainda não tinha juntado os segmentos dos lotes.
+- **Os fluxos de rede continuam lidos inteiros**, porque o resumo das conexões precisa de todos os registros. Essa leitura em lotes fica para a fatia do LANL.
 
 ## O que não foi medido
 

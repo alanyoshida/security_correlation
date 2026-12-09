@@ -31,7 +31,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R10 | Padrões de triagem para outros observáveis | concluído | M | [more-triage-patterns](../openspec/changes/archive/2026-12-01-more-triage-patterns/proposal.md) |
 | R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
 | R12 | Novas capacidades no servidor MCP | ideia | M | `mcp-triage-and-paths` |
-| R13 | Carga em fluxo | ideia | M | `streaming-load` |
+| R13 | Carga em fluxo | concluído | M | [streaming-load](../openspec/changes/archive/2026-12-09-streaming-load/proposal.md) |
 | R14 | Busca de entidade com índice de texto | concluído | P | [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) |
 | R15 | Servidor de linguagem com as gramáticas do projeto | ideia | M | `lsp-registered-grammars` |
 | R17 | Movimento lateral nos caminhos de ataque | concluído | M | [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) |
@@ -47,7 +47,6 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R27 | Bases públicas de logs reais para testar o pipeline | concluído (segunda fatia) | M | [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) |
 | R28 | Assistente de Cypher em linguagem natural | concluído | M | [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) |
 | R29 | Chamadas negadas no adaptador de CloudTrail | concluído | P | [cloudtrail-denied-calls](../openspec/changes/archive/2026-12-09-cloudtrail-denied-calls/proposal.md) |
-| R30 | Carga das fontes brutas em lotes | ideia | P | `streaming-load` |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -214,13 +213,13 @@ As sugestões passam pela mesma revisão da edição.
 **A ideia:** expor também os caminhos de ataque e talvez a triagem, com o mesmo limite e a mesma auditoria. Isso muda o contrato do MCP, então pede uma spec própria.
 
 ### R13. Carga em fluxo
-**Estado:** ideia · **Change sugerida:** `streaming-load` · **Tamanho:** M
+**Estado:** concluído em 2026-12-09 · **Change:** [streaming-load](../openspec/changes/archive/2026-12-09-streaming-load/proposal.md) · **Tamanho:** M
 
-**O problema:** a carga monta tudo em memória antes de gravar, com 1,7 GB de pico na escala de 1.000.
+**O problema:** a carga monta tudo em memória antes de gravar. Ela usa uns 7 KB por documento: 1,7 GB de pico na escala de 1.000 e 8,1 GB no flaws.cloud (1,17 milhão de chamadas), que parou com 6 GB de limite.
 
-**A ideia:** para volumes dez vezes maiores, ler e gravar por fonte, em fluxo.
+**A ideia:** ler cada fonte bruta em fluxo e adaptar e gravar em lotes, com a memória presa ao tamanho do lote. O índice das entidades continua inteiro na memória, porque o grafo é pequeno.
 
-**De onde veio:** relatório de volume, problema 7.
+**De onde veio:** relatório de volume, problema 7, e a segunda fatia do R27 (2026-12-09, [relatório](../experiments/public-datasets/RELATORIO.md)), que tinha registrado o mesmo problema como R30. Os dois foram juntados aqui.
 
 ### R14. Busca de entidade com índice de texto
 **Estado:** concluído em 2026-12-09 · **Change:** [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) · **Tamanho:** P
@@ -444,7 +443,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **Segunda fatia (concluída em 2026-12-09):** [cloudtrail-management-events](../openspec/changes/archive/2026-12-09-cloudtrail-management-events/proposal.md), o tipo de fato `ApiCall` e o adaptador `cloudtrail_management`:
 - o flaws.cloud inteiro virou 1.174.060 fatos `ApiCall` (sem as cópias), carregados em 4 min 26 s, com a divisão entre os bancos sem avisos;
 - 99,7% das chamadas do flaws.cloud não trazem o alvo em `resources`;
-- a carga usou 8,1 GB de memória, porque lê a fonte bruta inteira: a carga em lotes virou o R30.
+- a carga usou 8,1 GB de memória, porque lê a fonte bruta inteira: a carga em lotes ficou no R13.
 
 **Próximas fatias:**
 1. ~~um adaptador para os eventos de gerenciamento (IAM, STS, EC2), que é onde estão o volume e o ruído das bases~~ (segunda fatia);
@@ -459,12 +458,3 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **A ideia:** o fato guarda o resultado (`data_access.outcome`). Os acessos observados contam só os bem-sucedidos e mostram as tentativas negadas à parte, porque uma tentativa negada também é um sinal.
 
 **De onde veio:** a primeira fatia do R27 (2026-12-09).
-
-### R30. Carga das fontes brutas em lotes
-**Estado:** ideia · **Change sugerida:** `streaming-load` · **Tamanho:** P
-
-**O problema:** a carga (`context/load.py`) lê cada fonte bruta inteira para a memória antes de adaptar e enviar. Ela usa uns 7 KB por documento: o flaws.cloud, com 1,17 milhão de chamadas, precisou de 8,1 GB e parou com 6 GB de limite. O CloudTrail da empresa cresce todo dia.
-
-**A ideia:** ler a fonte bruta em fluxo e adaptar e enviar em lotes, com a memória presa ao tamanho do lote. O índice das entidades continua inteiro na memória, porque o grafo é pequeno.
-
-**De onde veio:** a segunda fatia do R27 (2026-12-09, [relatório](../experiments/public-datasets/RELATORIO.md)).
