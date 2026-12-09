@@ -143,6 +143,10 @@ def apply(ad, docs, index, version, mark=None):
     facts, edges, pending = [], {}, {}
     for doc in docs:
         resolved, failures = resolve_entities(ad, doc, index)
+        # Two entities may read the same field with different types (the target of a management call is an
+        # identity or a resource): when one of them matched, the other's miss is not pending.
+        matched = {(ad["entities"][local]["field"]) for local in resolved}
+        failures = [f for f in failures if f[0] not in matched]
         for field, reason, value in failures:
             pending.setdefault(f"{ad['source']}:{field}:{reason}", set()).add(value)
         if ad.get("fact"):

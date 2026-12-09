@@ -72,6 +72,71 @@ sources:
       pair: []
       reason: event_log
       support: 115
+  cloudtrail_management:
+    adapter: true
+    fields:
+    - field: aws.cloudtrail.error_code
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 5 documents
+    - field: aws.cloudtrail.resources.arn
+      class: already_mapped
+      distinct: 3
+      shape: arn_aws
+    - field: aws.cloudtrail.user_identity.arn
+      class: already_mapped
+      distinct: 3
+      shape: arn_aws
+    - field: cloud.account.id
+      class: low_cardinality
+      distinct: 1
+      shape: number
+      reason: 1 distinct values in 5 documents
+    - field: cloud.provider
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 5 documents
+    - field: event.action
+      class: no_match
+      distinct: 4
+      shape: text
+    - field: event.dataset
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 5 documents
+    - field: event.id
+      class: no_match
+      distinct: 5
+      shape: text
+    - field: event.outcome
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 5 documents
+    - field: event.provider
+      class: no_match
+      distinct: 3
+      shape: text
+    - field: source.ip
+      class: weak
+      distinct: 3
+      shape: ipv4
+      type: NetworkAddress
+      rate: 0.333
+      unique_rate: 0.0
+    - field: user_agent.original
+      class: no_match
+      distinct: 3
+      shape: repo_path
+    pairs: []
+    discarded_pairs:
+    - source: cloudtrail_management
+      pair: []
+      reason: event_log
+      support: 5
   compute_inventory:
     adapter: true
     fields:

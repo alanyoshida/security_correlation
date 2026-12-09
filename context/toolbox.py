@@ -151,7 +151,7 @@ INVESTIGATION_SPECS = [
     },
     {
         "name": "search_facts_query",
-        "description": ("Searches the fact indices in Elasticsearch (findings, incidents, risks, flows, data_access) with a closed "
+        "description": ("Searches the fact indices in Elasticsearch (findings, incidents, risks, flows, data_access, api_calls) with a closed "
                         "subset of the query language: bool, term, terms, range, match, exists, ids, match_all; "
                         "aggregations terms, date_histogram, cardinality, value_count, min, max, missing. Useful fields: "
                         "context.id, context.type, context.state (open, fixed), context.target.id, "
@@ -163,13 +163,17 @@ INVESTIGATION_SPECS = [
                         "that acted, data_access.operation (read, write, delete, list), data_access.action (the "
                         "source's action, such as DeleteObject), data_access.object, data_access.outcome (success, or "
                         "failure for a denied attempt such as AccessDenied, with data_access.error; a document "
-                        "without it is an access that happened), source.ip, user_agent.original. At most 50 documents and "
+                        "without it is an access that happened), source.ip, user_agent.original; in api_calls (management calls to the "
+                        "cloud: assume a role, create a key, change a policy) context.actor.id is the identity that "
+                        "called, context.target.id what it acted on (when the log names it), api_call.action (such "
+                        "as AssumeRole), api_call.service, api_call.outcome (success or failure), api_call.error, "
+                        "api_call.resource, source.ip. At most 50 documents and "
                         "50 buckets; 'total' is the real number of matching documents, and 'other' in a terms "
                         "aggregation counts the documents outside the returned buckets."),
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["index", "query", "aggs", "size"],
             "properties": {
-                "index": {"type": "string", "enum": ["findings", "incidents", "risks", "flows", "data_access"]},
+                "index": {"type": "string", "enum": ["findings", "incidents", "risks", "flows", "data_access", "api_calls"]},
                 "query": {"type": ["object", "null"], "description": "The query, or null for all documents."},
                 "aggs": {"type": ["object", "null"], "description": "Named aggregations, or null."},
                 "size": {"type": "integer", "description": "Documents to return, 0 to 50."},

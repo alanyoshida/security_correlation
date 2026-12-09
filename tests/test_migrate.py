@@ -48,10 +48,12 @@ def essence_of_old(old):
 ADDED_AFTER_CONVERSION = {
     "types": {"EntryPoint", "Internet", "CrownJewel",  # attack-paths
               "ExternalEndpoint", "NetworkFlow",  # network-flows
-              "DataAccess"},  # data-access-logs
+              "DataAccess",  # data-access-logs
+              "ApiCall"},  # cloudtrail-management-events
     "relationships": {"EXPOSES", "ROUTES_TO", "DESIGNATES",  # attack-paths
                       "CONNECTS_TO", "FLOWS_FROM",  # network-flows
-                      "TOUCHES", "PERFORMED_BY"},  # data-access-logs
+                      "TOUCHES", "PERFORMED_BY",  # data-access-logs
+                      "ACTS_ON"},  # cloudtrail-management-events
 }
 
 

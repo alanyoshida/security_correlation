@@ -1,4 +1,4 @@
-# Bases públicas de logs reais: primeira fatia (CloudTrail)
+# Bases públicas de logs reais: CloudTrail
 
 Rodado em 09/12/2026, para a change `public-datasets` (R27). A pergunta era: o pipeline lê CloudTrail real de ponta a ponta, sem mudar o código, e o que se perde no caminho?
 
@@ -27,7 +27,7 @@ O `run.py`:
 - carrega tudo no Neo4j (porta 7476) e no Elasticsearch (porta 9201) do experimento;
 - confere o gabarito pela tela de acessos observados (R26).
 
-O resultado vai para `data/result.json`.
+O resultado vai para `data/result.json`. Com o flaws.cloud, a carga usa uns 8 GB de memória. O `--sample N` lê só os primeiros N registros de cada base.
 
 ## As bases
 
@@ -80,8 +80,39 @@ A tela de acessos observados mostrou o par `console → security-content` com as
   - A change `cloudtrail-denied-calls` (R29) corrigiu isso: o fato guarda `data_access.outcome` e `data_access.error`, e os acessos observados mostram as tentativas negadas à parte. As negadas das bases passam pelo adaptador como as outras chamadas.
 - **Sem inventário, o grafo nasce do log.** Os buckets e as identidades vêm das chamadas bem-sucedidas, e a conta vem do `recipientAccountId`. A carga exige que todo recurso esteja num escopo, então a conta vira um `Scope` com `LOCATED_IN`. Nenhum evento vira aresta.
 
+## Segunda fatia: eventos de gerenciamento
+
+Rodado em 09/12/2026, para a change `cloudtrail-management-events`. Cada chamada que não é de objeto do S3 vira um fato `ApiCall` no índice `api_calls`, pelo adaptador `cloudtrail_management`. A pergunta era: o pipeline aguenta o flaws.cloud inteiro?
+
+| Base | Registros | Chamadas de gerenciamento | Negadas | Sem alvo | Descartadas (sem identidade) |
+|---|---|---|---|---|---|
+| attack_data T1530 bucket público | 9 | 9 | 0 | 0 | 0 |
+| attack_data T1485 | 8 | 8 | 0 | 2 | 0 |
+| Invictus | 2.900 | 2.823 | 300 | 2.164 | 77 |
+| flaws.cloud | 1.939.207 | 1.878.932 | 1.506.066 | 1.872.592 | 60.275 |
+
+- **Cópias no flaws.cloud:** 713.423 registros repetem o `eventID` de outro, e todos são cópias exatas do mesmo registro. A carga guarda um de cada, então ficaram 1.174.060 fatos `ApiCall`.
+- **Ações:** são 1.238 ações diferentes. O `RunInstances` sozinho são 1.323.105 registros (70%), quase todos negados: gente testando chaves vazadas para minerar. Depois vêm `DescribeSnapshots`, `GetBucketAcl`, `AssumeRole` e `GetCallerIdentity`.
+- **Alvo:** 99,7% das chamadas do flaws.cloud e 77% das do Invictus não trazem `resources`, então o fato fica sem alvo. Para ações como `RunInstances` e `CreateAccessKey`, o alvo está em `requestParameters`, ação por ação. Se a investigação precisar do alvo dessas chamadas, a extração por ação é o próximo passo.
+- **Carga do flaws.cloud inteiro, com as bases pequenas juntas:**
+  - converter levou 56 s, com 1 GB de memória no pico, porque a conversão grava em disco um documento por vez;
+  - a carga levou 4 min 26 s, com 8,1 GB de memória no pico;
+  - o índice `api_calls` ficou com 1.174.060 documentos e 230 MB em disco, e o bruto, com outros 240 MB;
+  - o grafo ficou com 33 nós e 1 aresta. A conferência da divisão entre os bancos não avisou, e a carga ficou consistente;
+  - 108 alvos e 7 identidades que chamaram ficaram nas pendências, porque o grafo, que nasce do log, não os conhece;
+  - os bancos do projeto não mudaram, e o gabarito do T1530 continua encontrado.
+- **Achado para produção: a carga lê a fonte bruta inteira para a memória.** Ela usa uns 7 KB por documento: com 6 GB de limite, o flaws.cloud parou por falta de memória, e com mais memória passou em 8,1 GB. A medida em amostras:
+
+  | Amostra do flaws.cloud | Fatos `ApiCall` | Carga | Pico de memória |
+  |---|---|---|---|
+  | 100.000 registros | 84.559 | 20 s | 670 MB |
+  | 300.000 registros | 225.532 | 48 s | 1,6 GB |
+  | inteiro | 1.174.060 | 4 min 26 s | 8,1 GB |
+
+  Com o CloudTrail da empresa, que cresce todo dia, a carga precisa ler e enviar cada fonte em lotes. Isso ficou registrado no roadmap.
+
 ## O que não foi medido
 
-- Eventos de gerenciamento (IAM, STS, EC2), que são a maior parte das bases.
+- O alvo das chamadas que não trazem `resources` (extração de `requestParameters` por ação).
 - O LANL, com autenticação e fluxos, nem a decisão dos destinos externos do `CONNECTS_TO` (R25).
 - Volume nos fatos e na tela, que depende de uma base com muitos eventos de dados.

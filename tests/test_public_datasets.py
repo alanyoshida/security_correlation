@@ -39,8 +39,10 @@ def record(name="GetObject", source="s3.amazonaws.com", arn=None, bucket="eviden
 
 class Convert(unittest.TestCase):
     def test_read_by_assumed_role_becomes_a_data_access(self):
-        accepted, denied, counts = to_ecs.convert([record()], "sample")
-        self.assertEqual((counts["accepted"], counts["denied"], denied), (1, 0, []))
+        docs, counts = to_ecs.convert([record()], "sample")
+        accepted = docs["cloudtrail_data"]
+        self.assertEqual((counts["cloudtrail_data"], counts["denied"]["cloudtrail_data"], docs["cloudtrail_management"]),
+                         (1, 0, []))
         doc = accepted[0]
         self.assertEqual(doc["event"]["action"], "GetObject")
         self.assertEqual(doc["aws"]["cloudtrail"]["resources"]["arn"], "arn:aws:s3:::evidence")
@@ -65,17 +67,46 @@ class Convert(unittest.TestCase):
         self.assertEqual(fact["context"]["target"]["id"], "arn:aws:s3:::evidence")
         self.assertEqual(fact["context"]["actor"]["id"], f"arn:aws:iam::{ACCOUNT}:role/reader-role")
 
-    def test_management_events_are_discarded_and_counted(self):
-        records = [record("AssumeRole", "sts.amazonaws.com", bucket=None), record("PutBucketAcl"),
-                   record("GetObject", event_id=None), record()]
-        accepted, _, counts = to_ecs.convert(records, "sample")
-        self.assertEqual(len(accepted), 1)
-        self.assertEqual(counts["records"], 4)
-        self.assertEqual(counts["discarded"], {"not_s3": 1, "s3_not_object_call": 1, "no_event_id": 1})
+    def test_management_events_go_to_their_source(self):
+        # cloudtrail-management-events: every call with an identity that is not an S3 object call is a
+        # management call, including the bucket-level ones (PutBucketAcl).
+        role = f"arn:aws:iam::{ACCOUNT}:role/target-role"
+        assume = record("AssumeRole", "sts.amazonaws.com", bucket=None, event_id="e-2")
+        assume["resources"] = [{"type": "AWS::IAM::Role", "ARN": role}]
+        service = record(event_id="e-5")
+        service["userIdentity"] = {"type": "AWSService", "invokedBy": "cloudtrail.amazonaws.com"}
+        records = [assume, record("PutBucketAcl", event_id="e-3"),
+                   record("GetCallerIdentity", "sts.amazonaws.com", bucket=None, event_id="e-4"),
+                   record("GetObject", event_id=None), service, record()]
+        docs, counts = to_ecs.convert(records, "sample")
+        self.assertEqual(len(docs["cloudtrail_data"]), 1)
+        management = {d["event"]["id"]: d for d in docs["cloudtrail_management"]}
+        self.assertEqual(sorted(management), ["e-2", "e-3", "e-4"])
+        self.assertEqual(management["e-2"]["aws"]["cloudtrail"]["resources"]["arn"], role)
+        self.assertNotIn("resources", management["e-4"]["aws"]["cloudtrail"])
+        self.assertEqual((counts["records"], counts["without_target"]), (6, 1))
+        self.assertEqual(counts["discarded"], {"no_event_id": 1, "no_identity_arn": 1})
+        self.assertEqual(counts["actions"], {"AssumeRole": 1, "PutBucketAcl": 1, "GetCallerIdentity": 1})
+
+        # Through the production adapter: actor and target; the caller is a node, the target only when known.
+        model = validate.load_model()
+        graph, _ = entities.graph_of(docs["cloudtrail_management"], data=False)
+        self.assertEqual([n["type"] for n in graph["nodes"]], ["WorkloadIdentity"])
+        index = adapt.EntityIndex.from_file(graph["nodes"] + [{"id": role, "type": "WorkloadIdentity"}], model, [])
+        facts, edges, pending = adapt.apply(validate.load_adapters()["cloudtrail_management"],
+                                            docs["cloudtrail_management"], index, model.version)
+        by_id = {f["context"]["id"]: f for f in facts}
+        self.assertEqual(by_id["e-2"]["context"]["target"]["id"], role)
+        self.assertEqual(by_id["e-2"]["api_call"]["action"], "AssumeRole")
+        self.assertEqual(list(edges), [])
+        # The bucket of PutBucketAcl is not in this graph: it goes to the pending items.
+        self.assertEqual([k.split(":", 1)[1] for k in pending], ["aws.cloudtrail.resources.arn:unmatched"] * len(pending))
 
     def test_denied_call_is_an_attempt_and_creates_no_entity(self):
-        accepted, denied, counts = to_ecs.convert([record(), record(error="AccessDenied", event_id="e-2")], "sample")
-        self.assertEqual((len(accepted), counts["denied"]), (1, 1))
+        docs, counts = to_ecs.convert([record(), record(error="AccessDenied", event_id="e-2")], "sample")
+        accepted = [d for d in docs["cloudtrail_data"] if d["event"]["outcome"] == "success"]
+        denied = [d for d in docs["cloudtrail_data"] if d["event"]["outcome"] == "failure"]
+        self.assertEqual((len(accepted), counts["denied"]["cloudtrail_data"]), (1, 1))
         self.assertEqual(denied[0]["event"]["outcome"], "failure")
         self.assertEqual(denied[0]["aws"]["cloudtrail"]["error_code"], "AccessDenied")
         self.assertEqual(entities.graph_of(denied)[0]["nodes"], [])
@@ -132,8 +163,9 @@ EXFIL = fetch.path_of("attack_data_t1530_exfil")
 class DownloadedT1530(unittest.TestCase):
     def test_answer_key(self):
         key = fetch.DATASETS["attack_data_t1530_exfil"]["answer_key"]
-        accepted, _, counts = to_ecs.convert_file(EXFIL, "attack_data_t1530_exfil")
-        self.assertEqual(counts["accepted"], counts["records"])
+        docs, counts = to_ecs.convert(to_ecs.read_records(EXFIL), "attack_data_t1530_exfil")
+        accepted = docs["cloudtrail_data"]
+        self.assertEqual(counts["cloudtrail_data"], counts["records"])
         graph, _ = entities.graph_of(accepted)
         self.assertEqual({n["id"] for n in graph["nodes"] if n["type"] != "Scope"}, {key["bucket"], key["actor"]})
 

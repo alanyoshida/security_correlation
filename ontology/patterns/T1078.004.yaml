@@ -90,6 +90,12 @@ facts:
     from: Incident
     relationship: INVOLVES
     to: Identity
+  - id: identity_api_calls
+    target: identity
+    from: ApiCall
+    relationship: PERFORMED_BY
+    to: Identity
+    within: P1D
 activity:
   - O que a credencial fez na janela do alerta e nas 24 horas anteriores.
   - De quais endereços de origem ela foi usada, e se algum é inédito.

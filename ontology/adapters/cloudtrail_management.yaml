@@ -1,0 +1,55 @@
+source: cloudtrail_management
+index: raw-cloudtrail_management
+description: >-
+  Eventos de gerenciamento do AWS CloudTrail (assumir role, criar chave, mudar política, criar instância), no
+  formato da integração do Elastic. Viram fatos ApiCall, só no Elasticsearch: o ator é a identidade que chamou e o
+  alvo, quando o log traz em resources, a identidade ou o recurso sobre o qual ela agiu
+  (openspec/changes/archive/2026-12-09-cloudtrail-management-events). As chamadas de objeto do S3 ficam no cloudtrail_data.
+entities:
+  identity:
+    # For an assumed role the ARN is the session (arn:aws:sts::<account>:assumed-role/<role>/<session>).
+    field: aws.cloudtrail.user_identity.arn
+    type: Identity
+    normalization:
+      value: assumed_role_arn
+      key: id
+    proposal: null
+  target_identity:
+    # The first resource of the event: a role assumed, a user that got a key.
+    field: aws.cloudtrail.resources.arn
+    type: Identity
+    normalization:
+      value: assumed_role_arn
+      key: id
+    proposal: null
+  target_resource:
+    # Or a resource: a bucket whose policy changed, an instance started.
+    field: aws.cloudtrail.resources.arn
+    type: Resource
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+fact:
+  type: ApiCall
+  id: event.id
+  target:
+    - target_identity
+    - target_resource
+  actor: identity
+  fields:
+    '@timestamp': '@timestamp'
+    event.dataset: event.dataset
+    cloud.provider: cloud.provider
+    cloud.account.id: cloud.account.id
+    api_call.action: event.action
+    api_call.service: event.provider
+    # The result of the call: a denied call (AccessDenied) is an attempt. Without it, it counts as done.
+    api_call.outcome: event.outcome
+    api_call.error: aws.cloudtrail.error_code
+    api_call.resource: aws.cloudtrail.resources.arn
+    source.ip: source.ip
+    user_agent.original: user_agent.original
+  fixed:
+    context.synthetic: true
+relationships: []

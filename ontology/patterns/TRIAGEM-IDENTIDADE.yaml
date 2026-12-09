@@ -119,6 +119,12 @@ facts:
     from: Risk
     relationship: REFERS_TO
     to: BusinessUnit
+  - id: identity_api_calls
+    target: start
+    from: ApiCall
+    relationship: PERFORMED_BY
+    to: Identity
+    within: P1D
 activity:
   - Chamadas de API feitas com a identidade no período, de quais origens e em quais contas.
   - Uso de cada credencial fora dos recursos que usam a identidade.

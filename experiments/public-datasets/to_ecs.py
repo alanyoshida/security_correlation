@@ -5,8 +5,9 @@ company will have CloudTrail through the Elastic integration, which is what the 
 the experiment converts to that format and tests the production adapter as it is
 (openspec/changes/archive/2026-12-09-public-datasets).
 
-The first slice keeps only the S3 object-level calls the adapter knows (the keys of data_access.operation). The
-rest is discarded and counted by reason. Calls with an errorCode (AccessDenied and others) are converted with
+The S3 object-level calls the cloudtrail_data adapter knows (the keys of data_access.operation) go to that source;
+every other call with an identity goes to cloudtrail_management, the management events
+(openspec/changes/archive/2026-12-09-cloudtrail-management-events). The rest is discarded and counted by reason. Calls with an errorCode (AccessDenied and others) are converted with
 event.outcome: failure and the error code; the adapter keeps both in the fact (data_access.outcome,
 data_access.error), so a denied call is an attempt, not an access (openspec/changes/cloudtrail-denied-calls).
 """
@@ -60,38 +61,56 @@ def bucket_arn(record):
     return f"arn:aws:s3:::{name}" if name else None
 
 
+DATA, MANAGEMENT = "cloudtrail_data", "cloudtrail_management"
+
+
+def is_object_call(record):
+    return record.get("eventSource") == "s3.amazonaws.com" and record.get("eventName") in S3_OBJECT_CALLS
+
+
+def first_resource(record):
+    """The ARN of the first resource of the event, the target of a management call, or None."""
+    for r in record.get("resources") or []:
+        if r.get("ARN"):
+            return r["ARN"]
+    return None
+
+
 def discard_reason(record):
-    """Why a record stays out of the slice, or None."""
-    if record.get("eventSource") != "s3.amazonaws.com":
-        return "not_s3"
-    if record.get("eventName") not in S3_OBJECT_CALLS:
-        return "s3_not_object_call"
-    if not bucket_arn(record):
-        return "no_bucket"
+    """Why a record stays out, or None."""
     if not (record.get("userIdentity") or {}).get("arn"):
         return "no_identity_arn"
     if not record.get("eventID"):
         return "no_event_id"
+    if is_object_call(record) and not bucket_arn(record):
+        return "no_bucket"
     return None
 
 
+def source_of(record):
+    return DATA if is_object_call(record) else MANAGEMENT
+
+
 def to_ecs(record, dataset):
-    """The document of one record, with the fields the cloudtrail_data adapter reads."""
+    """The document of one record, with the fields its adapter reads (cloudtrail_data or cloudtrail_management)."""
     identity = record.get("userIdentity") or {}
     params = record.get("requestParameters") or {}
+    target = bucket_arn(record) if is_object_call(record) else first_resource(record)
     doc = {
         "@timestamp": record.get("eventTime"),
         "event": {"id": record.get("eventID"), "action": record.get("eventName"),
                   "provider": record.get("eventSource"), "dataset": "aws.cloudtrail",
                   "outcome": "failure" if record.get("errorCode") else "success"},
         "aws": {"cloudtrail": {"user_identity": {"arn": identity.get("arn"), "type": identity.get("type")},
-                               "resources": {"arn": bucket_arn(record)}}},
+                               "resources": {"arn": target}}},
         "cloud": {"provider": "aws", "account": {"id": record.get("recipientAccountId")},
                   "region": record.get("awsRegion")},
         "source": {"ip": record.get("sourceIPAddress")},
         "user_agent": {"original": record.get("userAgent")},
         "public_dataset": dataset,
     }
+    if target is None:
+        del doc["aws"]["cloudtrail"]["resources"]
     if params.get("key"):
         doc["aws"]["s3"] = {"object": {"key": params["key"]}}
     if record.get("errorCode"):
@@ -99,27 +118,46 @@ def to_ecs(record, dataset):
     return doc
 
 
-def convert(records, dataset):
-    """(accepted, denied, counts): the documents of the slice that happened, the denied ones, and the counts."""
-    accepted, denied, discarded = [], [], Counter()
-    total = 0
+def new_counts():
+    return {"records": 0, DATA: 0, MANAGEMENT: 0, "denied": {DATA: 0, MANAGEMENT: 0},
+            "without_target": 0, "discarded": Counter(), "actions": Counter()}
+
+
+def stream(records, dataset, counts):
+    """Yields (source, document) one at a time, counting into counts (new_counts()): a large dataset never sits
+    in memory whole."""
     for record in records:
-        total += 1
+        counts["records"] += 1
         reason = discard_reason(record)
         if reason:
-            discarded[reason] += 1
+            counts["discarded"][reason] += 1
             continue
-        doc = to_ecs(record, dataset)
-        (denied if doc["event"]["outcome"] == "failure" else accepted).append(doc)
-    return accepted, denied, {"records": total, "accepted": len(accepted), "denied": len(denied),
-                              "discarded": dict(discarded.most_common())}
+        source, doc = source_of(record), to_ecs(record, dataset)
+        counts[source] += 1
+        if doc["event"]["outcome"] == "failure":
+            counts["denied"][source] += 1
+        if source == MANAGEMENT:
+            counts["actions"][doc["event"]["action"]] += 1
+            if "resources" not in doc["aws"]["cloudtrail"]:
+                counts["without_target"] += 1
+        yield source, doc
 
 
-def convert_file(path, dataset):
-    return convert(read_records(path), dataset)
+def summary(counts, top=10):
+    """The counts as JSON: the discarded reasons and the most frequent management actions."""
+    return {**counts, "discarded": dict(counts["discarded"].most_common()),
+            "actions": dict(counts["actions"].most_common(top)), "distinct_actions": len(counts["actions"])}
+
+
+def convert(records, dataset):
+    """({source: [documents]}, counts): for small inputs and the tests."""
+    counts, docs = new_counts(), {DATA: [], MANAGEMENT: []}
+    for source, doc in stream(records, dataset, counts):
+        docs[source].append(doc)
+    return docs, summary(counts)
 
 
 if __name__ == "__main__":
     import sys
     for p in sys.argv[1:]:
-        print(p, json.dumps(convert_file(p, Path(p).parent.name)[2]))
+        print(p, json.dumps(convert(read_records(p), Path(p).parent.name)[1]))
