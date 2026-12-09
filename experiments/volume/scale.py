@@ -35,7 +35,8 @@ SOURCE = ROOT / "data" / "synthetic"
 
 SCOPE_NAMES = ["plataforma-shared", "pagamentos-prod", "pagamentos-dev", "logistica-prod", "sandbox-legado",
                "org-sintetica-aws", "org-sintetica-gcp", "ou-nao-producao", "ou-producao", "pasta-dados"]
-FACT_PREFIXES = ("ACH-SYNT-", "INC-SYNT-", "RSK-SYNT-", "flow-")  # flow-: the network flows (network-flows)
+FACT_PREFIXES = ("ACH-SYNT-", "INC-SYNT-", "RSK-SYNT-", "flow-",  # flow-: the network flows (network-flows)
+                 "ct-data-", "db-audit-")  # the data accesses (data-access-logs)
 
 
 def same_case(match_text, replacement):

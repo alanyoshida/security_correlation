@@ -192,6 +192,27 @@ Um sexto dos fluxos novos fica sem origem (167 de 1.000), porque copia os dois f
 
 A opção 1 segue a regra do R25 sem exceção. As opções 2 e 3 mantêm a exposição visível no grafo. A medida com um flow log real (o LANL, do R27) deve vir antes da escolha.
 
+## Busca de entidade com índice de texto (R14)
+
+Rodado em 09/12/2026, para a change `entity-search-index`, na escala de 1.000 (120.016 nós, 248.004 arestas, carga em 137 s e consistente). A medida compara a consulta antiga (`toLower(n.id) CONTAINS ... OR toLower(n.name) CONTAINS ...`, que lê todos os nós) com a nova (a união das duas buscas nos índices de texto das chaves `search_id` e `search_name`). O tempo é a mediana de 7 execuções da página (20 resultados) mais o total:
+
+| Texto | Encontrados | Antes | Depois | Mesma página |
+|---|---|---|---|---|
+| `zzz-nada` | 0 | 0,48 s | 0,008 s | sim |
+| `api-checkout` | 9.000 | 0,50 s | 0,10 s | sim |
+| `pagamentos` | 49.002 | 0,46 s | 0,29 s | sim |
+
+**Leitura:**
+
+- A consulta antiga custa o mesmo para qualquer texto, cerca de 0,5 s, porque lê os 120 mil nós.
+- A nova custa conforme o que encontra. Quando acha pouco, que é o caso de quem digita na sugestão da travessia, fica 5 a 60 vezes mais rápida. Quando acha metade do grafo (`pagamentos` está no nome de 49 mil entidades), o tempo vai para ordenar e contar o que casou, e o ganho cai para 1,6 vez.
+- Os resultados e o total são os mesmos das duas consultas.
+
+**Dois achados de passagem:**
+
+- O gerador de escala não renomeava os IDs dos acessos a dados (`ct-data-`, `db-audit-`), que entraram no R22. Na escala de 1.000, as cópias se sobrescreviam no índice `data_access` (117 documentos em vez de 117.000), e a carga dava inconsistente. `scale.py` passou a renomeá-los.
+- A conferência da divisão entre os bancos (R25) avisou nessa escala `EXPOSES`, com 4.000 arestas saindo do único nó `Internet`, e `AUTHENTICATES_AS`, com 1.000. São hubs legítimos, que crescem com as entidades e não com eventos: a média por nó de origem dá falso positivo num nó que concentra a estrutura. Fica para uma correção da conferência (ver o roadmap).
+
 ## O que não foi medido
 
 - Consultas em paralelo: todas as medidas são de uma chamada por vez.

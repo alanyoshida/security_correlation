@@ -109,10 +109,11 @@ def build(graph, records, model_version):
 def write_graph(graph, model, external, edges):
     """Replaces the CONNECTS_TO edges of the flow source and adds the external endpoints."""
     from context.load import create_edges
+    from context.search_index import SEARCH_SET
     graph.cypher("MATCH (:Entity)-[r:CONNECTS_TO]->(:Entity) WHERE r.source = $source DELETE r", source=SOURCE)
     graph.cypher("MATCH (n:Entity:ExternalEndpoint) WHERE NOT (n)--() DETACH DELETE n")
     if external:
         labels = ":".join(f"`{t}`" for t in model.ancestors("ExternalEndpoint"))
-        graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels}",
+        graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels} {SEARCH_SET}",
                      rows=[{"id": n["id"], "props": n["props"]} for n in external])
     create_edges(graph, edges)
