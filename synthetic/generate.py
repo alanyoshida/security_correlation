@@ -129,6 +129,9 @@ ACCESSES = {
     ],
 }
 
+# Data classification of the inventory (crown-jewel-suggestions): a signal of the crown jewel suggestions.
+CLASSIFICATION = {("logistica-prod", "etiquetas-logistica"): "pii", ("synt-analytics-prod", "lake-vendas"): "confidential"}
+
 # BU spreadsheet, with the columns `target_type, scope, name, business_unit, owner, updated_at`
 SPREADSHEET = [
     ("scope", "pagamentos-prod", "", "Pagamentos", "time-pagamentos@exemplo.test", "2026-08-10"),
@@ -247,7 +250,8 @@ def build_graph(rng):
         machine = 0
         for type_, name, cluster in entries:
             rid = resource_id(e["cloud"], e["ref"], type_, name, clusters.get(cluster))
-            g.node(type_, rid, name=name, cloud_provider=e["cloud"], environment=e["environment"], scope_name=scope)
+            g.node(type_, rid, name=name, cloud_provider=e["cloud"], environment=e["environment"], scope_name=scope,
+                   data_classification=CLASSIFICATION.get((scope, name)))
             g.edge(rid, "LOCATED_IN", e["id"])
             resources[(scope, name)] = rid
             if type_ == "Cluster":
@@ -986,6 +990,44 @@ def management_records(scopes, resources):
     return {"cloudtrail_management": out}
 
 
+def expected_crown_jewel_suggestions(g, resources, risks, accesses):
+    """The candidates and their signal kinds at the scenario time, from the generator's own plan
+    (openspec/specs/crown-jewel-suggestions), with the thresholds of context/crown_jewel_suggestions.yaml
+    repeated here. The business unit comes from the scope rows of the spreadsheet: the units reached only
+    through the hierarchy (Plataforma, Corporativo, Analytics of the folder) have no high risk."""
+    import unicodedata
+    plain = lambda s: "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).lower()
+    words = ("pagamento", "cartao", "card", "cliente", "customer", "pii", "folha", "payroll", "backup", "secret")
+    unit_of_scope = {scope: bu_id(unit) for kind, scope, _, unit, _, _ in SPREADSHEET if kind == "scope"}
+    risky = {t for r in risks if r["severity"] in ("high", "critical") for t in r["context"]["target"]["id"]}
+    designated = {resources[t] for cj in CROWN_JEWELS.values() for t in cj["targets"]}
+    in_force = lambda e: e["props"]["since"] <= SCENARIO_TIME and (e["props"]["until"] is None
+                                                                   or e["props"]["until"] > SCENARIO_TIME)
+    window = iso(datetime.fromisoformat(SCENARIO_TIME.replace("Z", "+00:00")) - timedelta(days=30))
+    out = []
+    for (scope, name), rid in resources.items():
+        if g.nodes[rid]["type"] not in ("Database", "Bucket") or rid in designated:
+            continue
+        kinds = []
+        if CLASSIFICATION.get((scope, name)) in ("restricted", "confidential", "pii"):
+            kinds.append("classification")
+        if rid in risky or unit_of_scope.get(scope) in risky:
+            kinds.append("business_risk")
+        writers = {e["from"] for e in g.edges if e["relationship"] == "ACCESSES" and e["to"] == rid
+                   and e["props"].get("level") == "write" and in_force(e)}
+        if len(writers) >= 2:
+            kinds.append("writers")
+        seen = [a for a in accesses if a["target"] == rid and window <= a["at"] <= SCENARIO_TIME]
+        done = {a["actor"] for a in seen if a["outcome"] != "failure" and a["actor"]}
+        if len(done) >= 3 or any(a["outcome"] == "failure" for a in seen):
+            kinds.append("observed_use")
+        if any(w in plain(name) for w in words):
+            kinds.append("name")
+        if kinds:
+            out.append({"id": rid, "name": name, "signals": kinds})
+    return sorted(out, key=lambda c: (-len(c["signals"]), c["name"], c["id"]))
+
+
 def expected_api_calls(raw):
     """Each management call as the load must store it: id, actor (the role of a session), target, action,
     outcome, error and time."""
@@ -1221,6 +1263,8 @@ def generate(dest):
     answer_key["data_access"] = expected_data_access(scopes, resources, raw)
     raw.update(management_records(scopes, resources))
     answer_key["api_calls"] = expected_api_calls(raw)
+    answer_key["crown_jewel_suggestions"] = expected_crown_jewel_suggestions(
+        g, resources, risks, answer_key["data_access"]["accesses"])
     # The identity triage brings the calls of the identity in the day before the alert, as the techniques do.
     window = iso(datetime.fromisoformat(SCENARIO_TIME.replace("Z", "+00:00")) - timedelta(days=1))
     triage = answer_key["triages"]["identity"]

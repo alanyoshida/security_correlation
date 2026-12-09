@@ -1,0 +1,28 @@
+# Signals of the crown jewel suggestions (context/crown_jewel_suggestions.py).
+#
+# A data store (Database or Bucket) that no crown jewel designates is a candidate when at least one
+# signal holds. The signals are counted, not weighted: the list goes from the candidate with more
+# signals to the one with fewer, and each signal carries its evidence. A person decides.
+
+classification:            # data_classification of the inventory
+  - restricted
+  - confidential
+  - pii
+risk_severities:           # an open risk of the business unit (or of the resource itself)
+  - high
+  - critical
+min_writers: 2             # identities with ACCESSES at level write
+observed:                  # data access facts in the window ending at the time asked
+  window_days: 30
+  min_identities: 3        # distinct identities that accessed, or any denied attempt
+name_words:                # in the name, without accents and case
+  - pagamento
+  - cartao
+  - card
+  - cliente
+  - customer
+  - pii
+  - folha
+  - payroll
+  - backup
+  - secret

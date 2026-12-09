@@ -106,13 +106,14 @@ def text_diff(ontology_dir, files):
     return "".join(out)
 
 
-def create_edit(workspace, files, summary, author, graph_run=None, drafted_by=None):
+def create_edit(workspace, files, summary, author, graph_run=None, drafted_by=None, suggested_by=None):
     """Writes a pending edit proposal and commits it with the author; returns the proposal.
 
     files: {path relative to ontology/: new text}. graph_run: `run(query) -> rows` of the
     loaded graph, for the defects that come in and go out (left out when None). drafted_by:
     {run, model, gaps} of the pattern assistant run the edit started from (the caller reads it
-    from the stored run); it goes to the evidence, and the author is still the person.
+    from the stored run); it goes to the evidence, and the author is still the person. suggested_by: the
+    signals of the crown jewel suggestion the edit started from, computed by the caller on the server.
     """
     from context.verify import read_graph
     from discovery import proposals
@@ -149,6 +150,8 @@ def create_edit(workspace, files, summary, author, graph_run=None, drafted_by=No
         evidence["defects"] = defects
     if drafted_by:
         evidence["drafted_by"] = drafted_by
+    if suggested_by:
+        evidence["suggested_by"] = suggested_by
     p = {"id": id_, "kind": "edit", "source": "manual", "state": "pending", "summary": summary.strip(),
          "diff": {"files": files, "base": base}, "evidence": evidence,
          "signature": short_hash(id_, sorted(files)), "created_by": author, "created_at": now(),

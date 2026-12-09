@@ -102,6 +102,32 @@ No grafo da resposta do agente (tela Investigar), o menu de um nó de dados ou d
 
 A API é `GET /api/entities/observed-access?id=…&window=P1D&at=…`, com o papel de leitor.
 
+## Sugestões de potes de ouro
+
+Os potes de ouro são declarados por pessoas em `ontology/crown_jewels.yaml`. Na tela de caminhos de ataque, o bloco **Sugestões de potes de ouro** aponta os bancos e buckets que nenhum pote designa e que parecem merecer um. Cada candidato vem com os sinais que valem para ele, e cada sinal com a sua evidência:
+
+- **classificação:** o `data_classification` do inventário é `restricted`, `confidential` ou `pii`;
+- **risco da unidade de negócio:** a unidade do recurso, ou o próprio recurso, tem um risco aberto de gravidade alta ou crítica;
+- **escrita:** pelo menos 2 identidades com `ACCESSES` de nível `write`;
+- **uso observado:** nos 30 dias até o instante escolhido, pelo menos 3 identidades acessaram, ou houve uma tentativa negada;
+- **nome:** o nome tem uma das palavras configuradas (`pagamento`, `cliente`, `backup` e outras), sem diferença de acento e de maiúsculas.
+
+Os limites e as palavras ficam em `context/crown_jewel_suggestions.yaml`. Os sinais são contados, e não pesados: a lista vai do candidato com mais sinais para o com menos, com "N de M" quando há corte. Nada disso usa modelo de linguagem, e nada é gravado.
+
+O botão **Propor** aparece só para o testador. Ele abre o Editor com a declaração esboçada no fim de `crown_jewels.yaml`. A pessoa completa o motivo, o dono e o impacto, e salva: isso cria uma proposta de edição, que passa pelo teste e pela aprovação como qualquer outra. Ao salvar, o servidor calcula os sinais de novo e grava em `evidence.suggested_by`. Ele recusa a proposta se o recurso já não é candidato, ou se a edição não o designa.
+
+No cenário sintético, às 03:12 do dia do alerta, são 5 sugestões:
+
+| Recurso | Sinais |
+|---|---|
+| `db-pagamentos-dev` | risco da unidade, nome |
+| `db-rotas` | risco da unidade, escrita |
+| `etiquetas-logistica` | classificação (`pii`), risco da unidade |
+| `backup-2019` | nome |
+| `lake-vendas` | classificação (`confidential`) |
+
+A API é `GET /api/crown-jewels/suggestions?at=…&limit=20`, com o papel de leitor.
+
 ## Busca de entidade
 
 A busca acha um trecho do ID ou do nome em qualquer posição, sem diferença de maiúsculas, e mostra os exatos primeiro, com "N de M". Ela não lê o grafo inteiro: cada nó guarda o ID e o nome em minúsculas (`search_id` e `search_name`), com um índice de texto do Neo4j em cada. A carga grava essas chaves e cria os índices. As chaves não aparecem no detalhe do nó, nas respostas da API, na tela Cypher nem na exportação.

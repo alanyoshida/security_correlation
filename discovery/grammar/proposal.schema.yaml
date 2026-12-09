@@ -148,6 +148,27 @@ properties:
                 description: {description: What is missing., type: string}
                 hop: {description: The hop it concerns, when there is one., type: [string, 'null']}
                 source: {description: server (computed) or agent (stated by the model)., enum: [server, agent]}
+      suggested_by:
+        description: >-
+          The crown jewel suggestion the edit started from (crown-jewel-suggestions). The person who saved the
+          edit is still its author; the portal computes the signals again when saving, never from the request.
+        type: object
+        additionalProperties: false
+        required: [resource, name, at, signals]
+        properties:
+          resource: {description: ID of the suggested data store., type: string}
+          name: {description: Name of the data store., type: [string, 'null']}
+          at: {description: When the signals were computed., type: string}
+          signals:
+            description: The signals that held, each with its evidence.
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [kind, evidence]
+              properties:
+                kind: {description: The signal., enum: [classification, business_risk, writers, observed_use, name]}
+                evidence: {description: What the signal saw., type: object}
       counterexamples: {description: Examples that do not match., type: array}
       overlap:
         description: Pairs already linked by other sources.

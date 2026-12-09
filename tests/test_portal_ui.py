@@ -257,6 +257,31 @@ class Screens(unittest.TestCase):
         rows.first.click()
         self.shot(page, "attack-paths")
 
+    # crown-jewel-suggestions 4.3: the block for every reader; the Propor button only for testers,
+    # opening the editor with the declaration drafted.
+    def test_crown_jewel_suggestions(self):
+        page = self.login("reader")
+        page.goto(f"{WEB}/#attack-paths")
+        page.wait_for_selector("[data-testid=jewel-suggestion]", timeout=30000)
+        block = page.inner_text("[data-testid=jewel-suggestions]")
+        self.assertIn("5 sugestão(ões)", block)
+        first = page.locator("[data-testid=jewel-suggestion]").first.inner_text()
+        self.assertIn("db-pagamentos-dev", first)
+        self.assertIn("nome com pagamento", first)
+        self.assertIn("classificação pii", block)
+        self.assertEqual(page.locator("[data-testid=propose-jewel]").count(), 0)
+        page = self.login("tester")
+        page.goto(f"{WEB}/#attack-paths")
+        page.wait_for_selector("[data-testid=propose-jewel]", timeout=30000)
+        self.shot(page, "crown-jewel-suggestions")
+        page.locator("[data-testid=propose-jewel]").first.click()
+        page.wait_for_selector("[data-testid=suggestion-notice]", timeout=30000)
+        self.assertIn("db-pagamentos-dev", page.inner_text("[data-testid=suggestion-notice]"))
+        self.assertEqual(page.input_value("[data-testid=edit-summary]"), "Pote de ouro sugerido: db-pagamentos-dev")
+        text = page.evaluate("window.__coglEditor.getModel().getValue()")
+        self.assertIn("id: db-pagamentos-dev", text)
+        self.assertIn("dados-de-cartao", text)  # the existing declaration is kept
+
     # investigation-agent 5.4: the session is scripted (no model); the expansions hit the real API.
     def test_investigation_screen(self):
         import json
