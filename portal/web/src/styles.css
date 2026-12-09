@@ -128,3 +128,10 @@ tr.clickable { cursor: pointer; } tr.clickable:hover, tr.selected { background: 
 .picker-flags { color: var(--warn); }
 .picker-empty { padding: 12px; }
 .picker-foot { padding: 6px 12px; font-size: 11px; border-top: 1px solid var(--line); }
+
+/* Observed accesses (spec observed-access) */
+.observed-box { border: 1px dashed var(--accent); border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: var(--accent-soft); }
+.observed-box p { margin: 4px 0; }
+.badge.observed { border: 1px dotted var(--accent); color: var(--accent); }
+.badge.not-permitted { border: 1px dotted var(--bad); color: var(--bad); background: var(--bad-soft); }
+.badge.unused { border: 1px dashed var(--muted); color: var(--muted); }

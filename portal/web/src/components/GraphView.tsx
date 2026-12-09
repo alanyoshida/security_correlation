@@ -5,7 +5,14 @@ import { useEffect, useRef, useState } from "react";
 
 export type GNode = { id: string; type?: string | null; name?: string | null; props?: Record<string, unknown>;
   fact?: boolean; severity?: string | null; state?: string | null };
-export type GEdge = { id?: string; from: string; to: string; relationship: string; in_trial?: boolean; fact?: boolean; [k: string]: unknown };
+export type GEdge = { id?: string; from: string; to: string; relationship: string; in_trial?: boolean; fact?: boolean;
+  observed?: boolean; unused?: boolean; count?: number; permission?: "permitted" | "not_permitted"; [k: string]: unknown };
+
+// Observed accesses (spec observed-access) and the entity types that can have them.
+export const ACCESS_TYPES = new Set(["Bucket", "Database", "DataStore", "HumanIdentity", "WorkloadIdentity", "Identity"]);
+const OPERATION_NAMES: Record<string, string> = { read: "leituras", write: "escritas", delete: "exclusões", list: "listagens" };
+// Line width by band of the access count: 1–9, 10–99, 100 and more.
+const observedWidth = (n = 0) => (n >= 100 ? 6 : n >= 10 ? 4 : 2);
 
 // Facts (findings, incidents, risks) live in Elasticsearch: diamonds coloured by severity, dashed edges.
 const SEVERITY_COLORS: Record<string, string> = { critical: "#b91c1c", high: "#ea580c", medium: "#ca8a04", low: "#65a30d" };
@@ -51,7 +58,7 @@ export function GraphView(props: {
 
   useEffect(() => {
     const fg = css("--fg"), muted = css("--muted"), trial = css("--trial"), accent = css("--accent");
-    const bg = css("--bg"), line = css("--line");
+    const bg = css("--bg"), line = css("--line"), bad = css("--bad");
     cy.current = cytoscape({
       container: box.current!,
       maxZoom: MAX_ZOOM,
@@ -73,6 +80,12 @@ export function GraphView(props: {
         { selector: "edge.fact", style: { "line-style": "dashed", width: 1.2 } },
         { selector: "edge.trial", style: { "line-style": "dashed", "line-color": trial, "target-arrow-color": trial,
           color: trial, width: 2.5 } },
+        // Observed in the log, not stored in the graph: dotted, in the accent colour, thicker with more accesses.
+        { selector: "edge.observed", style: { "line-style": "dotted", "line-color": accent, "target-arrow-color": accent,
+          color: accent, width: "data(width)" } },
+        { selector: "edge.not-permitted", style: { "line-color": bad, "target-arrow-color": bad, color: bad } },
+        // A permission with no access in the window: the graph edge, long dashes and faded.
+        { selector: "edge.unused", style: { "line-style": "dashed", "line-dash-pattern": [10, 6], opacity: 0.55, width: 2 } },
       ],
     });
     if (import.meta.env.DEV) ((window as any).__cyGraphs ??= []).push(cy.current); // for the UI tests only
@@ -91,7 +104,9 @@ export function GraphView(props: {
         classes: [props.highlight?.includes(n.id) ? "hl" : "", n.fact ? "fact" : ""].join(" ").trim() })),
       ...props.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e, i) => ({ group: "edges" as const,
         data: { id: e.id ?? `${e.from}|${e.relationship}|${e.to}|${i}`, source: e.from, target: e.to,
-          label: e.relationship, raw: e }, classes: [e.in_trial ? "trial" : "", e.fact ? "fact" : ""].join(" ").trim() })),
+          label: e.observed ? `${e.relationship} ×${e.count ?? 0}` : e.relationship, width: observedWidth(e.count), raw: e },
+        classes: [e.in_trial ? "trial" : "", e.fact ? "fact" : "", e.observed ? "observed" : "",
+          e.observed && e.permission === "not_permitted" ? "not-permitted" : "", e.unused ? "unused" : ""].join(" ").trim() })),
     ];
     c.elements().remove();
     c.add(elements);
@@ -121,11 +136,26 @@ export function GraphView(props: {
   );
 }
 
+function ObservedDetails({ edge }: { edge: GEdge }) {
+  const ops = Object.entries((edge.operations ?? {}) as Record<string, number>).map(([k, v]) => `${v} ${OPERATION_NAMES[k] ?? k}`).join(", ");
+  const permission = edge.permission === "permitted" ? `com permissão (ACCESSES, nível ${edge.level ?? "?"})` : "sem permissão no grafo";
+  const rows: [string, unknown][] = [["relação", edge.relationship], ["de", edge.from], ["para", edge.to],
+    ["origem", "log (índice data_access), não está no grafo"], ["fontes", ((edge.sources ?? []) as string[]).join(", ")],
+    ["acessos", edge.count], ["primeiro", edge.first], ["último", edge.last], ["operações", ops], ["permissão", permission]];
+  return (
+    <dl className="kv small" data-testid="observed-details">
+      {rows.map(([k, v]) => [<dt key={k}>{k}</dt>, <dd key={k + "v"}>{String(v ?? "")}</dd>])}
+    </dl>
+  );
+}
+
 export function EdgeDetails({ edge }: { edge: GEdge | null }) {
   if (!edge) return <p className="muted small">Clique numa aresta para ver a fonte, a vigência, a regra e a proposta.</p>;
+  if (edge.observed) return <ObservedDetails edge={edge} />;
   const rows: [string, unknown][] = [["relação", edge.relationship], ["de", edge.from], ["para", edge.to],
     ["fonte", edge.source], ["desde", edge.since], ["até", edge.until ?? "em vigor"], ["regra", edge.rule],
-    ["proposta", edge.proposal], ["estado", edge.in_trial ? "em teste" : "definitiva"], ["nível de origem", edge.origin_level]];
+    ["proposta", edge.proposal], ["estado", edge.in_trial ? "em teste" : "definitiva"], ["nível de origem", edge.origin_level],
+    ["nível", edge.level], ["uso na janela", edge.unused ? "nenhum acesso observado (permissão sem uso)" : undefined]];
   return (
     <dl className="kv small">
       {rows.filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [<dt key={k}>{k}</dt>, <dd key={k + "v"}>{String(v)}</dd>])}

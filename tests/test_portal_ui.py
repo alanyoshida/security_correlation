@@ -142,6 +142,46 @@ class Screens(unittest.TestCase):
         page.click("[data-testid=zoom-fit]")
         page.wait_for_function("() => +document.querySelector('[data-testid=zoom-bar]').value !== 90")
 
+    # observed-access-view 4.1
+    def test_graph_observed_access(self):
+        page = self.login("reader")
+        page.goto(f"{WEB}/#graph")
+        # A workload has no observed accesses: the block does not show up.
+        page.fill("[data-testid=entity-query]", "api-checkout")
+        page.click("text=Buscar")
+        page.locator("tr.clickable", has_text="Workload").first.click()
+        page.wait_for_selector("text=vizinhos de")
+        self.assertEqual(page.locator("[data-testid=observed-access]").count(), 0)
+        # The card receipts bucket, in the one-day window that ends at the alert.
+        page.fill("[data-testid=entity-query]", "comprovantes-pagamentos")
+        page.click("text=Buscar")
+        page.locator("tr.clickable", has_text="Bucket").first.click()
+        page.wait_for_selector("[data-testid=observed-access]")
+        self.assertEqual(page.input_value("[data-testid=observed-window]"), "P1D")
+        page.fill("[data-testid=observed-at]", "2026-11-20T03:12:00Z")
+        page.click("[data-testid=observed-run]")
+        page.wait_for_selector("[data-testid=observed-legend]")
+        legend = page.inner_text("[data-testid=observed-legend]")
+        for expected in ("2026-11-19T03:12:00Z", "3 pares", "102 acessos", "2 com permissão",
+                         "1 sem permissão no grafo", "1 acesso sem ator", "ana.exemplo"):
+            self.assertIn(expected, legend)
+        classes = page.evaluate("""() => { const cy = window.__cyGraphs.filter(g => !g.destroyed()).at(-1);
+            return cy.edges().map(e => [e.data('raw').relationship, e.data('raw').from.split('/').pop(), e.classes().join(' ')]); }""")
+        marked = {(r, who): c for r, who, c in classes}
+        self.assertIn("not-permitted", marked[("ACCESSED", "api-antifraude-role")])
+        self.assertIn("observed", marked[("ACCESSED", "worker-conciliacao-role")])
+        self.assertNotIn("not-permitted", marked[("ACCESSED", "worker-conciliacao-role")])
+        self.assertIn("unused", marked[("ACCESSES", "ana.exemplo")])
+        page.evaluate("""() => { const cy = window.__cyGraphs.filter(g => !g.destroyed()).at(-1);
+            cy.edges().filter(e => e.data('raw').relationship === 'ACCESSED' && e.data('raw').from.endsWith('worker-conciliacao-role'))[0].emit('tap'); }""")
+        details = page.inner_text("[data-testid=observed-details]")
+        for expected in ("log (índice data_access)", "60", "60 exclusões", "nível write", "cloudtrail_data"):
+            self.assertIn(expected, details)
+        self.shot(page, "graph-observed-access")
+        # Searching another entity drops them.
+        page.click("text=Buscar")
+        page.wait_for_function("() => !document.querySelector('[data-testid=observed-legend]')")
+
     # 7.3 (without saving the case)
     def test_traversal_hop_by_hop_and_ambiguous(self):
         page = self.login("tester")
@@ -287,6 +327,47 @@ class Screens(unittest.TestCase):
         page.click("[data-testid=delegation-open-editor]")
         page.wait_for_selector("[data-testid=draft-notice]", timeout=30000)
         self.assertIn("patterns/TRIAGEM-UI2.yaml", page.inner_text("[data-testid=draft-notice]"))
+
+    # observed-access-view 4.2
+    def test_investigation_observed_access(self):
+        import json
+        c = json.loads((ROOT / "data" / "synthetic" / "scenario.json").read_text(encoding="utf-8"))
+        bucket = {"id": "arn:aws:s3:::comprovantes-pagamentos", "type": "Bucket", "name": "comprovantes-pagamentos"}
+        fact = {"id": "f-ui-1", "type": "Finding", "name": "achado", "fact": True, "severity": "high"}
+        turn = {"text": "quem mexeu no bucket?", "person": "tester", "at": "2026-12-01T10:00:00Z", "status": "answered",
+                "stop": "delivered", "rounds": 1, "seconds": 2, "usage": {"input_tokens": 10, "output_tokens": 5}, "ask": None,
+                "answer": {"markdown": "Veja o grafo.", "cited_ids": [], "unverified_ids": [], "unanswered": []},
+                "graphs": [{"title": "Bucket", "nodes": [bucket, fact],
+                            "edges": [{"from": fact["id"], "to": bucket["id"], "relationship": "AFFECTS", "fact": True}],
+                            "refused": [], "not_found": [], "omitted": 0}], "queries": []}
+        session = {"id": "inv-obs", "title": "Obs", "person": "tester", "at": c["at"], "proposal": None, "state": "answered",
+                   "usage": {"input_tokens": 10}, "turns": [turn], "pending": None}
+        sent = []
+        reply = lambda route, body, code=200: route.fulfill(status=code, content_type="application/json", body=json.dumps(body))
+        page = self.login("tester")
+        page.route("**/api/agent/status", lambda r: reply(r, {"enabled": True, "model": "m", "max_rounds": 15, "max_seconds": 180,
+                                                              "sends_data_to": "Anthropic API"}))
+        page.route("**/api/investigations", lambda r: reply(r, {"investigations": [
+            {"id": "inv-obs", "title": "Obs", "person": "tester", "state": "answered", "updated": "2026-12-01T10:00:00Z"}], "total": 1}))
+        page.route("**/api/investigations/inv-obs", lambda r: reply(r, session))
+        page.route("**/api/investigations/inv-obs/messages", lambda r: (sent.append(r.request.post_data_json),
+                                                                        reply(r, {"job_id": "x", "state": "running"}, 202)))
+        page.goto(f"{WEB}/#investigate")
+        page.click("[data-testid=investigation-item]")
+        page.wait_for_selector("[data-testid=explorable-graph]")
+        tap = "id => { const cy = window.__cyGraphs.filter(g => !g.destroyed() && g.getElementById(id).length).at(-1); cy.getElementById(id).emit('tap'); }"
+        page.evaluate(tap, fact["id"])
+        self.assertEqual(page.locator("[data-testid=node-observed]").count(), 0)
+        page.evaluate(tap, bucket["id"])
+        page.click("[data-testid=node-observed]")
+        page.wait_for_function("() => (document.querySelector('[data-testid=expansion]')?.innerText ?? '').includes('Acessos observados')")
+        text = page.inner_text("[data-testid=expansion]")
+        for expected in ("3 pares", "1 sem permissão no grafo", "1 sem ator", c["at"]):
+            self.assertIn(expected, text)
+        accessed = page.evaluate("""id => { const cy = window.__cyGraphs.filter(g => !g.destroyed() && g.getElementById(id).length).at(-1);
+            return cy.edges().filter(e => e.data('raw').relationship === 'ACCESSED').length; }""", bucket["id"])
+        self.assertEqual(accessed, 3)
+        self.assertEqual(sent, [])
 
     # bounded-lists 3.2
     def test_cut_lists_say_how_much_is_shown(self):

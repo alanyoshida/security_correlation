@@ -74,7 +74,7 @@ O autor de toda decisão (caso, julgamento, edição, aprovação, rejeição) v
 
 | Tela | O que mostra |
 |---|---|
-| Grafo | Busca de entidade e vizinhança expansível, com fonte, vigência, regra e proposta de cada aresta. Escolhendo uma proposta em teste, as arestas dela aparecem tracejadas. |
+| Grafo | Busca de entidade e vizinhança expansível, com fonte, vigência, regra e proposta de cada aresta. Escolhendo uma proposta em teste, as arestas dela aparecem tracejadas. Num bucket, banco ou identidade, mostra também os acessos observados no log, ao lado da permissão (veja abaixo). |
 | Travessia | Um padrão percorrido a partir de um observável, salto a salto, com avançar e voltar. Se o observável é ambíguo, lista os candidatos. O testador salva a investigação como caso e pode tirar nós do esperado. |
 | Cypher | Consulta livre somente leitura, em tabela e em grafo (testador). |
 | Ontologia | Tipos em árvore, relações, padrões, histórico de versões com o commit, e os defeitos do grafo pelo `cogl verify`. |
@@ -82,6 +82,24 @@ O autor de toda decisão (caso, julgamento, edição, aprovação, rejeição) v
 | Propostas | Lista em ordem de impacto e detalhe com diff, evidência, dependências, testes e julgamentos, e as ações de cada papel. |
 | Casos | Os casos de teste, a execução com e sem uma proposta, a comparação lado a lado por salto e por fatos, e o julgamento. |
 | Agente | O agente com o Claude respondendo à pergunta de um caso, com e sem a proposta, e as chamadas de ferramenta. |
+
+## Acessos observados
+
+O grafo guarda só a permissão: a aresta `ACCESSES` diz que uma identidade pode acessar um recurso. Quem de fato acessou está no Elasticsearch, nos fatos `DataAccess` do índice `data_access`. Na tela Grafo, num bucket, num banco ou numa identidade, o bloco **Acessos observados** junta os dois:
+
+- **janela:** 1 hora, 1 dia (padrão), 7 dias ou 30 dias, terminando no instante escolhido. Vazio, a janela termina no último acesso da entidade. Um acesso depois do fim não entra;
+- **agregado por par** identidade → recurso: uma aresta `ACCESSED` pontilhada, mais grossa com mais acessos, com o rótulo `ACCESSED ×N`. O detalhe mostra a origem (o log), as fontes, o primeiro e o último acesso, as operações e a permissão com o nível;
+- **marcações** contra as arestas `ACCESSES` em vigor no fim da janela:
+  - **com permissão:** o par tem `ACCESSES`;
+  - **sem permissão no grafo:** acessou sem `ACCESSES`, em vermelho. É o caso que mais interessa à segurança;
+  - **permissão sem uso:** a aresta `ACCESSES` sem nenhum acesso na janela, tracejada e esmaecida;
+- **corte e total:** os pares vêm do último acesso mais recente para o mais antigo, até o limite, e a tela diz "mostrando N de M" quando há corte. Os acessos sem ator (uma identidade que o grafo não conhece) são contados à parte.
+
+Nada disso é gravado: buscar outra entidade tira os acessos da tela. No cenário sintético, com fim às 03:12 do dia do alerta, o `comprovantes-pagamentos` tem 3 pares e 102 acessos: a `api-checkout-role` (40 leituras) e a `worker-conciliacao-role` (60 exclusões) com permissão, a `api-antifraude-role` (1 leitura) sem permissão no grafo, e um acesso sem ator.
+
+No grafo da resposta do agente (tela Investigar), o menu de um nó de dados ou de identidade tem **Ver acessos observados**, com o instante e a proposta da sessão e a janela de 1 dia. A consulta vai ao portal direto, sem passar pelo agente.
+
+A API é `GET /api/entities/observed-access?id=…&window=P1D&at=…`, com o papel de leitor.
 
 ## Aprovação
 

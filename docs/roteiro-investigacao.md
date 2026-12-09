@@ -372,7 +372,7 @@ Avalie se a ordem faz sentido para o seu time e se os pesos (`context/attack_pat
 - quatro recursos que agem com essas roles, entre eles o `api-checkout`, que recebe tráfego pelo `lb-api-checkout`, e o `bastion-pagamentos`, exposto direto;
 - a chave `AKIASYNTEXEMPLO00001` entre as credenciais;
 - nos fatos, o achado `ACH-SYNT-00006` (bucket sem bloqueio de acesso público);
-- no grupo `data_access`, os 101 acessos ao bucket no dia anterior ao alerta: 40 leituras da `api-checkout-role` entre 03:00 e 03:10, 60 exclusões da `worker-conciliacao-role` entre 03:05 e 03:12, e uma leitura de uma role que o grafo não conhece (sem ator). As leituras de rotina da `notifica-pagamento-role`, dias antes, ficam fora da janela.
+- no grupo `data_access`, os 102 acessos ao bucket no dia anterior ao alerta: 40 leituras da `api-checkout-role` entre 03:00 e 03:10, 60 exclusões da `worker-conciliacao-role` entre 03:05 e 03:12, uma leitura da `api-antifraude-role` às 03:11, que não tem permissão no bucket, e uma leitura de uma role que o grafo não conhece (sem ator). As leituras de rotina da `notifica-pagamento-role`, dias antes, ficam fora da janela.
 
 As leituras vêm dos logs de acesso a dados (R22), que ficam só no Elasticsearch. Com elas, a `T1530` passa a "coberta" na [cobertura](cobertura-attack.md). A role desconhecida aparece nas pendências da fonte `cloudtrail_data`.
 

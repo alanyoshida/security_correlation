@@ -43,7 +43,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | ideia | P | `storage-split-check` |
-| R26 | Acessos observados na tela, ao lado da permissão | ideia | M | `observed-access-view` |
+| R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -343,7 +343,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **De onde veio:** a conversa sobre o R22 (2026-12-02), com a preocupação de não levar logs ao banco de grafo.
 
 ### R26. Acessos observados na tela, ao lado da permissão
-**Estado:** ideia · **Change sugerida:** `observed-access-view` · **Tamanho:** M
+**Estado:** concluído em 2026-12-09 · **Change:** [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) · **Tamanho:** M
 
 **A ideia:** a tela de exploração do grafo e o grafo da resposta do agente desenham, além da permissão que vem do Neo4j, os acessos que de fato aconteceram, montados na hora a partir do índice `data_access`. Nada disso é gravado no Neo4j. Com as duas relações na mesma tela, a comparação aparece sozinha:
 - tem permissão e acessou;

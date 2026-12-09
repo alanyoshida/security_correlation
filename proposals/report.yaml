@@ -8,13 +8,13 @@ sources:
       shape: arn_aws
     - field: aws.cloudtrail.user_identity.arn
       class: already_mapped
-      distinct: 22
+      distinct: 23
       shape: arn_aws
     - field: aws.cloudtrail.user_identity.type
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 112 documents
+      reason: 1 distinct values in 113 documents
     - field: aws.s3.object.key
       class: no_match
       distinct: 111
@@ -23,34 +23,34 @@ sources:
       class: low_cardinality
       distinct: 1
       shape: number
-      reason: 1 distinct values in 112 documents
+      reason: 1 distinct values in 113 documents
     - field: cloud.provider
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 112 documents
+      reason: 1 distinct values in 113 documents
     - field: event.action
       class: low_cardinality
       distinct: 2
       shape: text
-      reason: 2 distinct values in 112 documents
+      reason: 2 distinct values in 113 documents
     - field: event.dataset
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 112 documents
+      reason: 1 distinct values in 113 documents
     - field: event.id
       class: no_match
-      distinct: 112
+      distinct: 113
       shape: text
     - field: event.provider
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 112 documents
+      reason: 1 distinct values in 113 documents
     - field: source.ip
       class: no_match
-      distinct: 4
+      distinct: 5
       shape: ipv4
     - field: user_agent.original
       class: no_match
@@ -61,7 +61,7 @@ sources:
     - source: cloudtrail_data
       pair: []
       reason: event_log
-      support: 112
+      support: 113
   compute_inventory:
     adapter: true
     fields:
