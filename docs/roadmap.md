@@ -44,6 +44,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | ideia | P | `storage-split-check` |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
+| R28 | Assistente de Cypher em linguagem natural | em andamento | M | [cypher-assistant](../openspec/changes/cypher-assistant/proposal.md) |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -360,6 +361,23 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **O limite:** como os acessos não estão no Neo4j, a travessia e os caminhos de ataque não passam por eles. Um caminho do tipo "acessou A e depois B" precisa ser montado juntando o grafo e o Elasticsearch, e não sai de uma consulta Cypher. Para a investigação isso basta, porque a pergunta parte de um recurso ou de uma identidade, numa janela.
 
 **De onde veio:** a conversa sobre o R22 (2026-12-09): o grafo fica com a permissão, e o acesso observado vem do log.
+
+### R28. Assistente de Cypher em linguagem natural
+**Estado:** em andamento · **Change:** [cypher-assistant](../openspec/changes/cypher-assistant/proposal.md) · **Tamanho:** M
+
+**O problema:** a tela Cypher só serve a quem sabe Cypher e conhece os nomes da ontologia, a vigência das arestas e o que fica no grafo e o que fica no Elasticsearch.
+
+**A ideia:** um campo na tela Cypher em que a pessoa escreve a pergunta em português. O assistente devolve a consulta, uma explicação e as suposições. A consulta vai para o editor, e só roda quando a pessoa clica em Executar.
+
+**Como:**
+- o contexto do modelo é o guia da ontologia vigente (R19), nunca as linhas do grafo nem os fatos;
+- a consulta é conferida contra a ontologia antes da entrega, e volta ao modelo quando um nome não existe;
+- a execução usa o mesmo caminho somente leitura de hoje, com limite de tempo, "N de M" e auditoria;
+- uma pergunta sobre achados, incidentes ou fluxos recebe a indicação do índice e da tela Investigar, e não uma consulta inventada;
+- papel testador, o mesmo da tela Cypher; sem `ANTHROPIC_API_KEY`, o assistente fica desligado;
+- testes com respostas gravadas da API, e um teste ao vivo que se pula sem chave.
+
+**De onde veio:** pedido de 2026-12-09, para quem investiga e não sabe Cypher.
 ---
 
 ## Concluído

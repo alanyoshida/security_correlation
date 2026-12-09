@@ -98,6 +98,27 @@ class Screens(unittest.TestCase):
                 page.goto(f"{WEB}/#cypher")
                 self.assertEqual(page.locator("[data-testid=cypher-query]").count(), 0 if role == "reader" else 1)
 
+    # cypher-assistant 6.3: the question field for the tester; the query goes to the editor and runs only on click.
+    def test_cypher_assistant(self):
+        page = self.login("tester")
+        page.goto(f"{WEB}/#cypher")
+        page.wait_for_selector("[data-testid=cypher-assistant]")
+        if page.locator("[data-testid=cypher-assistant-off]").count():
+            self.assertTrue(page.is_disabled("[data-testid=cypher-question]"))
+            self.shot(page, "cypher-assistant-off")
+            return
+        page.fill("[data-testid=cypher-question]", "Quais workloads rodam no cluster eks-pagamentos?")
+        page.click("[data-testid=cypher-ask]")
+        page.wait_for_selector("[data-testid=cypher-answer]", timeout=90000)
+        query = page.input_value("[data-testid=cypher-query]")
+        self.assertIn("RUNS_ON", query)
+        self.assertIn("eks-pagamentos", query)
+        self.assertEqual(page.locator("table").count(), 0)  # nothing ran yet
+        page.click("[data-testid=run-cypher]")
+        page.wait_for_selector("table tbody tr", timeout=15000)
+        self.assertIn("api-checkout", page.inner_text("table"))
+        self.shot(page, "cypher-assistant")
+
     def test_every_screen_says_what_it_is_for(self):
         page = self.login("tester")
         for screen in ("graph", "traversal", "cypher", "ontology", "editor", "proposals", "cases", "agent", "triage",

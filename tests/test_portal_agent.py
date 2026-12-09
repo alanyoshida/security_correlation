@@ -176,6 +176,38 @@ class Delivery(unittest.TestCase):
         self.assertIsNone(result["delivery"])
 
 
+class CheckedDelivery(unittest.TestCase):
+    """The server checks a delivery and sends it back when it fails (cypher-assistant 1.1)."""
+
+    def run_with(self, script, max_deliveries=3):
+        def check(d):
+            return [] if d["x"] == "bom" else [f"{d['x']} is wrong"]
+        client = FakeClient(script)
+        r = agent.run_agent("q", FakeToolbox(), client, system="S", tools=[Delivery.FINISH], finish="deliver",
+                            check_delivery=check, max_deliveries=max_deliveries)
+        return r, client
+
+    def test_refused_then_fixed(self):
+        r, client = self.run_with([response("tool_use", tool("deliver", "a", x="ruim")),
+                                   response("tool_use", tool("deliver", "b", x="bom"))])
+        self.assertEqual((r["stop"], r["delivery"]), ("delivered", {"x": "bom"}))
+        self.assertEqual(r["rejected"], [{"delivery": {"x": "ruim"}, "problems": ["ruim is wrong"]}])
+        back = client.requests[1]["messages"][-1]["content"][0]
+        self.assertTrue(back["is_error"])
+        self.assertIn("ruim is wrong", back["content"])
+
+    def test_delivery_limit(self):
+        r, client = self.run_with([response("tool_use", tool("deliver", str(i), x="ruim")) for i in range(5)],
+                                  max_deliveries=2)
+        self.assertEqual((r["stop"], r["delivery"], len(r["rejected"])), ("delivery_limit", None, 2))
+        self.assertEqual(len(client.requests), 2)
+
+    def test_without_check_nothing_changes(self):
+        client = FakeClient([response("tool_use", tool("deliver", "a", x="ruim"))])
+        r = agent.run_agent("q", FakeToolbox(), client, system="S", tools=[Delivery.FINISH], finish="deliver")
+        self.assertEqual((r["stop"], r["delivery"], r["rejected"]), ("delivered", {"x": "ruim"}, []))
+
+
 class PauseAndResume(unittest.TestCase):
     """The loop stops to ask the person and resumes where it was (investigation-agent 1.1 and 1.2)."""
     ASK = {"name": "ask_user", "description": "a", "strict": True,

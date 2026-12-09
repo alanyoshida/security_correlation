@@ -1,0 +1,90 @@
+{
+  "case": "mixed_question",
+  "question": "Quais workloads do escopo pagamentos-prod têm achados críticos abertos?",
+  "previous": null,
+  "model": "claude-opus-5-5",
+  "responses": [
+    {
+      "stop_reason": "tool_use",
+      "model": "claude-opus-5-5",
+      "content": [
+        {
+          "signature": "CAQS3ggKEAgUGAI4AUIIdGhpbmtpbmcSDMqh+6PsQjTQeV9O9xoMhPDlPdJSX6+dHO0TIjCBPiO1n4Bp2KvsIF9ZQU3zDSC1ucRs6KIQsf2Kkn5FnW0/Kbg0ds5du3l2ajvWpwwq+wdDK5+ovvvxdoqif+jzFMA/4/X9WFjCgKXycwNaE3+9s0jrCNLNnR4S5W9hoNDU4yWR5Vn7qTfyl53KNGLk1/B0jI7scbbKU4Yc1+Hd/xTVTNJQvuMYiX//MfFA5tzmYaxU2sCEddMNH1PnaSSaKEFFXz1t9pCGn9WOcPdMTm78t3ny9FhxabnYhEnKGwOHsRLuibmzCIZfFLHxPW2biQG9KT1m5dIYu1F+BQGmlTJ5lixpPLw51VSydsWvmAcDbgdvXTwNVUtzOzcIo1/LU/F+xbRWizO2CsYQ/SjKKdd5MsPsPMtSQUwGGmbHZLnTKy01lQIwXzSWPdedlSGTjfArhMFPclYJ4RruSYDZx2DDsOjOIp1zh+2EzzHZujJQKEdZ+GhxI9/8CxYnNHGHrKVvGofXj8oDZCMEw1cBpnvvHdCT1x8yv41rvRc848MwPC5R5c9qU9u4sLvQhCUzNAUsM0/ayhBLJc480bGHziyDQvPmT3LwR/IkAWXyzTivJ7DtY/S0XJ2/1EDVvgKbxiUf0qeVDAYwch55Ss1gD8Qp4s3C31MEN/q9CBzJMfnUAlUBi1mHe/T7abkgoc8Mv7FuGT+LPhCYft1SUVIfk+KOhzj5+lAIXXc5W6SL+iSCnmgXi3y0smktdrwIatLnJdWFt6fDOYTandLK5NxXnqdtK0Iwl+4+r91rKMR2Ih9BgWrkTlwHtiTBp0WvnYflJb+vVQCAyl/sdO9ZIqpEndb8v6TscI/mZxN9Z8yyQi3ZDM7qnoaUnesx7F5dULKItaEHyK73PDWLZae8cJm40NdjizMmgjbyZqYwn2H5hkH4iNCPFBvvpW6upLL18aNgTJ3Ak4LG+ItTitH0cgIh/IqfcBCOGE0rJhLo2d4JjfIvlSRszT1KfQNKKLXhYRFu3E/R2zfT0CApXuiO/dvA7+LnaeEgsef0DLmGuku2ldupi3PdXV7gO7uGkfHsdYZJz3EzmK1hWkh7jIEzkAp1rFeFgOzw9D2Lus+u+1VQ1rAbqkdFu8anmbefI1Yev9dcbNnsVOFuXisAW5BpElJy8SYHM7F4//YllvygUfzxuJVd7zT+K0RDnyissyZ6njggpSPNHW32uGixRUB8hga+5kNfO5dYoeSwo0zATt+AoRpzOdlaP59xBTslBTqioZhFZIsuG0RwTGknUPtR4NbItu9HAguC2aGOi16QLofCp3s5+jwz5yniWmUm68sXxaBQByZG9iU3epgi3sw/0m/IPjNYKsfdSFR1OFiREeyGJsJPxBcjCqeKzgxq04YCCWPurqGJhRDS30KCLDTmGitxAFTx7zj8oMLEVdxquX15oyEhihaqBvA0JRgxsP6BNhgB",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01JV8mSnq32wPkMbDSpNd68b",
+          "input": {
+            "query": "MATCH (w:Workload)-[r:LOCATED_IN]->(s:Scope)\nWHERE r.until IS NULL\nMATCH p = (s)-[:CHILD_OF*0..5]->(top:Scope {name: 'pagamentos-prod'})\nWHERE all(c IN relationships(p) WHERE c.until IS NULL)\nRETURN w.id AS workload_id, w.name AS workload, w.environment AS ambiente, s.name AS escopo, w, r, s\nORDER BY workload\nLIMIT 100"
+          },
+          "name": "check_query",
+          "type": "tool_use",
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 12209,
+        "inference_geo": "global",
+        "input_tokens": 110,
+        "output_tokens": 478,
+        "service_tier": "standard",
+        "speed": "standard"
+      }
+    },
+    {
+      "stop_reason": "tool_use",
+      "model": "claude-opus-5-5",
+      "content": [
+        {
+          "id": "toolu_01MHz2KuTt98B8af3s56AnqN",
+          "input": {
+            "kind": "cypher",
+            "query": "MATCH (w:Workload)-[r:LOCATED_IN]->(s:Scope)\nWHERE r.until IS NULL\nMATCH p = (s)-[:CHILD_OF*0..5]->(top:Scope {name: 'pagamentos-prod'})\nWHERE all(c IN relationships(p) WHERE c.until IS NULL)\nRETURN w.id AS workload_id, w.name AS workload, w.environment AS ambiente, s.name AS escopo, w, r, s\nORDER BY workload\nLIMIT 100",
+            "explanation": "A pergunta tem duas partes, e o grafo só responde a primeira.\n\n**O que a consulta faz (parte do grafo):**\n1. Procura os workloads do Kubernetes e o escopo onde cada um está, pela relação LOCATED_IN que está valendo hoje.\n2. Fica só com os escopos que são o próprio `pagamentos-prod` ou que ficam abaixo dele na hierarquia (até 5 níveis, pela relação CHILD_OF).\n3. Mostra o ID, o nome, o ambiente e o escopo de cada workload, além do desenho no grafo. O resultado vem em ordem de nome, com no máximo 100 linhas.\n\n**O que ficou de fora:** os achados (vulnerabilidades, achados de postura e de código) não ficam no grafo. Eles são registros no índice `findings` do Elasticsearch. Para terminar a resposta, filtre esse índice assim:\n- `context.target.id` igual a um dos `workload_id` devolvidos pela consulta;\n- `severity` (ou `vulnerability.severity`) igual a crítico;\n- `context.state` como aberto.\n\nOs workloads que aparecem nos dois resultados são os que têm achados críticos abertos.\n\n**Observação:** um achado pode estar ligado à imagem que o workload roda, e não ao workload em si. Se quiser cobrir esse caso, também dá para buscar pelo ID da imagem (relação RUNS_IMAGE).",
+            "assumptions": [
+              "Procurei o escopo pelo nome exato 'pagamentos-prod'. Os escopos abaixo dele (até 5 níveis) também entram.",
+              "Só entram as relações que estão valendo hoje (until vazio).",
+              "O resultado tem no máximo 100 linhas.",
+              "Os valores exatos que indicam 'crítico' e 'aberto' nos campos severity e context.state precisam ser confirmados no índice findings."
+            ],
+            "outside_indices": [
+              "findings"
+            ],
+            "outside_reason": "Os achados e a severidade e o estado de cada um são registros no índice findings do Elasticsearch, ligados ao workload pelo campo context.target.id. Não são ligações do grafo, então a consulta só consegue listar os workloads do escopo."
+          },
+          "name": "propose_query",
+          "type": "tool_use",
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 12209,
+        "inference_geo": "global",
+        "input_tokens": 606,
+        "output_tokens": 1082,
+        "service_tier": "standard",
+        "speed": "standard"
+      }
+    }
+  ],
+  "recorded": {
+    "status": "delivered",
+    "query": "MATCH (w:Workload)-[r:LOCATED_IN]->(s:Scope)\nWHERE r.until IS NULL\nMATCH p = (s)-[:CHILD_OF*0..5]->(top:Scope {name: 'pagamentos-prod'})\nWHERE all(c IN relationships(p) WHERE c.until IS NULL)\nRETURN w.id AS workload_id, w.name AS workload, w.environment AS ambiente, s.name AS escopo, w, r, s\nORDER BY workload\nLIMIT 100",
+    "types": [
+      "Scope",
+      "Workload"
+    ],
+    "relationships": [
+      "CHILD_OF",
+      "LOCATED_IN"
+    ],
+    "stop": "delivered"
+  }
+}

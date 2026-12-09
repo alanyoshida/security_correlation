@@ -76,7 +76,7 @@ O autor de toda decisão (caso, julgamento, edição, aprovação, rejeição) v
 |---|---|
 | Grafo | Busca de entidade e vizinhança expansível, com fonte, vigência, regra e proposta de cada aresta. Escolhendo uma proposta em teste, as arestas dela aparecem tracejadas. Num bucket, banco ou identidade, mostra também os acessos observados no log, ao lado da permissão (veja abaixo). |
 | Travessia | Um padrão percorrido a partir de um observável, salto a salto, com avançar e voltar. Se o observável é ambíguo, lista os candidatos. O testador salva a investigação como caso e pode tirar nós do esperado. |
-| Cypher | Consulta livre somente leitura, em tabela e em grafo (testador). |
+| Cypher | Consulta livre somente leitura, em tabela e em grafo (testador). Um assistente escreve a consulta a partir de uma pergunta em português (veja abaixo). |
 | Ontologia | Tipos em árvore, relações, padrões, histórico de versões com o commit, e os defeitos do grafo pelo `cogl verify`. |
 | Editor | A ontologia e os padrões com o servidor de linguagem da COGL: erros na hora, autocomplete, documentação ao passar o mouse e ir para a definição. Salvar cria uma proposta de edição. |
 | Propostas | Lista em ordem de impacto e detalhe com diff, evidência, dependências, testes e julgamentos, e as ações de cada papel. |
@@ -134,6 +134,34 @@ A aprovação de uma edição é recusada em dois casos:
 Aprovada, a edição sobe a versão da ontologia e não reprocessa fontes. Se mudar a chave, o `storage` ou o índice de um tipo, a resposta avisa que é preciso recarregar e mostra o comando.
 
 O comando `python3 -m discovery` também lista, aprova e rejeita propostas de edição.
+
+## Assistente de Cypher
+
+Na tela Cypher, quem não sabe Cypher escreve a pergunta em português ("quais workloads rodam no cluster eks-pagamentos?") e clica em **Gerar consulta**. O assistente devolve:
+
+- a consulta, que vai para o editor;
+- uma explicação passo a passo do que ela faz;
+- as suposições (por exemplo, "só as relações em vigor") e os tipos e relações da ontologia que ela usa.
+
+**Nada roda sozinho.** O assistente não tem acesso ao Neo4j nem ao Elasticsearch. A consulta só roda quando a pessoa clica em Executar, pelo mesmo caminho da consulta digitada: sessão de leitura, bloqueios, 10 s, 1.000 linhas, "N de M" e auditoria. **Desfazer** volta ao texto anterior do editor.
+
+**O que vai ao modelo:** o guia da ontologia vigente (tipos, relações, atributos, onde cada coisa fica) e a pergunta. Em **Refinar**, vão também a consulta do editor e a mensagem de erro da última execução. As linhas do resultado nunca vão, e a API recusa um pedido que traga campos a mais. A pergunta pode conter um identificador, como um IP ou um nome, e sai da máquina para a API da Anthropic: só dados sintéticos até o aval da segurança.
+
+**Conferência:** antes de entregar, o servidor confere a consulta com os mesmos bloqueios do `POST /api/cypher` e com os rótulos e as relações da ontologia. Uma consulta com um nome que não existe volta ao modelo com a sugestão do mais próximo (`ACCESS` → `ACCESSES`), até 3 vezes. Se ainda falhar, a tela mostra a consulta com o aviso "não passou na conferência" e a lista dos problemas.
+
+**Perguntas fora do grafo:** achados, incidentes, riscos, fluxos e acessos observados ficam no Elasticsearch. O assistente diz em qual índice está a resposta e indica a tela Investigar, sem mudar o editor. Numa pergunta mista, a consulta responde a parte do grafo, e a explicação diz o que ficou de fora.
+
+**Papel e limites:** testador, o mesmo da tela Cypher. Cada pedido tem até 5 rodadas e 45 s, e fica na auditoria com a ação `cypher_assist`, a pergunta, a consulta entregue, o modelo e os tokens. Sem `ANTHROPIC_API_KEY`, o campo fica desabilitado com o motivo, e o editor continua funcionando. O modelo é o mesmo dos outros agentes (`ANTHROPIC_MODEL`).
+
+**Testes:**
+
+- `tests/test_cypher_assistant.py` roda sem chave e sem rede. Ele repete respostas gravadas de uma execução real sobre os dados sintéticos (`tests/data/cypher_assistant/`) e casos roteirizados (nome errado corrigido, correção que não converge, tempo esgotado). As bases são trocadas por objetos que falham se forem tocados.
+- `tests/test_cypher_assistant_live.py` faz perguntas de referência à API e roda as consultas nos dados sintéticos. Ele se pula sem a chave ou sem as bases.
+- Quando a ontologia muda e uma gravação usa um nome que deixou de existir, o teste pede para regravar:
+
+```bash
+.venv/bin/python -m tests.record_cypher_assistant
+```
 
 ## Verificação do Cypher somente leitura
 

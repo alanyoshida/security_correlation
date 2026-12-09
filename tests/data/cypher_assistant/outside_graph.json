@@ -1,0 +1,56 @@
+{
+  "case": "outside_graph",
+  "question": "Quais achados afetam o api-checkout?",
+  "previous": null,
+  "model": "claude-opus-5-5",
+  "responses": [
+    {
+      "stop_reason": "tool_use",
+      "model": "claude-opus-5-5",
+      "content": [
+        {
+          "signature": "CAQS+QcKEAgUGAI4AUIIdGhpbmtpbmcSDHDpYSCPEzrrzFBo8hoMiuI9JV50qkTHKEFpIjCpnTZou9XC8pIMDVv24Rf18RB/bMeNI5UmpdyLX/gj9o9sgbUZxpAg4wNPGEZYJukqlgfQk0qkMx4Ewpxo1hwX74pu6q7Nc2/P4Wor5EsA0K1Hjz48Mha9HLn7KX84asEXW4lV0p+uQsqlsXBljrsb9ZO7HXwow0Hksla7dBIPBJqTgi7MT2I2kjUdPhhZq06igD+Je+26lnyRqSVtbchkTff9VvYLGfy7+zqDaDNmiMj+ucPTfAOlGXwH0HLTZOzlMqGlmIfo91w74hMW6vuFE9AHRXGuWY7iuZPs/wd+wLs9mTeYCAmICe8g3BNKXMUwcOTa9qDPldhcSEaPQv+VExE4UbWpMOkWSQO92UMYLVPdf79FzwIVfav17DjBGp/QS2+LMHNlAa7kvTy3QV9td+68vyvCAQzdxCRTWP3CdP49yLkLNw3Efj6srLDJvHcrpp3qWlPHryK9aAAyqKo2q/6h8ciBX92SLfw84TubdGJiDyZSW/M4PLjqU7J2tayTFW0d5DcE8LesXk82SQo3RP7WMCNvo5gm1YMPVRTk9BfagDdnM4r/QC9IZqremXjDNm2zpcfGPbqgPkhTlP7q+fM4IFg+AbCy9fkAWpVwmW8OFydgbIKfkv9/KHBF9co+hTjM8xTxbQY+jjp0BlVyzWiwGqMKp4JOU7wGzM9SlAiTmmC9iFS0uv1obepL4AQGo247WDR11KsGNQZjId/ZRLFK9B3wiBp5U9+wJ+ws5XigTEWYLSPxJe7zW3DxiOgcRvqHwALv4k49ciOF/sR6mQgCuIlmNMzkapO1jV0aMk9/ecqFjaLZJF5ixcpM6TXFGNPKW1/qak1s9QHBqxhyN+Onnjwi0dpFoc9sjOlJQIT/5RI9UxtxPNhEulklQK+++n72q7P7U9hNYJUiGPCZ4tNLN9w+mVpQpmNdmXopJK6K3GRXSOGvVTvqPZo51JUQ5znwYWZk3H465pktNtVPLVj+VgIexBeVbR/x5HicEBu+X/zD32ckz9D3k9LK1Zfb4XOGTt7kx9bVw9I+m8PVC09ofoQbnfbj4lbuCWY2HziQvDfYBwvHRfduVtVJD+RhMgkkWe6Mu4lBBZe/IA2XbREi1ht9MrHal6sUbEVYlZalh8/7RKFMvC9m58efKVC4+dVzlWosJ1trs1yuSvbzEQTqd+eBfHKu+6/RYshHhFy8P5GIAIkg5d29IW8fkB+GSD80Hv6rTX+V97mKl2H20y+BvuEgLldPysBu2IA5bGMK1ken+M0lX5L/1Haiut9BWwbbClZFW1kYAQ==",
+          "thinking": "",
+          "type": "thinking"
+        },
+        {
+          "id": "toolu_01AWqgRGz7guJxRWJU3SLbAc",
+          "input": {
+            "kind": "outside_graph",
+            "query": null,
+            "explanation": "A pergunta não pode ser respondida pelo grafo. No Neo4j, os achados (vulnerabilidades, problemas de configuração e problemas no código) não são ligações entre nós. Eles ficam guardados como documentos no Elasticsearch, no índice **`findings`**.\n\n**Como buscar:**\n1. No índice `findings`, filtre os documentos em que `context.target.name` é igual a `api-checkout`. Se você já souber o ID do recurso, é mais seguro filtrar por `context.target.id`.\n2. Para separar por tipo de achado, use `context.type`:\n   - `CodeFinding`: problemas no código e nas dependências (SAST e SCA).\n   - `PostureFinding`: problemas de configuração da nuvem (CSPM).\n   - `InfraVulnerability`: vulnerabilidades no host ou na imagem.\n3. Você pode filtrar ou agrupar por `severity`, `vulnerability.id`, `vulnerability.severity` e `context.state`. Por exemplo, para ver só os achados que ainda estão abertos.\n\n**Atenção:** um achado também pode estar ligado à **imagem** que o api-checkout roda ou ao **repositório** de onde vem o código, e não ao recurso em si. Para incluir esses casos, primeiro descubra no grafo qual é a imagem e o repositório do api-checkout (as relações RUNS_IMAGE e BUILT_FROM). Depois, busque no índice `findings` também pelos IDs deles em `context.target.id`.",
+            "assumptions": [
+              "Considerei que 'api-checkout' é o nome (name) do recurso, e não o ID dele.",
+              "Considerei que 'achados' são os documentos dos tipos CodeFinding, PostureFinding e InfraVulnerability."
+            ],
+            "outside_indices": [
+              "findings"
+            ],
+            "outside_reason": "Os achados não são ligações no grafo: ficam como documentos no índice findings do Elasticsearch. Cada documento aponta para o recurso, a imagem ou o repositório afetado pelo campo context.target.id."
+          },
+          "name": "propose_query",
+          "type": "tool_use",
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 12209,
+        "inference_geo": "global",
+        "input_tokens": 96,
+        "output_tokens": 982,
+        "service_tier": "standard",
+        "speed": "standard"
+      }
+    }
+  ],
+  "recorded": {
+    "status": "outside_graph",
+    "query": null,
+    "types": [],
+    "relationships": [],
+    "stop": "delivered"
+  }
+}
