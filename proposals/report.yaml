@@ -2,6 +2,11 @@ sources:
   cloudtrail_data:
     adapter: true
     fields:
+    - field: aws.cloudtrail.error_code
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 115 documents
     - field: aws.cloudtrail.resources.arn
       class: already_mapped
       distinct: 1
@@ -14,7 +19,7 @@ sources:
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 113 documents
+      reason: 1 distinct values in 115 documents
     - field: aws.s3.object.key
       class: no_match
       distinct: 111
@@ -23,31 +28,36 @@ sources:
       class: low_cardinality
       distinct: 1
       shape: number
-      reason: 1 distinct values in 113 documents
+      reason: 1 distinct values in 115 documents
     - field: cloud.provider
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 113 documents
+      reason: 1 distinct values in 115 documents
     - field: event.action
       class: low_cardinality
       distinct: 2
       shape: text
-      reason: 2 distinct values in 113 documents
+      reason: 2 distinct values in 115 documents
     - field: event.dataset
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 113 documents
+      reason: 1 distinct values in 115 documents
     - field: event.id
       class: no_match
-      distinct: 113
+      distinct: 115
       shape: text
+    - field: event.outcome
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 115 documents
     - field: event.provider
       class: low_cardinality
       distinct: 1
       shape: text
-      reason: 1 distinct values in 113 documents
+      reason: 1 distinct values in 115 documents
     - field: source.ip
       class: no_match
       distinct: 5
@@ -61,7 +71,7 @@ sources:
     - source: cloudtrail_data
       pair: []
       reason: event_log
-      support: 113
+      support: 115
   compute_inventory:
     adapter: true
     fields:
@@ -114,6 +124,11 @@ sources:
       class: no_match
       distinct: 4
       shape: text
+    - field: event.outcome
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 4 documents
     - field: source.ip
       class: low_cardinality
       distinct: 2
