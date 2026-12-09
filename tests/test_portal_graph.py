@@ -84,6 +84,25 @@ class Endpoints(unittest.TestCase):
         self.assertIn(self.e["resource"], [n["id"] for n in found])
         self.assertEqual(self.get("/api/entities", q="api-checkout", type="Not A Type").status_code, 422)
 
+    def test_search_by_index(self):
+        """A piece anywhere, any case, exact first, type and total, keys hidden (entity-search-index)."""
+        found = self.get("/api/entities", q="CHECKOUT").json()
+        ids = [n["id"] for n in found["entities"]]
+        self.assertIn("arn:aws:iam::222222222201:role/api-checkout-role", ids)
+        self.assertIn(self.e["resource"], ids)
+        self.assertEqual(found["total"], 9)
+        for n in found["entities"]:
+            self.assertFalse(set(n["props"]) & {"search_id", "search_name"}, n)
+        exact = self.get("/api/entities", q="api-checkout").json()["entities"]
+        self.assertEqual(exact[0]["name"], "api-checkout")
+        middle = self.get("/api/entities", q="heckout-rol").json()
+        self.assertEqual(middle["total"], 2)
+        buckets = self.get("/api/entities", q="PAGAMENTOS", type="Bucket", limit=1).json()
+        self.assertEqual((len(buckets["entities"]), buckets["total"]), (1, 1))
+        self.assertEqual(buckets["entities"][0]["id"], "arn:aws:s3:::comprovantes-pagamentos")
+        some = self.get("/api/entities", q="S-", type="Bucket", limit=2).json()  # datasets-, comprovantes-, etiquetas-, logs-
+        self.assertEqual((len(some["entities"]), some["total"]), (2, 4))
+
     def test_expand_the_workload(self):
         r = self.get("/api/entities/neighbors", id=self.e["resource"]).json()
         ids = {n["id"] for n in r["nodes"]}

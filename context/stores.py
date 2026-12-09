@@ -9,6 +9,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from context.search_index import without_keys
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -65,7 +67,8 @@ class Graph:
         if response.get("errors"):
             raise StoreError(f"Cypher: {response['errors'][0]['message']}")
         result = response["results"][0]
-        return [dict(zip(result["columns"], row["row"])) for row in result["data"]]
+        # The search keys of the entities never leave the store (context/search_index.py).
+        return [dict(zip(result["columns"], without_keys(row["row"]))) for row in result["data"]]
 
 
 class Facts:

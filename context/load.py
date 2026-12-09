@@ -22,7 +22,7 @@ import json
 import sys
 from pathlib import Path
 
-from context import cascade, computations, crown_jewels, flows, storage_check, verify
+from context import cascade, computations, crown_jewels, flows, search_index, storage_check, verify
 from context.adapt import EntityIndex, apply
 from context.stores import Facts, Graph
 from ontology import validate
@@ -146,6 +146,7 @@ def load_graph(graph, nodes, edges, model):
     graph.cypher("MATCH (n:Entity) DETACH DELETE n")
     graph.cypher("CREATE CONSTRAINT entity_id IF NOT EXISTS FOR (n:Entity) REQUIRE n.id IS UNIQUE")
     graph.cypher("CREATE INDEX address_value IF NOT EXISTS FOR (n:NetworkAddress) ON (n.value)")
+    search_index.ensure(graph)  # text indexes of the entity search (entity-search-index)
     by_type = {}
     for node in nodes:
         by_type.setdefault(node["type"], []).append({"id": node["id"], "props": {**node["props"], "type": node["type"]}})
@@ -154,7 +155,7 @@ def load_graph(graph, nodes, edges, model):
         # that a pattern can ask for "Resource" and find a Workload.
         labels = ":".join(f"`{t}`" for t in model.ancestors(type_))
         for batch in in_batches(rows):
-            graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels}",
+            graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels} {search_index.SEARCH_SET}",
                          rows=batch)
     create_edges(graph, edges)
 
@@ -177,7 +178,7 @@ def load_crown_jewels(graph, ontology=None, model=None):
         "type": "CrownJewel", "name": d["name"], "reason": d["reason"].strip(), **({"owner": d["owner"]} if d.get("owner") else {}),
         **{k: v for k, v in d["impact"].items()}}} for d in declarations]
     if nodes:
-        graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels}", rows=nodes)
+        graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels} {search_index.SEARCH_SET}", rows=nodes)
     edges = [{"from": crown_jewels.node_id(d), "relationship": "DESIGNATES", "to": rid,
               "props": {"source": "declaration", "since": DECLARATION_SINCE, "ontology_version": model.version}}
              for d in declarations for rid in resolved[d["id"]]]

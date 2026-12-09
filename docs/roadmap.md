@@ -32,7 +32,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R11 | Sugestão de potes de ouro | ideia | M | `crown-jewel-suggestions` |
 | R12 | Novas capacidades no servidor MCP | ideia | M | `mcp-triage-and-paths` |
 | R13 | Carga em fluxo | ideia | M | `streaming-load` |
-| R14 | Busca de entidade com índice de texto | ideia | P | `entity-search-index` |
+| R14 | Busca de entidade com índice de texto | concluído | P | [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) |
 | R15 | Servidor de linguagem com as gramáticas do projeto | ideia | M | `lsp-registered-grammars` |
 | R17 | Movimento lateral nos caminhos de ataque | concluído | M | [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) |
 | R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
@@ -221,7 +221,7 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** relatório de volume, problema 7.
 
 ### R14. Busca de entidade com índice de texto
-**Estado:** ideia · **Change sugerida:** `entity-search-index` · **Tamanho:** P
+**Estado:** concluído em 2026-12-09 · **Change:** [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) · **Tamanho:** P
 
 **O problema:** a busca de entidade do portal usa `CONTAINS` sem índice, então cresce com o grafo.
 
@@ -345,6 +345,8 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **De onde veio:** a conversa sobre o R22 (2026-12-02), com a preocupação de não levar logs ao banco de grafo.
 
 **Resultado da medida (2026-12-09):** com 10.000 destinos externos diferentes, 98% dos nós do grafo viram `ExternalEndpoint` e as duas origens concentram 8.337 arestas `CONNECTS_TO` ([relatório de volume](../experiments/volume/RELATORIO.md)). O resumo entre recursos internos fica. O dos destinos externos precisa mudar antes de receber flow logs reais. As opções estão no relatório: só nos fatos, corte com total, ou agregar por rede. A escolha fica para uma change própria, de preferência depois de medir com o LANL (R27).
+
+**Falso positivo encontrado (2026-12-09):** na escala de 1.000, a conferência avisa `EXPOSES` (4.000 arestas saindo do único nó `Internet`) e `AUTHENTICATES_AS` (1.000). São hubs legítimos, que crescem com as entidades. A média por nó de origem precisa de uma exceção para esses hubs, ou de outra medida, como arestas por entidade do grafo em vez de por origem. Isso fica para uma correção pequena, antes de rodar a conferência com dados reais.
 
 ### R26. Acessos observados na tela, ao lado da permissão
 **Estado:** concluído em 2026-12-09 · **Change:** [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) · **Tamanho:** M

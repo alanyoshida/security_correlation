@@ -7,6 +7,8 @@ the row limit is counted again (count_rows) so that the caller can say "N of M".
 """
 import re
 
+from context.search_index import SEARCH_PROPS
+
 ALLOWED_PROCEDURES = {"db.labels", "db.relationshipTypes", "db.schema.visualization"}
 BLOCKED = re.compile(r"(?<![\w.`$])(LOAD\s+CSV|SHOW|USE|TERMINATE|ALTER|GRANT|DENY|REVOKE|START|STOP)\b",
                      re.IGNORECASE)
@@ -56,7 +58,7 @@ def to_json(value, graph):
     from neo4j.time import Date, DateTime, Duration, Time
 
     if isinstance(value, ng.Node):
-        props = dict(value)
+        props = {k: v for k, v in dict(value).items() if k not in SEARCH_PROPS}  # entity-search-index
         key = props.get("id") or value.element_id
         graph["nodes"].setdefault(key, {"id": key, "labels": sorted(value.labels), "type": props.get("type"),
                                         "name": props.get("name"), "props": props})

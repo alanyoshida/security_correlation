@@ -101,6 +101,18 @@ No grafo da resposta do agente (tela Investigar), o menu de um nó de dados ou d
 
 A API é `GET /api/entities/observed-access?id=…&window=P1D&at=…`, com o papel de leitor.
 
+## Busca de entidade
+
+A busca acha um trecho do ID ou do nome em qualquer posição, sem diferença de maiúsculas, e mostra os exatos primeiro, com "N de M". Ela não lê o grafo inteiro: cada nó guarda o ID e o nome em minúsculas (`search_id` e `search_name`), com um índice de texto do Neo4j em cada. A carga grava essas chaves e cria os índices. As chaves não aparecem no detalhe do nó, nas respostas da API, na tela Cypher nem na exportação.
+
+Um grafo carregado antes dessa mudança ganha as chaves e os índices sem recarregar:
+
+```bash
+.venv/bin/python -m context.search_index
+```
+
+O comando pode rodar de novo sem efeito.
+
 ## Aprovação
 
 A aprovação grava direto e já vale, com commit automático. Por isso o portal recusa a aprovação quando:

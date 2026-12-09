@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from cogl import checks
+from context import search_index
 from context.investigate import investigate
 from context.tools import visible
 from ontology import validate
@@ -56,14 +57,14 @@ def search_entities(request: Request, q: str = Query(min_length=2, max_length=20
     """Entities whose id or name contains q (case insensitive), exact matches first."""
     if type is not None and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", type):
         raise HTTPException(422, "type must be an ontology type name")
-    label = f":`{type}`" if type else ""
+    # Served by the text indexes on the search keys (context/search_index.py, entity-search-index).
+    of_type = f"WHERE n:`{type}` " if type else ""
     rows = graph_of(request).cypher(
-        f"MATCH (n:Entity{label}) WHERE toLower(n.id) CONTAINS toLower($q) OR toLower(n.name) CONTAINS toLower($q) "
-        "RETURN n, (n.id = $q OR n.name = $q) AS exact ORDER BY exact DESC, n.name, n.id LIMIT $limit",
-        q=q, limit=limit)
+        f"{search_index.MATCHES} WITH n {of_type}"
+        "RETURN n, (n.id = $exact OR n.name = $exact) AS exact ORDER BY exact DESC, n.name, n.id LIMIT $limit",
+        q=q.lower(), exact=q, limit=limit)
     total = graph_of(request).cypher(
-        f"MATCH (n:Entity{label}) WHERE toLower(n.id) CONTAINS toLower($q) OR toLower(n.name) CONTAINS toLower($q) "
-        "RETURN count(n) AS n", q=q)[0]["n"]
+        f"{search_index.MATCHES} WITH n {of_type}RETURN count(n) AS n", q=q.lower())[0]["n"]
     return {"query": q, "entities": [node_view(r["n"]) for r in rows], "total": total, "limit": limit}
 
 
