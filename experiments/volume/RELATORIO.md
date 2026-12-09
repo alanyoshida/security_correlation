@@ -176,6 +176,8 @@ O `scale.py --flow-destinations N` acrescenta N fluxos a uma cópia (`--copies 1
 | 1.000 | 972 | 1.087 | 837 | 418,5 (670) | 836 (86%) | média e destinos | 5,5 s |
 | 10.000 | 8.472 | 8.587 | 8.337 | 4.168,5 (6.670) | 8.336 (98%) | média e destinos | 8,5 s |
 
+A coluna "Avisos" é da medida original, por nó de origem. Desde a change `storage-check-hubs`, a conferência divide as arestas pelo maior entre origens e destinos distintos. Com destinos sempre novos, essa razão fica perto de 1, e quem avisa nesses casos é só o aviso dos destinos externos.
+
 Um sexto dos fluxos novos fica sem origem (167 de 1.000), porque copia os dois fluxos do cenário cujo IP de origem não tem dono no grafo: é o comportamento esperado.
 
 **Leitura:**
@@ -211,7 +213,7 @@ Rodado em 09/12/2026, para a change `entity-search-index`, na escala de 1.000 (1
 **Dois achados de passagem:**
 
 - O gerador de escala não renomeava os IDs dos acessos a dados (`ct-data-`, `db-audit-`), que entraram no R22. Na escala de 1.000, as cópias se sobrescreviam no índice `data_access` (117 documentos em vez de 117.000), e a carga dava inconsistente. `scale.py` passou a renomeá-los.
-- A conferência da divisão entre os bancos (R25) avisou nessa escala `EXPOSES`, com 4.000 arestas saindo do único nó `Internet`, e `AUTHENTICATES_AS`, com 1.000. São hubs legítimos, que crescem com as entidades e não com eventos: a média por nó de origem dá falso positivo num nó que concentra a estrutura. Fica para uma correção da conferência (ver o roadmap).
+- A conferência da divisão entre os bancos (R25) avisou nessa escala `EXPOSES`, com 4.000 arestas saindo do único nó `Internet`, e `AUTHENTICATES_AS`, com 1.000. São hubs legítimos, que crescem com as entidades e não com eventos: a média por nó de origem dá falso positivo num nó que concentra a estrutura. A change `storage-check-hubs` corrigiu isso. Na mesma escala de 1.000, a conferência não deu aviso: `EXPOSES` ficou com 4.000 arestas para 4.000 destinos (1,0 por nó) e `AUTHENTICATES_AS` com 2.000 para 2.000 (1,0).
 
 ## O que não foi medido
 

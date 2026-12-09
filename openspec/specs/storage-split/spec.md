@@ -14,15 +14,19 @@ A conferência SHALL contar, somente leitura, os nós do Neo4j por tipo, as ares
 - **THEN** ela mostra as contagens por tipo, por relação e por índice de fatos, e nada é gravado
 
 ### Requirement: Relação que cresce com eventos
-Para cada relação do grafo, a conferência SHALL calcular a média de arestas por nó de origem e o máximo. Ela SHALL avisar quando a média passa do limite, que por padrão é 20 e pode ser trocado. O aviso SHALL dizer a relação, a média, o máximo e o limite.
+Para cada relação, a conferência SHALL dividir as arestas pelo maior entre o número de origens distintas e o de destinos distintos, e SHALL avisar quando essa razão passa do limite (20 por padrão, pode ser trocado). O aviso SHALL dizer a relação, a razão, as origens, os destinos e o limite. A média por origem e o máximo aparecem só como informação.
 
 #### Scenario: Grafo sintético dentro do limite
-- **WHEN** a conferência roda sobre a carga sintética, em que a maior média é a do `HAS_ADDRESS`, perto de 4
+- **WHEN** a conferência roda sobre a carga sintética
 - **THEN** ela não dá aviso
 
+#### Scenario: Hub de estrutura
+- **WHEN** um grafo tem 4.000 arestas `EXPOSES` saindo do único nó `Internet` para 4.000 recursos distintos
+- **THEN** a razão da `EXPOSES` é 1 e a conferência não avisa
+
 #### Scenario: Uma aresta por evento
-- **WHEN** um grafo tem uma relação com 200 arestas saindo de cada nó de origem
-- **THEN** a conferência avisa essa relação, com a média, o máximo e o limite
+- **WHEN** um grafo tem uma relação com 2.000 arestas entre 10 origens e 20 destinos
+- **THEN** a conferência avisa essa relação, com a razão de 100, as origens, os destinos e o limite
 
 ### Requirement: Destinos externos
 A conferência SHALL avisar quando os nós `ExternalEndpoint`, que nascem dos fluxos, passam de uma fração dos nós do grafo. A fração é 25% por padrão e pode ser trocada.

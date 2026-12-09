@@ -5,7 +5,10 @@ many and keep arriving (openspec/changes/storage-split-check). This check is rea
 type, the edges per relationship and the documents per facts index, and warns when the graph looks like it grows
 with the volume of events instead of the number of entities:
 
-- a relationship whose average number of edges per source node goes over a limit (default 20);
+- a relationship whose edges, divided by the larger of its distinct source nodes and its distinct target nodes,
+  go over a limit (default 20): many edges repeated between the same few nodes, which is the shape of one edge
+  per event. A hub (one node with edges to many distinct nodes, like the Internet node and EXPOSES) stays near
+  1 and does not warn (openspec/changes/storage-check-hubs);
 - ExternalEndpoint nodes, born from the network flows, over a fraction of the graph (default 0.25).
 
 The full load puts the result in its summary; a warning does not undo the load. This command exits with 1 when
@@ -24,6 +27,7 @@ EXTERNAL = "ExternalEndpoint"
 NODES_QUERY = "MATCH (n:Entity) RETURN n.type AS type, count(n) AS nodes"
 DEGREE_QUERY = ("MATCH (a:Entity)-[r]->(:Entity) WITH type(r) AS relationship, a, count(r) AS c "
                 "RETURN relationship, count(a) AS sources, sum(c) AS edges, max(c) AS max")
+TARGETS_QUERY = "MATCH (:Entity)-[r]->(b:Entity) RETURN type(r) AS relationship, count(DISTINCT b) AS targets"
 
 
 def fact_indices(model):
@@ -34,20 +38,24 @@ def fact_indices(model):
 def evaluate(nodes_by_type, degrees, facts, max_average=MAX_AVERAGE, max_external=MAX_EXTERNAL):
     """Counts and warnings from the measured numbers.
 
-    nodes_by_type: {type: nodes}; degrees: [{relationship, sources, edges, max}]; facts: {index: documents}."""
+    nodes_by_type: {type: nodes}; degrees: [{relationship, sources, targets, edges, max}]; facts: {index: documents}.
+    The warning goes by the ratio edges / max(sources, targets); the average per source and the max are shown only."""
     total = sum(nodes_by_type.values())
     relationships = []
     warnings = []
     for d in sorted(degrees, key=lambda d: (-d["edges"], d["relationship"])):
+        targets = d.get("targets", 0)
+        nodes = max(d["sources"], targets)
         average = round(d["edges"] / d["sources"], 2) if d["sources"] else 0
+        ratio = round(d["edges"] / nodes, 2) if nodes else 0
         relationships.append({"relationship": d["relationship"], "edges": d["edges"], "sources": d["sources"],
-                              "average": average, "max": d["max"]})
-        if average > max_average:
-            warnings.append({"kind": "edges_per_source", "relationship": d["relationship"], "average": average,
-                             "max": d["max"], "limit": max_average,
-                             "message": f"{d['relationship']}: {average} edges per source node on average "
-                                        f"(max {d['max']}), over the limit of {max_average}: it looks like "
-                                        "it grows with events, not with entities"})
+                              "targets": targets, "ratio": ratio, "average": average, "max": d["max"]})
+        if ratio > max_average:
+            warnings.append({"kind": "edges_per_node", "relationship": d["relationship"], "ratio": ratio,
+                             "sources": d["sources"], "targets": targets, "limit": max_average,
+                             "message": f"{d['relationship']}: {d['edges']} edges between {d['sources']} source "
+                                        f"and {targets} target nodes ({ratio} per node), over the limit of "
+                                        f"{max_average}: it looks like it grows with events, not with entities"})
     external = nodes_by_type.get(EXTERNAL, 0)
     fraction = round(external / total, 4) if total else 0
     if fraction > max_external:
@@ -69,7 +77,8 @@ def evaluate(nodes_by_type, degrees, facts, max_average=MAX_AVERAGE, max_externa
 def measure(graph, facts, model):
     """(nodes_by_type, degrees, facts) read from the stores. Read only."""
     nodes = {r["type"]: r["nodes"] for r in graph.cypher(NODES_QUERY)}
-    degrees = graph.cypher(DEGREE_QUERY)
+    targets = {r["relationship"]: r["targets"] for r in graph.cypher(TARGETS_QUERY)}
+    degrees = [{**d, "targets": targets.get(d["relationship"], 0)} for d in graph.cypher(DEGREE_QUERY)]
     counts = {i: facts.call("GET", f"{i}/_count?ignore_unavailable=true").get("count", 0)
               for i in fact_indices(model)}
     return nodes, degrees, counts
@@ -82,8 +91,9 @@ def check(graph, facts, model, max_average=MAX_AVERAGE, max_external=MAX_EXTERNA
 def report(result):
     g = result["graph"]
     lines = [f"Graph (Neo4j): {g['nodes']} nodes, {g['edges']} edges",
-             "  edges per relationship (edges, source nodes, average, max):"]
-    lines += [f"    {r['relationship']}: {r['edges']}, {r['sources']}, {r['average']}, {r['max']}"
+             "  edges per relationship (edges, sources, targets, per node, average per source, max):"]
+    lines += [f"    {r['relationship']}: {r['edges']}, {r['sources']}, {r['targets']}, {r['ratio']}, "
+              f"{r['average']}, {r['max']}"
               for r in g["relationships"]]
     lines.append("  nodes per type: " + ", ".join(f"{t} {n}" for t, n in g["nodes_by_type"].items()))
     lines.append("Facts (Elasticsearch): " + ", ".join(f"{i} {n}" for i, n in result["facts"].items()))
@@ -103,7 +113,8 @@ def main(argv=None, graph=None, facts=None):
     parser.add_argument("--ontology", help="ontology directory (default: ontology/)")
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     parser.add_argument("--max-average", type=float, default=MAX_AVERAGE,
-                        help=f"edges per source node, on average, per relationship (default {MAX_AVERAGE})")
+                        help=f"edges per node of a relationship: edges / max(distinct sources, distinct targets) "
+                             f"(default {MAX_AVERAGE})")
     parser.add_argument("--max-external", type=float, default=MAX_EXTERNAL,
                         help=f"fraction of the nodes that may be {EXTERNAL} (default {MAX_EXTERNAL})")
     args = parser.parse_args(argv)

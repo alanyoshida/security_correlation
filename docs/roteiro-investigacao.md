@@ -25,7 +25,7 @@ Duas verificações mantêm essa divisão:
 
 - **Na validação:** um adaptador de log de eventos, isto é, cujo fato declara `actor`, não pode declarar relações do grafo. O validador recusa.
 - **Depois da carga:** `python3 -m context.storage_check` conta os nós por tipo, as arestas por relação e os documentos de cada índice de fatos. Ele avisa em dois casos:
-  - quando uma relação passa de 20 arestas, em média, por nó de origem, o sinal de uma aresta por evento;
+  - quando as arestas de uma relação, divididas pelo maior entre o número de origens distintas e o de destinos distintos, passam de 20. É o sinal de arestas repetidas entre os mesmos nós, como uma aresta por evento. Um nó que concentra a estrutura, como a `Internet` com as arestas `EXPOSES`, fica perto de 1 e não avisa. A média por origem e o máximo aparecem só como informação;
   - quando os destinos externos dos fluxos (`ExternalEndpoint`) passam de 25% dos nós.
 
   O resultado também aparece no resumo da carga, em `storage`, e o CI falha se o cenário sintético passar de um limite.
