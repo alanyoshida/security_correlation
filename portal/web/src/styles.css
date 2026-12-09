@@ -106,3 +106,25 @@ tr.clickable { cursor: pointer; } tr.clickable:hover, tr.selected { background: 
 .intro dt { font-weight: 600; display: inline; }
 .intro dt::after { content: " — "; font-weight: 400; color: var(--muted); }
 .intro dd { display: inline; margin: 0; color: var(--muted); }
+
+/* File picker of the Editor: dropdown with search, grouped by kind. */
+.picker { position: relative; margin: 8px 0; }
+.picker-button { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; padding: 8px 12px; }
+.picker-group { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); font-weight: 700; white-space: nowrap; }
+.picker-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; white-space: nowrap; }
+.picker-button .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-caret { margin-left: auto; color: var(--muted); }
+.picker-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-width: 760px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); overflow: hidden; }
+.picker-menu input { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 12px; font-size: 14px; }
+.picker-list { max-height: min(60vh, 480px); overflow-y: auto; padding: 4px 0; }
+.picker-heading { position: sticky; top: 0; background: var(--panel); padding: 8px 12px 4px; font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-top: 1px solid var(--line); }
+.picker-list > div:first-child .picker-heading { border-top: 0; }
+.picker-item { display: grid; grid-template-columns: minmax(150px, max-content) 1fr auto; gap: 12px; padding: 6px 12px 6px 20px; cursor: pointer; font-size: 13px; }
+.picker-item.active { background: var(--accent-soft); }
+.picker-item.current .picker-id { color: var(--accent); }
+.picker-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+.picker-flags { color: var(--warn); }
+.picker-empty { padding: 12px; }
+.picker-foot { padding: 6px 12px; font-size: 11px; border-top: 1px solid var(--line); }

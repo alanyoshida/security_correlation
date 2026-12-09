@@ -2,6 +2,7 @@
 import { monaco } from "../monaco";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api";
+import { FilePicker } from "../components/FilePicker";
 import { Failure } from "../components/TrialPicker";
 import { take, type DraftHandoff } from "../handoff";
 import { CoglClient, ROOT } from "../lsp";
@@ -24,6 +25,7 @@ export function EditorScreen() {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftHandoff | null>(null);
   const [showDiff, setShowDiff] = useState(false);
+  const [dirty, setDirty] = useState<Set<string>>(new Set());
   const diffBox = useRef<HTMLDivElement>(null);
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -64,6 +66,14 @@ export function EditorScreen() {
         setSummary(`${draft.technique}: rascunho do assistente de padrões (${draft.run})`);
       }
       setFiles(list);
+      // Files whose text differs from what was loaded, marked with a dot in the picker.
+      const prefix = `${ROOT}/ontology/`;
+      const recount = () => setDirty(new Set(monaco.editor.getModels()
+        .map((m) => [m.uri.toString().replace(monaco.Uri.parse(prefix).toString(), ""), m.getValue()] as const)
+        .filter(([path, text]) => originals.current.has(path) && originals.current.get(path) !== text)
+        .map(([path]) => path)));
+      monaco.editor.getModels().forEach((m) => m.onDidChangeContent(recount));
+      recount();
       show(draft?.path ?? "ontology.yaml", list);
       await c.connect();
       if (!alive) return;
@@ -120,9 +130,7 @@ export function EditorScreen() {
         <span className="badge">{problems.warnings} aviso(s)</span>
         <a href="/api/docs/cogl/" target="_blank" rel="noreferrer">Documentação da COGL</a>
       </div>
-      <div className="tabs">
-        {files.map((f) => <button key={f.path} className={f.path === current ? "on" : ""} onClick={() => show(f.path)}>{f.path}{f.editable ? "" : " 🔒"}</button>)}
-      </div>
+      <FilePicker files={files} current={current} changed={dirty} onPick={(path) => show(path)} />
       {draft && (
         <div className="notice small" data-testid="draft-notice">
           Rascunho do assistente de padrões ({draft.run}) aberto em <code>{draft.path}</code>
