@@ -1,0 +1,56 @@
+---
+// An investigation, step by step: from the alert to a plan whose every fact has a source.
+const steps = [
+	{ n: '01', title: 'O alerta chega', body: 'Um IP, um horário e um escopo vindos do Google SecOps.' },
+	{ n: '02', title: 'Resolver o observável', body: 'O IP vira o endereço certo da rede certa no instante do alerta, e depois o workload.' },
+	{ n: '03', title: 'Percorrer o padrão', body: 'Salto a salto no Neo4j: exposição, identidade, permissões e o pote de ouro alcançado.' },
+	{ n: '04', title: 'Buscar os fatos', body: 'Achados, incidentes, fluxos e acessos no Elasticsearch, filtrados por ID e janela, com "N de M".' },
+	{ n: '05', title: 'Plano com fonte', body: 'O agente monta a resposta e cita de onde veio cada fato. O caso pode ser salvo e repetido.' },
+];
+---
+
+<ol class="flow not-content">
+	{
+		steps.map((s) => (
+			<li class="step glass">
+				<span class="n gradient-text">{s.n}</span>
+				<h3>{s.title}</h3>
+				<p>{s.body}</p>
+			</li>
+		))
+	}
+</ol>
+
+<style>
+	.flow {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+		gap: 0.9rem;
+		counter-reset: none;
+	}
+	.step {
+		position: relative;
+		padding: 1.2rem 1.2rem 1.15rem;
+		margin: 0;
+	}
+	.n {
+		font-size: 1.6rem;
+		font-weight: 800;
+		letter-spacing: -0.03em;
+		font-family: var(--sl-font-mono);
+	}
+	h3 {
+		margin: 0.4rem 0 0.35rem;
+		font-size: 1rem;
+		color: var(--sl-color-white);
+	}
+	p {
+		margin: 0;
+		color: var(--sl-color-gray-3);
+		font-size: 0.9rem;
+		line-height: 1.5;
+	}
+</style>

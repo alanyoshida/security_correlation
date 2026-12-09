@@ -1,0 +1,33 @@
+---
+import { Image } from 'astro:assets';
+import attack from '../../assets/screens/attack-paths.png';
+import traversal from '../../assets/screens/traversal-reach.png';
+import investigate from '../../assets/screens/investigate.png';
+import editor from '../../assets/screens/editor.png';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const shots = [
+	{ img: attack, title: 'Caminhos de ataque', text: 'Da internet ao pote de ouro, em ordem de prioridade e com o porquê de cada caminho.', anchor: 'caminhos-de-ataque-da-internet-ao-pote-de-ouro' },
+	{ img: traversal, title: 'Travessia', text: 'Um padrão percorrido salto a salto a partir do IP do alerta, com os fatos de cada salto.', anchor: 'travessia-um-padrão-salto-a-salto' },
+	{ img: investigate, title: 'Investigar', text: 'A conversa com o agente, com cada ID citado conferido contra o que as ferramentas devolveram.', anchor: 'investigar-conversar-com-o-agente' },
+	{ img: editor, title: 'Editor', text: 'A COGL com o servidor de linguagem: erros, autocomplete e salvar como proposta.', anchor: 'editor-mudar-a-cogl-com-ajuda-do-servidor-de-linguagem' },
+];
+---
+<div class="screens">
+	{shots.map((s) => (
+		<a class="screen glass" href={`${base}/comecar/tour/#${s.anchor}`}>
+			<div class="shot"><Image src={s.img} alt={`Tela ${s.title} do portal`} width={720} /></div>
+			<strong>{s.title}</strong>
+			<span>{s.text}</span>
+		</a>
+	))}
+</div>
+
+<style>
+	.screens { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+	.screen { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem; text-decoration: none; color: inherit; }
+	.screen strong { color: var(--sl-color-white); font-size: 1rem; margin-top: 0.4rem; }
+	.screen span { color: var(--sl-color-gray-2); font-size: 0.88rem; line-height: 1.45; }
+	.shot { aspect-ratio: 16 / 10; overflow: hidden; border-radius: 0.5rem; border: 1px solid var(--sl-color-hairline); background: #f4f6f8; }
+	.shot :global(img) { width: 100%; height: auto; display: block; margin: 0; }
+</style>

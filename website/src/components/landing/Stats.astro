@@ -1,0 +1,51 @@
+---
+// Numbers of the project today. Each count comes from the repository (ontology, patterns, adapters, map).
+const stats = [
+	{ value: '33', unit: 'tipos', label: 'e 23 relações na ontologia COGL' },
+	{ value: '17', unit: 'padrões', label: 'de investigação e triagem, com casos de teste' },
+	{ value: '6', unit: 'fontes', label: 'traduzidas por adaptadores declarativos' },
+	{ value: '7 de 101', unit: 'técnicas', label: 'do ATT&CK cobertas de ponta a ponta' },
+];
+---
+
+<div class="stats not-content">
+	{
+		stats.map((s) => (
+			<div class="stat glass">
+				<div class="value">
+					<span class="gradient-text">{s.value}</span> <span class="unit">{s.unit}</span>
+				</div>
+				<p>{s.label}</p>
+			</div>
+		))
+	}
+</div>
+
+<style>
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+		gap: 1rem;
+	}
+	.stat {
+		padding: 1.25rem 1.4rem;
+	}
+	.value {
+		font-size: 1.9rem;
+		font-weight: 800;
+		letter-spacing: -0.03em;
+		line-height: 1.1;
+	}
+	.unit {
+		font-size: 1rem;
+		font-weight: 600;
+		color: var(--sl-color-gray-2);
+		letter-spacing: 0;
+	}
+	p {
+		margin: 0.4rem 0 0;
+		color: var(--sl-color-gray-3);
+		font-size: 0.92rem;
+		line-height: 1.45;
+	}
+</style>

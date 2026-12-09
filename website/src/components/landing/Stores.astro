@@ -1,0 +1,119 @@
+---
+// The three stores, each answering one kind of question, with the ontology on top as the common contract.
+const stores = [
+	{
+		question: 'O que aconteceu?',
+		name: 'Google SecOps',
+		color: '#f472b6',
+		body: 'Eventos, detecções e o histórico de atividade. Fica onde está e é consultado ao vivo: nada é copiado.',
+		tags: ['alertas', 'detecções', 'atividade'],
+	},
+	{
+		question: 'Como as coisas se ligam?',
+		name: 'Neo4j',
+		color: '#22d3ee',
+		body: 'A estrutura: recursos, identidades, escopos, repositórios e unidades de negócio, e quem pode acessar o quê. É onde a correlação acontece.',
+		tags: ['exposição', 'permissões', 'caminhos'],
+	},
+	{
+		question: 'O que se sabe sobre cada coisa?',
+		name: 'Elasticsearch',
+		color: '#a78bfa',
+		body: 'Os fatos em volume: achados, incidentes, riscos, fluxos de rede e logs de acesso, ligados ao grafo pelos IDs e buscados numa janela de tempo.',
+		tags: ['achados', 'fluxos', 'acessos'],
+	},
+];
+---
+
+<div class="stores not-content">
+	<div class="contract glass">
+		<span class="dot"></span>
+		<strong>Ontologia COGL</strong>
+		<span class="muted">tipos, chaves canônicas, relações, adaptadores e padrões, versionados em git</span>
+	</div>
+	<div class="grid">
+		{
+			stores.map((s) => (
+				<article class="store glass" style={`--c: ${s.color}`}>
+					<p class="q">{s.question}</p>
+					<h3>{s.name}</h3>
+					<p class="body">{s.body}</p>
+					<ul>
+						{s.tags.map((t) => (
+							<li>{t}</li>
+						))}
+					</ul>
+				</article>
+			))
+		}
+	</div>
+</div>
+
+<style>
+	.stores {
+		display: grid;
+		gap: 1rem;
+	}
+	.contract {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.75rem;
+		padding: 0.9rem 1.25rem;
+		background: linear-gradient(100deg, rgba(34, 211, 238, 0.1), rgba(167, 139, 250, 0.1), rgba(244, 114, 182, 0.08));
+	}
+	.dot {
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 999px;
+		background: var(--grad);
+		box-shadow: 0 0 12px rgba(129, 140, 248, 0.8);
+	}
+	.muted {
+		color: var(--sl-color-gray-3);
+		font-size: 0.92rem;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+		gap: 1rem;
+	}
+	.store {
+		padding: 1.4rem 1.5rem 1.3rem;
+		border-top: 3px solid var(--c);
+	}
+	.q {
+		margin: 0;
+		color: var(--c);
+		font-weight: 700;
+		font-size: 0.82rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+	h3 {
+		margin: 0.35rem 0 0.5rem;
+		font-size: 1.35rem;
+		color: var(--sl-color-white);
+	}
+	.body {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+		font-size: 0.95rem;
+		line-height: 1.55;
+	}
+	ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		list-style: none;
+		padding: 0;
+		margin: 1rem 0 0;
+	}
+	li {
+		font-size: 0.78rem;
+		padding: 0.15rem 0.6rem;
+		border-radius: 999px;
+		border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+		color: var(--sl-color-gray-2);
+	}
+</style>

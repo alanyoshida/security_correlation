@@ -1,0 +1,188 @@
+---
+title: Grafo de Contexto de Segurança
+description: Do alerta ao plano de resposta com o contexto inteiro. Recursos, identidades, achados e logs ligados por uma ontologia própria, a COGL, sobre Neo4j e Elasticsearch.
+template: splash
+editUrl: false
+hero:
+  title: Do alerta ao plano de resposta, <span class="gradient-text">com o contexto inteiro.</span>
+  tagline: Um grafo de contexto de segurança que liga recursos, identidades, código, achados e logs de todas as fontes. Ele responde de quem é o alvo, o que ele alcança e o que já se sabe sobre ele. A ontologia é escrita em COGL, uma linguagem própria e conferida.
+  image:
+    file: ../../assets/hero-graph.svg
+    alt: Caminho de ataque da internet até um bucket, com os achados e os acessos ao lado
+  actions:
+    - text: Começar
+      link: /security_correlation/comecar/visao-geral/
+      icon: right-arrow
+    - text: Linguagem COGL
+      link: /security_correlation/cogl/
+      icon: open-book
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/alanyoshida/security_correlation
+      icon: github
+      variant: minimal
+---
+
+import { Tabs, TabItem, LinkButton } from '@astrojs/starlight/components';
+import Stats from '../../components/landing/Stats.astro';
+import Stores from '../../components/landing/Stores.astro';
+import Features from '../../components/landing/Features.astro';
+import Flow from '../../components/landing/Flow.astro';
+import Screens from '../../components/landing/Screens.astro';
+
+<Stats />
+
+<section class="landing-section">
+<span class="eyebrow">A ideia central</span>
+
+## O problema não é juntar índices. É saber que é a mesma coisa.
+
+<p class="lead">O mesmo recurso aparece como ARN no CSPM, como hostname no scanner, como IP no alerta e como nome de projeto no Snyk. Enquanto cada fonte não apontar para o mesmo identificador, nenhuma consulta correlaciona nada. Por isso o trabalho fica dividido entre três armazenamentos, cada um respondendo a um tipo de pergunta, e uma ontologia pequena por cima serve de contrato comum.</p>
+
+<Stores />
+</section>
+
+<section class="landing-section">
+<span class="eyebrow">Uma investigação</span>
+
+## Cinco passos entre o alerta e o plano
+
+<p class="lead">O agente nunca fala direto com um banco. Ele chama ferramentas de leitura, sempre com limite e total, e por isso o que está por baixo pode mudar sem mudar o agente.</p>
+
+<Flow />
+</section>
+
+<section class="landing-section">
+<span class="eyebrow">O que vem pronto</span>
+
+## Da triagem ao caminho de ataque
+
+<Features />
+</section>
+
+<section class="landing-section">
+<span class="eyebrow">A linguagem</span>
+
+## A ontologia é código: COGL
+
+<p class="lead">A COGL (Context Ontology Graph Language) é YAML com uma gramática fechada. As palavras são em inglês e, onde o conceito é o mesmo, vêm do LinkML. Cada arquivo passa por duas camadas, a forma e o significado, e todos os erros aparecem de uma vez. O servidor de linguagem leva tudo isso para o editor.</p>
+
+<Tabs>
+<TabItem label="Ontologia" icon="seti:yaml">
+
+```yaml title="ontology/ontology.yaml"
+types:
+  DataStore: {is_a: Resource, abstract: true}
+  Bucket: {is_a: DataStore}
+  DataAccess:
+    storage: facts            # só no Elasticsearch, nunca no grafo
+    index: data_access
+    key: access_id
+
+relationships:
+  - name: ACCESSES            # permissão efetiva: o raio de alcance
+    from: [Identity]
+    to: [Resource]
+    attributes:
+      level: {range: AccessLevel, required: true}
+  - name: PERFORMED_BY        # quem de fato fez o acesso
+    from: [DataAccess]
+    to: [Identity]
+    storage: facts
+    field: context.actor.id
+```
+
+</TabItem>
+<TabItem label="Adaptador" icon="seti:yaml">
+
+```yaml title="ontology/adapters/cloudtrail_data.yaml"
+source: cloudtrail_data
+entities:
+  bucket:
+    field: aws.cloudtrail.resources.arn
+    type: DataStore
+  identity:
+    field: aws.cloudtrail.user_identity.arn
+    type: Identity
+    normalization: {value: assumed_role_arn, key: id}
+fact:
+  type: DataAccess
+  id: event.id
+  target: [bucket]
+  actor: identity
+  fields:
+    data_access.operation:
+      field: event.action
+      values: {GetObject: read, PutObject: write, DeleteObject: delete}
+relationships: []             # log não vira aresta
+```
+
+</TabItem>
+<TabItem label="Padrão" icon="seti:yaml">
+
+```yaml title="ontology/patterns/T1530.yaml"
+technique: T1530
+name: Dados de armazenamento em cloud
+start_type: DataStore
+hops:
+  - id: accessors
+    starts_from: start
+    from: Identity
+    relationship: ACCESSES
+    to: Resource
+    direction: reverse
+    question: Quais identidades o alcançam, e com que nível?
+facts:
+  - id: data_access
+    target: start
+    from: DataAccess
+    relationship: TOUCHES
+    to: DataStore
+    within: P1D               # o dia antes do instante do alerta
+```
+
+</TabItem>
+<TabItem label="Conferência" icon="seti:shell">
+
+```text title="cogl validate ontology"
+type Zone: storge: unknown key; did you mean 'storage'?
+type Server: pai: keyword of the old format; use 'is_a'
+relationship ADJACENT_TO: transitive: 'sim' must be boolean
+type Compute: is_a: cycle in the hierarchy (Compute -> VirtualMachine -> Compute)
+```
+
+</TabItem>
+</Tabs>
+
+<LinkButton href="/security_correlation/cogl/quickstart/" icon="right-arrow">Quick start da COGL</LinkButton>
+<LinkButton href="/security_correlation/cogl/concepts/" variant="minimal">Conceitos</LinkButton>
+</section>
+
+<section class="landing-section">
+<span class="eyebrow">Por dentro</span>
+
+## O portal, tela por tela
+
+<p class="lead">Quem investiga, quem testa e quem aprova usam o mesmo portal. Estas são telas reais, rodando sobre o cenário sintético.</p>
+
+<Screens />
+
+<LinkButton href="/security_correlation/comecar/tour/" icon="right-arrow">Ver o tour completo</LinkButton>
+</section>
+
+<section class="landing-section cta">
+<span class="eyebrow">Tudo local, dados sintéticos</span>
+
+## Rode o cenário completo na sua máquina
+
+<p class="lead">O Neo4j, o Elasticsearch e o Keycloak sobem com Docker Compose. O gerador cria um cenário sintético com um alerta de madrugada, e a carga confere se as contagens dos dois bancos batem. Os dados reais só entram com o aval da segurança.</p>
+
+```bash
+docker compose up -d
+.venv/bin/python -m synthetic.generate
+.venv/bin/python -m context.load
+```
+
+<LinkButton href="/security_correlation/comecar/primeiros-passos/" icon="right-arrow">Primeiros passos</LinkButton>
+<LinkButton href="/security_correlation/projeto/roteiro-investigacao/" variant="secondary">Roteiro de investigação</LinkButton>
+</section>
