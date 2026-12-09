@@ -197,7 +197,11 @@ class OnTheStores(unittest.TestCase):
     def test_load_writes_the_mark(self):
         from context.load import load
         from ontology import validate
-        assert load(SOURCE)["consistent"]
+        summary = load(SOURCE)
+        assert summary["consistent"]
+        # the split between the stores goes into the summary (storage-split-check)
+        self.assertEqual(summary["storage"]["warnings"], [])
+        self.assertEqual(summary["storage"]["graph"], summary["neo4j"])
         latest = computations.ElasticMarks(Facts()).latest()
         self.assertEqual((latest["kind"], latest["ontology_version"], latest["ontology"]),
                          ("load", validate.load_model().version, ONTOLOGY))

@@ -105,6 +105,9 @@ jobs:
         run: |
           .venv/bin/python -m synthetic.generate
           .venv/bin/python -m context.load
+      # The graph keeps structure, the facts store keeps events (storage-split-check): fails on a warning.
+      - name: Storage split
+        run: .venv/bin/python -m context.storage_check
       - name: Validate the ontology
         run: .venv/bin/python ontology/validate.py
       - name: ATT&CK coverage map and its page

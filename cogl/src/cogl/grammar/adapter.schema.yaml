@@ -28,7 +28,9 @@ properties:
     description: The fact each document becomes, when it becomes one.
     $ref: '#/$defs/fact'
   relationships:
-    description: Pairs of entities of the same document that become graph edges.
+    description: >-
+      Pairs of entities of the same document that become graph edges. Must be empty in a log of events (an
+      adapter whose fact has an actor): the pair of each event stays in the fact.
     type: array
     items: {$ref: '#/$defs/rule'}
 $defs:
@@ -101,7 +103,7 @@ $defs:
       actor:
         description: >-
           Local name of the entity that acted (for example, the identity of an access), kept in context.actor
-          next to the target.
+          next to the target. An adapter with an actor is a log of events and declares no relationships.
         $ref: '#/$defs/local_name'
       fields:
         description: Fields of the fact document, each from a raw field or from a raw field with a value map.
