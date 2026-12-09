@@ -10,6 +10,18 @@ Um grafo que liga recursos, identidades, código, achados e logs de todas as fon
 
 [![tests](https://github.com/alanyoshida/security_correlation/actions/workflows/tests.yml/badge.svg)](https://github.com/alanyoshida/security_correlation/actions/workflows/tests.yml)
 [![pages](https://github.com/alanyoshida/security_correlation/actions/workflows/pages.yml/badge.svg)](https://github.com/alanyoshida/security_correlation/actions/workflows/pages.yml)
+[![license: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-22d3ee)](LICENSE)
+[![site](https://img.shields.io/badge/site-GitHub%20Pages-0ea5e9?logo=github)](https://alanyoshida.github.io/security_correlation/)
+[![last commit](https://img.shields.io/github/last-commit/alanyoshida/security_correlation?label=%C3%BAltimo%20commit)](https://github.com/alanyoshida/security_correlation/commits/master)
+
+[![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Neo4j 5.26](https://img.shields.io/badge/Neo4j-5.26-4581C3?logo=neo4j&logoColor=white)](https://neo4j.com/)
+[![Elasticsearch 8.19](https://img.shields.io/badge/Elasticsearch-8.19-005571?logo=elasticsearch&logoColor=white)](https://www.elastic.co/elasticsearch)
+[![Keycloak 26](https://img.shields.io/badge/Keycloak-26-4D4D4D?logo=keycloak&logoColor=white)](https://www.keycloak.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)](https://react.dev/)
+[![Claude](https://img.shields.io/badge/agentes-Claude-D97757?logo=anthropic&logoColor=white)](https://www.anthropic.com/claude)
+[![Astro Starlight](https://img.shields.io/badge/docs-Astro%20Starlight-BC52EE?logo=astro&logoColor=white)](https://starlight.astro.build/)
 
 [**Site e documentação**](https://alanyoshida.github.io/security_correlation/) ·
 [Primeiros passos](https://alanyoshida.github.io/security_correlation/comecar/primeiros-passos/) ·
@@ -125,3 +137,7 @@ npm install
 npm run dev      # http://localhost:4321/security_correlation/
 npm run build    # gera website/dist/
 ```
+
+## Licença
+
+[MIT](LICENSE).
