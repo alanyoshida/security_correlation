@@ -49,6 +49,20 @@
           ],
           "description": "Glob patterns of the files handled as COGL (ontology, adapters, patterns)."
         },
+        "cogl.grammars": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "required": ["kind", "schema", "files"],
+            "properties": {
+              "kind": { "type": "string", "description": "Name of the kind of file, as the project registers it." },
+              "schema": { "type": "string", "description": "Grammar file (JSON Schema in YAML), absolute or relative to the workspace folder." },
+              "files": { "type": "array", "items": { "type": "string" }, "description": "Glob patterns of the files it covers." }
+            }
+          },
+          "description": "Extra grammars for the project's own files: they get YAML and shape errors, key completion and key hover."
+        },
         "cogl.docsUrl": {
           "type": "string",
           "default": "http://127.0.0.1:8000",

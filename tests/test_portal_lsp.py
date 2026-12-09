@@ -79,6 +79,33 @@ class Bridge(unittest.TestCase):
         self.assertEqual(sessions_on_disk() - before, set())
         self.assertEqual(self.app.state.lsp_sessions.active, 0)
 
+    # lsp-registered-grammars 3.2: the crown jewels file gets its shape errors while typing, and the client
+    # can neither see nor replace the grammar path of the session.
+    def test_crown_jewels_shape_while_typing(self):
+        ws, socket = self.open()
+        socket.receive_text()
+        socket.send_text(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "processId": None, "rootUri": "file:///workspace", "capabilities": {},
+            "initializationOptions": {"grammars": [{"kind": "crown_jewels", "schema": "/etc/passwd",
+                                                    "files": ["**/*.yaml"]}]}}}))
+        self.until(socket, lambda m: m.get("id") == 1)
+        socket.send_text(json.dumps({"jsonrpc": "2.0", "method": "initialized", "params": {}}))
+        uri = "file:///workspace/ontology/crown_jewels.yaml"
+        text = (ROOT / "ontology" / "crown_jewels.yaml").read_text(encoding="utf-8").replace("    reason:", "    rationale:", 1)
+        socket.send_text(json.dumps({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "languageId": "yaml", "version": 1, "text": text}}}))
+        found = self.until(socket, lambda m: m.get("method") == "textDocument/publishDiagnostics"
+                           and m["params"]["uri"] == uri and m["params"]["diagnostics"])
+        messages = " ".join(d["message"] for d in found["params"]["diagnostics"])
+        self.assertIn("crown_jewels.yaml: ", messages)
+        self.assertIn("rationale", messages)
+        self.assertNotIn("grammar crown_jewels", messages)
+        self.assertNotIn("cogl-lsp-", json.dumps(found))
+        line = text.split("\n").index("    rationale: >") if "    rationale: >" in text.split("\n") else None
+        self.assertIsNotNone(line)
+        self.assertEqual(found["params"]["diagnostics"][0]["range"]["start"]["line"], line)
+        ws.__exit__(None, None, None)
+
     def test_without_token_the_connection_is_closed(self):
         with self.client.websocket_connect("/api/lsp") as socket:
             socket.send_text(json.dumps({"hello": 1}))

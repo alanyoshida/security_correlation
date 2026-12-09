@@ -33,6 +33,9 @@ IDLE_SECONDS = 600
 AUTH_SECONDS = 10
 CLIENT_ROOT = "file:///workspace"
 DOCS_PATH = "/api/docs/cogl"
+# The project's grammars the editor files use, copied into the session folder (lsp-registered-grammars).
+GRAMMARS = [{"kind": "crown_jewels", "source": Path(__file__).resolve().parents[2] / "context" / "grammar" /
+             "crown_jewels.schema.yaml", "files": ["**/ontology/crown_jewels.yaml"]}]
 
 # Close codes (4000-4999 are free for applications).
 UNAUTHORIZED, TOO_MANY, IDLE = 4401, 4429, 4408
@@ -78,14 +81,21 @@ async def read_message(stream):
     return (await stream.readexactly(length)).decode("utf-8")
 
 
+def session_grammars():
+    """The grammars option of the language server: schema paths relative to the session folder."""
+    return [{"kind": g["kind"], "schema": f"grammars/{g['source'].name}", "files": g["files"]} for g in GRAMMARS]
+
+
 def to_server(text, root_uri, docs_url):
-    """Rewrites the client's file names to the session folder and sets the docs address on initialize."""
+    """Rewrites the client's file names to the session folder and sets the docs address and the
+    project's grammars on initialize."""
     text = text.replace(CLIENT_ROOT, root_uri)
     message = json.loads(text)
     if message.get("method") == "initialize":
         params = message.setdefault("params", {})
         options = params.get("initializationOptions")
-        params["initializationOptions"] = {**(options if isinstance(options, dict) else {}), "docsUrl": docs_url}
+        params["initializationOptions"] = {**(options if isinstance(options, dict) else {}), "docsUrl": docs_url,
+                                           "grammars": session_grammars()}
         params["rootUri"] = root_uri
         params["workspaceFolders"] = [{"uri": root_uri, "name": "workspace"}]
         text = json.dumps(message)
@@ -130,6 +140,9 @@ async def lsp(ws: WebSocket):
     try:
         shutil.copytree(state.workspace.ontology, folder / "ontology",
                         ignore=shutil.ignore_patterns("__pycache__", "*.py"))
+        (folder / "grammars").mkdir()
+        for grammar in GRAMMARS:
+            shutil.copy(grammar["source"], folder / "grammars" / grammar["source"].name)
         root_uri = folder.as_uri()
         origin = ws.headers.get("origin") or ""
         docs_url = f"{origin}{DOCS_PATH}" if origin else DOCS_PATH

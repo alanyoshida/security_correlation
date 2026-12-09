@@ -1,0 +1,25 @@
+{
+  "cogl.grammars": [
+    {
+      "kind": "crown_jewels",
+      "schema": "context/grammar/crown_jewels.schema.yaml",
+      "files": [
+        "**/ontology/crown_jewels.yaml"
+      ]
+    },
+    {
+      "kind": "case",
+      "schema": "portal/grammar/case.schema.yaml",
+      "files": [
+        "cases/*.yaml"
+      ]
+    },
+    {
+      "kind": "proposal",
+      "schema": "discovery/grammar/proposal.schema.yaml",
+      "files": [
+        "proposals/**/*.yaml"
+      ]
+    }
+  ]
+}

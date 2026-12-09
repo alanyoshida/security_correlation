@@ -34,6 +34,13 @@ function filePatterns(): string[] {
   return settings().get<string[]>("filePatterns") ?? ["**/ontology.yaml", "**/adapters/*.yaml", "**/patterns/*.yaml"];
 }
 
+type Grammar = { kind: string; schema: string; files: string[] };
+
+function grammars(): Grammar[] {
+  const list = settings().get<Grammar[]>("grammars") ?? [];
+  return list.filter((g) => g && typeof g.kind === "string" && typeof g.schema === "string" && Array.isArray(g.files));
+}
+
 function run(command: string, args: string[], cwd?: string): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     execFile(command, args, { cwd }, (error, stdout, stderr) => {
@@ -65,8 +72,9 @@ async function startClient(context: vscode.ExtensionContext) {
     options: { cwd: workspaceFolder() },
   };
   const clientOptions: LanguageClientOptions = {
-    documentSelector: filePatterns().map((pattern) => ({ scheme: "file", language: "yaml", pattern })),
-    initializationOptions: { filePatterns: filePatterns(), docsUrl: settings().get<string>("docsUrl") },
+    documentSelector: [...filePatterns(), ...grammars().flatMap((g) => g.files)]
+      .map((pattern) => ({ scheme: "file", language: "yaml", pattern })),
+    initializationOptions: { filePatterns: filePatterns(), docsUrl: settings().get<string>("docsUrl"), grammars: grammars() },
     outputChannel: output,
   };
   client = new LanguageClient("cogl", "COGL language server", serverOptions, clientOptions);

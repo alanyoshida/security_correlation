@@ -1,7 +1,9 @@
 """The files the language server answers for, and the ontology each one uses.
 
 An ontology folder holds ``ontology.yaml``, ``adapters/*.yaml`` and
-``patterns/*.yaml``. Adapters and patterns are checked against the ontology of
+``patterns/*.yaml``. Other files can be answered with extra grammars given at
+initialization (a project's own files, such as its crown jewels or its cases):
+only their YAML and their shape are checked, and their keys completed. Adapters and patterns are checked against the ontology of
 their folder. The text of an open file wins over the file on disk, so a type
 added to an open ontology is seen by the patterns before it is saved.
 
@@ -12,6 +14,9 @@ still checked and completed.
 """
 import os
 import re
+
+import jsonschema
+import yaml
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -68,6 +73,62 @@ def _key(path):
 
 
 @dataclass
+class Grammar:
+    """An extra grammar: the kind, the globs of its files, and why it was left out (None when in use)."""
+    kind: str
+    files: tuple
+    patterns: list
+    problem: str | None = None
+
+
+def read_grammars(entries, root=None):
+    """[Grammar] from the `grammars` initialization option: [{kind, schema, files}].
+
+    A relative schema path is taken from the workspace root. A grammar that cannot be used keeps its
+    files with the reason, so that they get one warning; it never stops the server.
+    """
+    out = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        kind, schema, files = entry.get("kind"), entry.get("schema"), entry.get("files")
+        files = tuple(f for f in files if isinstance(f, str)) if isinstance(files, list) else ()
+        if not isinstance(kind, str) or not kind or not files:
+            continue
+        grammar = Grammar(kind, files, [glob_to_regex(f) for f in files])
+        if kind in language.KINDS:
+            grammar.problem = f"the name {kind} belongs to the language"
+        elif not isinstance(schema, str) or not schema:
+            grammar.problem = "no schema file"
+        else:
+            path = Path(schema)
+            if not path.is_absolute() and root is not None:
+                path = Path(root) / path
+            grammar.problem = _check_schema(path)
+            if grammar.problem is None:
+                language.register_grammar(kind, path)
+        out.append(grammar)
+    return out
+
+
+def _check_schema(path):
+    """Why the schema file cannot be used, or None."""
+    try:
+        schema = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return f"not found: {path}"
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        return f"cannot be read: {str(error).splitlines()[0]}"
+    if not isinstance(schema, dict):
+        return "is not a JSON Schema (not a mapping)"
+    try:
+        jsonschema.Draft202012Validator.check_schema(schema)
+    except jsonschema.SchemaError as error:
+        return f"is not a valid JSON Schema: {error.message}"
+    return None
+
+
+@dataclass
 class ModelState:
     """The ontology a folder uses right now."""
     folder: Path
@@ -80,8 +141,9 @@ class ModelState:
 
 
 class Workspace:
-    def __init__(self, file_patterns=None, docs_url=DEFAULT_DOCS_URL):
+    def __init__(self, file_patterns=None, docs_url=DEFAULT_DOCS_URL, grammars=None, root=None):
         self.file_patterns = tuple(file_patterns or DEFAULT_PATTERNS)
+        self.grammars = read_grammars(grammars, root)
         self._patterns = [glob_to_regex(p) for p in self.file_patterns]
         self.docs_url = (docs_url or DEFAULT_DOCS_URL).rstrip("/")
         self.open = {}          # absolute path -> text
@@ -90,10 +152,28 @@ class Workspace:
         self._outlines = {}     # absolute path -> (text, outline)
 
     # --- files ---
-    def is_cogl(self, path):
-        """True for a file the server answers for: it matches the patterns and is a COGL kind."""
+    def kind_of(self, path):
+        """The kind the server answers a file with: a COGL kind when the file is one and matches the file
+        patterns, else the first extra grammar whose files match it, else None."""
         posix = Path(_key(path)).as_posix()
-        return kind_of(path) is not None and any(p.fullmatch(posix) for p in self._patterns)
+        own = kind_of(path)
+        if own is not None and any(p.fullmatch(posix) for p in self._patterns):
+            return own
+        grammar = self.grammar_of(path)
+        return grammar.kind if grammar is not None else None
+
+    def grammar_of(self, path):
+        """The extra grammar a file is answered with, or None (a COGL file, or a file of no grammar)."""
+        posix = Path(_key(path)).as_posix()
+        if Path(path).suffix not in (".yaml", ".yml"):
+            return None
+        if kind_of(path) is not None and any(p.fullmatch(posix) for p in self._patterns):
+            return None
+        return next((g for g in self.grammars if any(p.fullmatch(posix) for p in g.patterns)), None)
+
+    def is_cogl(self, path):
+        """True for a file the server answers for."""
+        return self.kind_of(path) is not None
 
     def set_text(self, path, text):
         self.open[_key(path)] = text
