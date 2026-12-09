@@ -4,7 +4,7 @@
 
 Palavras do arquivo `ontology.yaml`. A descrição de cada uma vem da gramática (`ontology.schema.yaml`), em inglês, como aparece no editor. Os caminhos usam `[]` para "cada item da lista" e `<...>` para um nome escolhido por quem escreve.
 
-[`abstract`](#abstract) · [`attributes`](#attributes) · [`correlation_ladder`](#correlation_ladder) · [`definitions`](#definitions) · [`description`](#description) · [`edge_properties`](#edge_properties) · [`enums`](#enums) · [`equals_number`](#equals_number) · [`equals_string`](#equals_string) · [`events`](#events) · [`facts`](#facts) · [`from`](#from) · [`graph`](#graph) · [`index`](#index) · [`inheritable_attributes`](#inheritable_attributes) · [`is_a`](#is_a) · [`key`](#key) · [`language`](#language) · [`maximum_value`](#maximum_value) · [`minimum_value`](#minimum_value) · [`mixin`](#mixin) · [`mixins`](#mixins) · [`multivalued`](#multivalued) · [`name`](#name) · [`notes`](#notes) · [`origin_levels`](#origin_levels) · [`permissible_values`](#permissible_values) · [`postconditions`](#postconditions) · [`preconditions`](#preconditions) · [`proposal`](#proposal) · [`range`](#range) · [`relationships`](#relationships) · [`required`](#required) · [`required_from`](#required_from) · [`rules`](#rules) · [`single_source`](#single_source) · [`slot_conditions`](#slot_conditions) · [`storage`](#storage) · [`stores`](#stores) · [`to`](#to) · [`transitive`](#transitive) · [`types`](#types) · [`unique_keys`](#unique_keys) · [`version`](#version)
+[`abstract`](#abstract) · [`attributes`](#attributes) · [`correlation_ladder`](#correlation_ladder) · [`definitions`](#definitions) · [`description`](#description) · [`edge_properties`](#edge_properties) · [`enums`](#enums) · [`equals_number`](#equals_number) · [`equals_string`](#equals_string) · [`events`](#events) · [`facts`](#facts) · [`field`](#field) · [`from`](#from) · [`graph`](#graph) · [`index`](#index) · [`inheritable_attributes`](#inheritable_attributes) · [`is_a`](#is_a) · [`key`](#key) · [`language`](#language) · [`maximum_value`](#maximum_value) · [`minimum_value`](#minimum_value) · [`mixin`](#mixin) · [`mixins`](#mixins) · [`multivalued`](#multivalued) · [`name`](#name) · [`notes`](#notes) · [`origin_levels`](#origin_levels) · [`permissible_values`](#permissible_values) · [`postconditions`](#postconditions) · [`preconditions`](#preconditions) · [`proposal`](#proposal) · [`range`](#range) · [`relationships`](#relationships) · [`required`](#required) · [`required_from`](#required_from) · [`rules`](#rules) · [`single_source`](#single_source) · [`slot_conditions`](#slot_conditions) · [`storage`](#storage) · [`stores`](#stores) · [`to`](#to) · [`transitive`](#transitive) · [`types`](#types) · [`unique_keys`](#unique_keys) · [`version`](#version)
 
 ## `abstract` { #abstract }
 
@@ -254,6 +254,28 @@ stores:
 ```yaml
 stores:
   facts: Elastic. High-volume documents, linked to the graph by the canonical ID.
+```
+
+## `field` { #field }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `relationships[].field`
+
+- **Descrição:** Field of the fact document that keeps the ID of the entity on the 'to' side, for a relationship with storage facts. Without it, context.target.id.
+- **Valor:** texto
+- **Valores aceitos:** segue `^[A-Za-z_@][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$`
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+relationships:
+  - name: PERFORMED_BY
+    from: [DataAccess]
+    to: [Identity]
+    storage: facts
+    field: context.actor.id
 ```
 
 ## `from` { #from }

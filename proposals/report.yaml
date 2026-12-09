@@ -1,4 +1,67 @@
 sources:
+  cloudtrail_data:
+    adapter: true
+    fields:
+    - field: aws.cloudtrail.resources.arn
+      class: already_mapped
+      distinct: 1
+      shape: arn_aws
+    - field: aws.cloudtrail.user_identity.arn
+      class: already_mapped
+      distinct: 22
+      shape: arn_aws
+    - field: aws.cloudtrail.user_identity.type
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 112 documents
+    - field: aws.s3.object.key
+      class: no_match
+      distinct: 111
+      shape: text
+    - field: cloud.account.id
+      class: low_cardinality
+      distinct: 1
+      shape: number
+      reason: 1 distinct values in 112 documents
+    - field: cloud.provider
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 112 documents
+    - field: event.action
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 112 documents
+    - field: event.dataset
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 112 documents
+    - field: event.id
+      class: no_match
+      distinct: 112
+      shape: text
+    - field: event.provider
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 112 documents
+    - field: source.ip
+      class: no_match
+      distinct: 4
+      shape: ipv4
+    - field: user_agent.original
+      class: no_match
+      distinct: 4
+      shape: repo_path
+    pairs: []
+    discarded_pairs:
+    - source: cloudtrail_data
+      pair: []
+      reason: event_log
+      support: 112
   compute_inventory:
     adapter: true
     fields:
@@ -12,6 +75,56 @@ sources:
       shape: arn_aws
     pairs: []
     discarded_pairs: []
+  db_audit:
+    adapter: true
+    fields:
+    - field: cloud.account.id
+      class: low_cardinality
+      distinct: 1
+      shape: number
+      reason: 1 distinct values in 4 documents
+    - field: cloud.provider
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 4 documents
+    - field: db.instance
+      class: already_mapped
+      distinct: 1
+      shape: text
+    - field: db.statement.operation
+      class: low_cardinality
+      distinct: 2
+      shape: text
+      reason: 2 distinct values in 4 documents
+    - field: db.statement.table
+      class: no_match
+      distinct: 3
+      shape: text
+    - field: db.user.name
+      class: already_mapped
+      distinct: 2
+      shape: text
+    - field: event.dataset
+      class: low_cardinality
+      distinct: 1
+      shape: text
+      reason: 1 distinct values in 4 documents
+    - field: event.id
+      class: no_match
+      distinct: 4
+      shape: text
+    - field: source.ip
+      class: low_cardinality
+      distinct: 2
+      shape: ipv4
+      reason: 2 distinct values in 4 documents
+    pairs: []
+    discarded_pairs:
+    - source: db_audit
+      pair: []
+      reason: event_log
+      support: 4
   snyk:
     adapter: true
     fields:

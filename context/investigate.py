@@ -47,7 +47,7 @@ def investigate(value, at, scope=None, network=None, technique="T1071", graph=No
         start = [candidates[0].get("address") or candidates[0]["id"]]
         out["traversal"] = traverse(graph, pattern, start, at, proposal=proposal)
         out["facts"], out["fact_totals"] = search_facts_with_totals(facts, model, pattern, out["traversal"],
-                                                                    proposal=proposal)
+                                                                    proposal=proposal, at=at)
     out["queries"] = {"graph": graph.queries, "elasticsearch": facts.queries}
     return out
 

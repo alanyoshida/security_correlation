@@ -14,9 +14,9 @@ Quanto da matriz **Enterprise, Cloud, IaaS** do MITRE ATT&CK (versão 20, lida e
 
 | Classificação | Técnicas da matriz |
 |---|---|
-| coberta | 3 |
-| só contexto | 52 |
-| precisa de dados | 46 |
+| coberta | 7 |
+| só contexto | 50 |
+| precisa de dados | 44 |
 | **total** | **101** |
 
 Fora da matriz, com padrão: `T1071` (Application Layer Protocol).
@@ -36,9 +36,9 @@ Uma técnica que aparece em mais de uma tática conta em cada uma.
 | Credential Access | 1 | 2 | 16 | 19 |
 | Discovery | 0 | 9 | 9 | 18 |
 | Lateral Movement | 0 | 3 | 3 | 6 |
-| Collection | 0 | 3 | 3 | 6 |
+| Collection | 2 | 3 | 1 | 6 |
 | Exfiltration | 1 | 1 | 0 | 2 |
-| Impact | 0 | 14 | 4 | 18 |
+| Impact | 2 | 12 | 4 | 18 |
 
 ## Dados que faltam
 
@@ -46,10 +46,9 @@ Quantas técnicas da matriz dependem de cada dado, e quantas ele destravaria soz
 
 | Dado | O que é | Dependem | Destravaria sozinho | Roadmap |
 |---|---|---|---|---|
-| `cloud_api_events` | Eventos de API do provedor (CloudTrail, Cloud Audit Logs, Activity Log) — quem chamou o quê, de onde e quando. | 58 | 24 | R9 |
-| `host_telemetry` | Processos, comandos, arquivos e conexões locais nos hosts e containers (EDR, auditd, runtime de container). | 20 | 9 | R9 |
+| `cloud_api_events` | Eventos de API do provedor (CloudTrail, Cloud Audit Logs, Activity Log) — quem chamou o quê, de onde e quando. | 59 | 33 | R9 |
+| `host_telemetry` | Processos, comandos, arquivos e conexões locais nos hosts e containers (EDR, auditd, runtime de container). | 20 | 10 | R9 |
 | `auth_events` | Logins, MFA, emissão de tokens e eventos do provedor de identidade. | 20 | 7 | R9 |
-| `data_access_logs` | Leituras e escritas em buckets e bancos (S3 access logs, Data Access logs, auditoria de banco). | 15 | 5 | R22 |
 | `resource_config` | Configuração e histórico de configuração dos recursos (AWS Config, Asset Inventory) — logs ligados, gatilhos, snapshots, backups, regiões. | 13 | 0 | R23 |
 | `metrics` | Métricas de uso (CPU, rede) e de custo dos recursos. | 10 | 7 | R24 |
 | `identity_provider_config` | Configuração do provedor de identidade — MFA, acesso condicional, federação, chaves SSH. | 8 | 2 | R23 |
@@ -165,8 +164,8 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | `T1110.001` | Password Guessing | precisa de dados | — | — | `auth_events` | Como a técnica-mãe. |
 | `T1110.003` | Password Spraying | precisa de dados | — | — | `auth_events` | Como a técnica-mãe. |
 | `T1110.004` | Credential Stuffing | precisa de dados | — | — | `auth_events` | Como a técnica-mãe. |
-| `T1555` | Credentials from Password Stores | precisa de dados | — | — | `cloud_api_events`, `data_access_logs` | Cofres de segredo não são um tipo da ontologia; com o tipo, ACCESSES diria quem pode ler cada cofre. |
-| `T1555.006` | Cloud Secrets Management Stores | precisa de dados | — | — | `cloud_api_events`, `data_access_logs` | Como a técnica-mãe. |
+| `T1555` | Credentials from Password Stores | precisa de dados | — | — | `cloud_api_events` | Cofres de segredo não são um tipo da ontologia; com o tipo, ACCESSES diria quem pode ler cada cofre. |
+| `T1555.006` | Cloud Secrets Management Stores | precisa de dados | — | — | `cloud_api_events` | Como a técnica-mãe. |
 | `T1606` | Forge Web Credentials | precisa de dados | — | — | `auth_events`, `identity_provider_config` | Credenciais forjadas aparecem nos eventos de autenticação. |
 | `T1606.001` | Web Cookies | precisa de dados | — | — | `auth_events` | Como a técnica-mãe. |
 | `T1606.002` | SAML Tokens | precisa de dados | — | — | `auth_events`, `identity_provider_config` | Depende dos certificados e da federação do provedor de identidade. |
@@ -187,9 +186,9 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | `T1580` | Cloud Infrastructure Discovery | só contexto | — | ACCESSES, CAN_ASSUME, LOCATED_IN | `cloud_api_events` | Como a T1087. |
 | `T1538` | Cloud Service Dashboard | precisa de dados | — | — | `auth_events`, `cloud_api_events` | O acesso ao console está nos eventos de autenticação. |
 | `T1526` | Cloud Service Discovery | só contexto | — | ACCESSES, CAN_ASSUME | `cloud_api_events` | Como a T1087. |
-| `T1619` | Cloud Storage Object Discovery | só contexto | — | ACCESSES, CAN_ASSUME, EXPOSES | `data_access_logs`, `cloud_api_events` | Quem alcança cada bucket e quais estão expostos vêm do grafo; as listagens, dos logs de acesso. |
+| `T1619` | Cloud Storage Object Discovery | só contexto | — | ACCESSES, CAN_ASSUME, EXPOSES, TOUCHES, PERFORMED_BY | `cloud_api_events` | Quem alcança cada bucket e quais estão expostos vêm do grafo; as listagens de objetos, dos logs de acesso; a listagem dos buckets, dos eventos. |
 | `T1680` | Local Storage Discovery | precisa de dados | — | — | `host_telemetry` | Acontece dentro da máquina. |
-| `T1654` | Log Enumeration | só contexto | — | ACCESSES, CAN_ASSUME | `cloud_api_events`, `data_access_logs` | O grafo diz quem alcança os buckets de log (como os logs-centralizados); a leitura, os logs de acesso. |
+| `T1654` | Log Enumeration | só contexto | — | ACCESSES, CAN_ASSUME, TOUCHES, PERFORMED_BY | `cloud_api_events` | O grafo diz quem alcança os buckets de log (como os logs-centralizados), e os logs de acesso dizem quem os leu; consultas às trilhas de auditoria estão nos eventos. |
 | `T1046` | Network Service Discovery | só contexto | — | CONNECTS_TO, FLOWS_FROM | `host_telemetry` | Varredura aparece nos fluxos como muitas portas ou destinos a partir de um recurso; tentativas recusadas e varredura local, não. |
 | `T1201` | Password Policy Discovery | precisa de dados | — | — | `cloud_api_events`, `identity_provider_config` | Leitura da política de senha está nos eventos. |
 | `T1069` | Permission Groups Discovery | só contexto | — | ACCESSES, CAN_ASSUME | `cloud_api_events` | Como a T1087. |
@@ -215,30 +214,30 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
-| `T1119` | Automated Collection | precisa de dados | — | — | `data_access_logs`, `cloud_api_events`, `host_telemetry` | A coleta em si está nos logs de acesso e nos eventos. |
-| `T1530` | Data from Cloud Storage | só contexto | `T1530`, `CAMINHO-ATAQUE` | ACCESSES, CAN_ASSUME, EXPOSES, AFFECTS, DESIGNATES | `data_access_logs` | Quem alcança cada bucket e banco, os expostos direto, os achados de postura (bucket público) e os potes de ouro vêm dos dados; a leitura feita, dos logs de acesso. |
-| `T1213` | Data from Information Repositories | só contexto | — | ACCESSES, CAN_ASSUME | `data_access_logs` | Como a T1530, para repositórios de informação. |
-| `T1213.006` | Databases | só contexto | — | ACCESSES, CAN_ASSUME, DESIGNATES | `data_access_logs` | Quem alcança cada banco, com o nível de acesso, vem do grafo; as consultas, da auditoria do banco. |
-| `T1074` | Data Staged | precisa de dados | — | — | `host_telemetry`, `data_access_logs` | A preparação dos dados acontece no host ou em buckets, e aparece nos logs. |
-| `T1074.002` | Remote Data Staging | precisa de dados | — | — | `data_access_logs`, `cloud_api_events` | Escritas incomuns num bucket ou máquina de passagem estão nos logs de acesso. |
+| `T1119` | Automated Collection | só contexto | — | ACCESSES, TOUCHES, PERFORMED_BY | `cloud_api_events`, `host_telemetry` | Leituras em massa de buckets e bancos estão nos logs de acesso; a coleta dentro das máquinas e pela API, na telemetria e nos eventos. |
+| `T1530` | Data from Cloud Storage | coberta | `T1530`, `CAMINHO-ATAQUE` | ACCESSES, CAN_ASSUME, EXPOSES, AFFECTS, DESIGNATES, TOUCHES, PERFORMED_BY | — | Quem alcança cada bucket e banco, os expostos direto, os achados de postura (bucket público) e os potes de ouro vêm do grafo; as leituras feitas, com quem leu, vêm dos logs de acesso (fatos DataAccess, só no Elasticsearch). |
+| `T1213` | Data from Information Repositories | só contexto | — | ACCESSES, CAN_ASSUME, TOUCHES, PERFORMED_BY | `cloud_api_events` | Nos bancos (T1213.006) as consultas vêm da auditoria carregada; outros repositórios (wikis, documentos compartilhados) não são carregados, e o acesso a eles estaria nos eventos. |
+| `T1213.006` | Databases | coberta | — | ACCESSES, CAN_ASSUME, DESIGNATES, TOUCHES, PERFORMED_BY | — | Quem alcança cada banco, com o nível de acesso, vem do grafo; as consultas feitas, com quem consultou, da auditoria do banco (fatos DataAccess). |
+| `T1074` | Data Staged | precisa de dados | — | — | `host_telemetry` | A preparação dos dados acontece no host ou em buckets, e aparece nos logs. |
+| `T1074.002` | Remote Data Staging | só contexto | — | ACCESSES, TOUCHES, PERFORMED_BY | `cloud_api_events` | Escritas incomuns num bucket de passagem estão nos logs de acesso; a criação do bucket ou da máquina, nos eventos. |
 
 ### Exfiltration
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
 | `T1048` | Exfiltration Over Alternative Protocol | coberta | `T1048` | CONNECTS_TO, FLOWS_FROM, HAS_ADDRESS | — | Os fluxos para destinos externos trazem porta, protocolo e volume (bytes) por recurso e horário: o sinal da saída de dados está nos fatos. |
-| `T1537` | Transfer Data to Cloud Account | só contexto | — | ACCESSES, CAN_ASSUME, LOCATED_IN, CHILD_OF | `cloud_api_events`, `data_access_logs` | Acessos e roles entre contas, e se a outra conta é da organização, vêm do grafo; a cópia ou o compartilhamento, dos eventos. |
+| `T1537` | Transfer Data to Cloud Account | só contexto | — | ACCESSES, CAN_ASSUME, LOCATED_IN, CHILD_OF, TOUCHES, PERFORMED_BY | `cloud_api_events` | Acessos e roles entre contas, e se a outra conta é da organização, vêm do grafo; as leituras, dos logs de acesso; a cópia para fora ou o compartilhamento, dos eventos. |
 
 ### Impact
 
 | ID | Técnica | Classificação | Padrões | Relações | Falta | Nota |
 |---|---|---|---|---|---|---|
 | `T1531` | Account Access Removal | só contexto | — | ACCESSES, CAN_ASSUME, AUTHENTICATES_AS | `cloud_api_events` | Credenciais que somem aparecem com until; quem as removeu está nos eventos. |
-| `T1485` | Data Destruction | só contexto | `T1485` | ACCESSES, DESIGNATES | `data_access_logs`, `cloud_api_events` | Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; a destruição, dos logs. |
+| `T1485` | Data Destruction | só contexto | `T1485` | ACCESSES, DESIGNATES, TOUCHES, PERFORMED_BY | `cloud_api_events` | Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; as exclusões de objetos e de linhas, dos logs de acesso; apagar o bucket ou o banco inteiro, dos eventos de API. |
 | `T1485.001` | Lifecycle-Triggered Deletion | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Regras de ciclo de vida de bucket são configuração. |
-| `T1486` | Data Encrypted for Impact | só contexto | — | ACCESSES, DESIGNATES | `data_access_logs`, `cloud_api_events` | Como a T1485. |
-| `T1491` | Defacement | só contexto | — | EXPOSES, ROUTES_TO, ACCESSES | `data_access_logs` | Como a T1491.002. |
-| `T1491.002` | External Defacement | só contexto | — | EXPOSES, ROUTES_TO, ACCESSES | `data_access_logs` | O que está exposto e quem pode escrever no conteúdo publicado vêm do grafo; a alteração, dos logs. |
+| `T1486` | Data Encrypted for Impact | só contexto | — | ACCESSES, DESIGNATES, TOUCHES, PERFORMED_BY | `cloud_api_events` | As regravações dos objetos estão nos logs de acesso; o uso das chaves de criptografia, nos eventos. |
+| `T1491` | Defacement | coberta | — | EXPOSES, ROUTES_TO, ACCESSES, TOUCHES, PERFORMED_BY | — | Como a T1491.002. |
+| `T1491.002` | External Defacement | coberta | — | EXPOSES, ROUTES_TO, ACCESSES, TOUCHES, PERFORMED_BY | — | O que está exposto e quem pode escrever no conteúdo publicado vêm do grafo; as escritas feitas, dos logs de acesso. |
 | `T1499` | Endpoint Denial of Service | só contexto | — | EXPOSES, ROUTES_TO, FLOWS_FROM | `metrics` | O que está exposto e os fluxos de entrada vêm dos dados; a saturação, das métricas. |
 | `T1499.002` | Service Exhaustion Flood | só contexto | — | EXPOSES, ROUTES_TO, FLOWS_FROM | `metrics` | Como a técnica-mãe. |
 | `T1499.003` | Application Exhaustion Flood | só contexto | — | EXPOSES, ROUTES_TO, FLOWS_FROM | `metrics` | Como a técnica-mãe. |

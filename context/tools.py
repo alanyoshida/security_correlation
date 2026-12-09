@@ -156,17 +156,28 @@ SEVERITY_SORT = {"_script": {"type": "number", "order": "asc", "script": {
               "return v.size() == 0 ? 9 : params.order.getOrDefault(v.value, 9);"}}}
 
 
-def search_facts(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None):
+def search_facts(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None, at=None):
     """Searches the facts linked to the IDs found in the traversal.
 
-    Elasticsearch only receives filters by ID: the correlation already happened in the graph.
+    Elasticsearch only receives filters by ID: the correlation already happened in the graph. The
+    relationship of each fact group says which document field holds the ID (the target, or the actor
+    of a data access). A group with `within` and an investigation time `at` only takes the facts whose
+    @timestamp falls in the window that ends at `at`.
     Facts under trial only show up with the ID of their proposal.
     Returns {fact id: [documents]}, findings sorted by severity, then most recent first.
     """
-    return search_facts_with_totals(facts, model, pattern, traversal, only_open, limit, proposal)[0]
+    return search_facts_with_totals(facts, model, pattern, traversal, only_open, limit, proposal, at)[0]
 
 
-def search_facts_with_totals(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None):
+def fact_window(fact, at):
+    """(start, end) of the time window of a fact group, or None when it has no window or no time."""
+    if not fact.get("within") or not at:
+        return None
+    end = window_start(at, "PT0M")
+    return window_start(at, fact["within"]), end
+
+
+def search_facts_with_totals(facts, model, pattern, traversal, only_open=True, limit=200, proposal=None, at=None):
     """Like search_facts, plus {fact id: real number of matching documents}, beyond the limit."""
     result, totals = {}, {}
     for fact in pattern.get("facts") or []:
@@ -178,7 +189,12 @@ def search_facts_with_totals(facts, model, pattern, traversal, only_open=True, l
         subtypes = model.descendants(fact["from"])
         index = model.index_of(root)
         trial, exclude = trial_filter(facts, index, proposal)
-        filters = [{"terms": {"context.target.id": ids}}, {"terms": {"context.type": subtypes}}, *trial]
+        relationship = model.relationships.get(fact["relationship"])
+        field = relationship.field if relationship else "context.target.id"
+        filters = [{"terms": {field: ids}}, {"terms": {"context.type": subtypes}}, *trial]
+        window = fact_window(fact, at)
+        if window:
+            filters.append({"range": {"@timestamp": {"gte": window[0], "lte": window[1]}}})
         if only_open and root == "Finding":
             filters.append({"term": {"context.state": "open"}})
         sort = [{"@timestamp": "desc"}, {"context.id": "asc"}]

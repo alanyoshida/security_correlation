@@ -170,6 +170,9 @@ def validate_adapter(model, ad, file_name):
             if local not in entities:
                 errors.append(Problem(f"{file_name}: fact.target names a nonexistent entity {local}",
                                       ("fact", "target") + ((j,) if isinstance(targets, list) else ())))
+        actor = fact.get("actor")
+        if actor is not None and actor not in entities:
+            errors.append(Problem(f"{file_name}: fact.actor names a nonexistent entity {actor}", ("fact", "actor")))
     ids = set()
     for i, rule in enumerate(ad["relationships"]):
         where, at = f"{file_name}: relationships.{rule['id']}", ("relationships", i)

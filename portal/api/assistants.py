@@ -159,7 +159,7 @@ def triage_pattern(patterns, type_, model=None):
 
 def data_gaps(toolbox, technique):
     """Hops of the pattern that reached nothing in every traversal of it in this run (computed, not stated)."""
-    runs = [result for t, result in list(toolbox.traversals.values()) if t == technique]
+    runs = [result for t, result, _ in list(toolbox.traversals.values()) if t == technique]
     if not runs:
         return []
     from ontology import validate
@@ -174,7 +174,7 @@ def alert_entities(toolbox, technique):
     """The alert's resource and its identity, from the triage traversals of the run: the start (a
     resource triage) or the resource hop (an IP triage), and the identity hop."""
     ids = set()
-    for t, result in list(toolbox.traversals.values()):
+    for t, result, _ in list(toolbox.traversals.values()):
         if t != technique:
             continue
         for hop in ("start", "resource", "identity"):

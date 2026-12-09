@@ -38,8 +38,9 @@ class CoverageMap(unittest.TestCase):
 
     def test_technique_patterns_keep_the_classification(self):
         # attack-covered-patterns and more-technique-patterns: each entry names the pattern of the same ID;
-        # having a pattern does not change where the signal is.
-        expected = {"T1190": "covered", "T1048": "covered", "T1552.001": "covered", "T1530": "context_only",
+        # having a pattern does not change where the signal is. T1530 became covered with the data access
+        # logs (data-access-logs); T1485 stays context_only, since deleting a whole bucket is an API event.
+        expected = {"T1190": "covered", "T1048": "covered", "T1552.001": "covered", "T1530": "covered",
                     "T1021": "context_only", "T1078": "context_only", "T1199": "context_only",
                     "T1552.005": "context_only", "T1485": "context_only"}
         for tid, status in expected.items():
@@ -60,10 +61,10 @@ class CoverageMap(unittest.TestCase):
     def test_covered_with_missing_data_and_context_without(self):
         c = copy.deepcopy(self.coverage)
         next(t for t in c["techniques"] if t["id"] == "T1190")["missing"] = ["metrics"]
-        next(t for t in c["techniques"] if t["id"] == "T1530")["missing"] = []
+        next(t for t in c["techniques"] if t["id"] == "T1021")["missing"] = []
         found = self.errors(c)
         self.assertIn("T1190: a covered technique lists missing data", found)
-        self.assertIn("T1530: a context_only technique must say which data is missing", found)
+        self.assertIn("T1021: a context_only technique must say which data is missing", found)
 
     def test_technique_pattern_without_entry(self):
         tmp = Path(tempfile.mkdtemp()) / "ontology"
@@ -85,7 +86,10 @@ class CoverageMap(unittest.TestCase):
     def test_page_out_of_date(self):
         tmp = Path(tempfile.mkdtemp()) / "page.md"
         try:
-            tmp.write_text(ac.render(self.coverage).replace("| coberta | 3 |", "| coberta | 4 |"), encoding="utf-8")
+            page = ac.render(self.coverage)
+            covered = sum(1 for t in self.coverage["techniques"] if t["matrix"] == "iaas" and t["status"] == "covered")
+            self.assertIn(f"| coberta | {covered} |", page)
+            tmp.write_text(page.replace(f"| coberta | {covered} |", f"| coberta | {covered + 1} |"), encoding="utf-8")
             self.assertEqual(ac.check(self.coverage, page=tmp),
                              ["page.md is out of date: run python -m context.attack_coverage"])
         finally:
@@ -94,3 +98,18 @@ class CoverageMap(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DataAccessLogs(unittest.TestCase):
+    """With the data access logs loaded (openspec/changes/data-access-logs), they leave the missing data."""
+
+    def test_access_logs_are_no_longer_missing(self):
+        coverage = ac.read()
+        self.assertNotIn("data_access_logs", coverage["data"])
+        by_id = {t["id"]: t for t in coverage["techniques"]}
+        for tid in ("T1530", "T1213.006", "T1491", "T1491.002"):
+            self.assertEqual(by_id[tid]["status"], "covered", tid)
+        for tid in ("T1530", "T1485", "T1213.006"):
+            self.assertIn("TOUCHES", by_id[tid]["uses"], tid)
+            self.assertIn("PERFORMED_BY", by_id[tid]["uses"], tid)
+        self.assertEqual((by_id["T1485"]["status"], by_id["T1485"]["missing"]), ("context_only", ["cloud_api_events"]))

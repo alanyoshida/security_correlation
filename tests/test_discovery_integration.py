@@ -108,6 +108,18 @@ class Discovery(unittest.TestCase):
         self.assertEqual(len(rel["depends_on"]), 2)
         self.assertTrue(rel["provisional_name"])
 
+    def test_event_logs_propose_no_relationship(self):
+        """A log source (fact with an actor) keeps its pairs in Elasticsearch: discovery proposes no graph edge
+        from it (openspec/changes/data-access-logs)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(ROOT / "ontology", Path(tmp) / "ontology")
+            report, generated = discover(Workspace(tmp), self.graph, self.facts, write=False)
+        for source in ("cloudtrail_data", "db_audit"):
+            self.assertIn(source, report["sources"])
+            self.assertEqual(report["sources"][source]["pairs"], [])
+            self.assertEqual([d["reason"] for d in report["sources"][source]["discarded_pairs"]], ["event_log"])
+            self.assertFalse([p for p in generated if p["source"] == source and p["kind"] == "new_relationship"])
+
     def test_two_discoveries_write_identical_files(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             for d in (a, b):

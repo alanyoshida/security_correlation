@@ -870,7 +870,84 @@ def expected_flows(g, resources, records):
     }
 
 
-def expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents, records):
+# Data access logs (openspec/changes/data-access-logs): S3 data events from CloudTrail and the audit of the
+# RDS database, only in Elasticsearch. In the night of the alert, api-checkout-role (the exposed workload)
+# reads many objects of the card receipts bucket and worker-conciliacao-role deletes objects and rows. A
+# routine reader works days before, outside the one-day window; one read comes from a role the graph does
+# not know (pending); one read comes after the alert time.
+S3_ACTION = {"read": "GetObject", "write": "PutObject", "delete": "DeleteObject", "list": "ListObjects"}
+DB_STATEMENT = {"read": "SELECT", "write": "UPDATE", "delete": "DELETE"}
+UNKNOWN_ROLE = "relatorios-legado-role"
+
+
+def data_access_records(scopes, resources, identities):
+    account = scopes["pagamentos-prod"]["ref"]
+    bucket = resources[("pagamentos-prod", "comprovantes-pagamentos")].rsplit(":", 1)[1]
+    role = lambda workload: f"{workload}-role"
+    t = lambda base, seconds: iso(datetime.fromisoformat(base.replace("Z", "+00:00")) + timedelta(seconds=seconds))
+    plan = []  # (time, role name, operation, source ip, user agent, object or table)
+    for n in range(40):
+        plan.append((t("2026-11-20T03:00:00Z", 15 * n), role("api-checkout"), "read", "10.20.3.17",
+                     "aws-sdk-go/1.44", f"2026/11/comprovante-{n:04d}.pdf"))
+    for n in range(60):
+        plan.append((t("2026-11-20T03:05:00Z", 7 * n), role("worker-conciliacao"), "delete", "10.20.3.40",
+                     "aws-sdk-java/2.20", f"2026/10/comprovante-{n:04d}.pdf"))
+    for day in range(5, 0, -1):
+        for n in range(2):
+            plan.append((t("2026-11-14T09:00:00Z", 86400 * (5 - day) + 3600 * n), role("notifica-pagamento"), "read",
+                         "10.20.3.55", "aws-sdk-python/1.34", f"2026/11/aviso-{day}{n}.pdf"))
+    plan.append(("2026-11-20T03:07:30Z", UNKNOWN_ROLE, "read", "198.51.100.23", "aws-cli/2.15", "2026/11/comprovante-0007.pdf"))
+    plan.append(("2026-11-20T03:30:00Z", role("api-checkout"), "read", "10.20.3.17", "aws-sdk-go/1.44",
+                 "2026/11/comprovante-0099.pdf"))
+    s3 = []
+    for n, (when, who, operation, ip, agent, key) in enumerate(sorted(plan)):
+        s3.append({"@timestamp": when, "event": {"id": f"ct-data-{n + 1:04d}", "action": S3_ACTION[operation],
+                                                 "provider": "s3.amazonaws.com", "dataset": "aws.cloudtrail"},
+                   "aws": {"cloudtrail": {"user_identity": {"type": "AssumedRole",
+                                                            "arn": f"arn:aws:sts::{account}:assumed-role/{who}/sessao-{n % 7}"},
+                                          "resources": {"arn": f"arn:aws:s3:::{bucket}"}},
+                           "s3": {"object": {"key": key}}},
+                   "cloud": {"provider": "aws", "account": {"id": account}},
+                   "source": {"ip": ip}, "user_agent": {"original": agent}, "synthetic": True})
+    database = [("2026-11-20T03:09:10Z", "orders", 1), ("2026-11-20T03:09:40Z", "payments", 2),
+                ("2026-11-20T03:10:20Z", "receipts", 3)]
+    audit = []
+    for n, (when, table, _) in enumerate(database):
+        audit.append({"@timestamp": when, "event": {"id": f"db-audit-{n + 1:04d}", "dataset": "aws.rds_audit"},
+                      "db": {"instance": "db-pagamentos", "user": {"name": role("worker-conciliacao")},
+                             "statement": {"operation": DB_STATEMENT["delete"], "table": table}},
+                      "cloud": {"provider": "aws", "account": {"id": account}},
+                      "source": {"ip": "10.20.3.40"}, "synthetic": True})
+    audit.append({"@timestamp": "2026-11-18T14:00:00Z", "event": {"id": "db-audit-0004", "dataset": "aws.rds_audit"},
+                  "db": {"instance": "db-pagamentos", "user": {"name": role("api-antifraude")},
+                         "statement": {"operation": DB_STATEMENT["read"], "table": "payments"}},
+                  "cloud": {"provider": "aws", "account": {"id": account}},
+                  "source": {"ip": "10.20.3.21"}, "synthetic": True})
+    return {"cloudtrail_data": s3, "db_audit": audit}
+
+
+def expected_data_access(scopes, resources, raw):
+    """Each access as the load must store it, from the generator's own plan: id, target, actor (None
+    for the unknown role), operation and time."""
+    account = scopes["pagamentos-prod"]["ref"]
+    role_id = lambda name: f"arn:aws:iam::{account}:role/{name}"
+    known = {role_id(n) for n in ("api-checkout-role", "worker-conciliacao-role", "notifica-pagamento-role",
+                                  "api-antifraude-role")}
+    operation = {**{v: k for k, v in S3_ACTION.items()}, **{v: k for k, v in DB_STATEMENT.items()}}
+    out = []
+    for d in raw["cloudtrail_data"]:
+        who = role_id(d["aws"]["cloudtrail"]["user_identity"]["arn"].split("/")[1])
+        out.append({"id": d["event"]["id"], "target": d["aws"]["cloudtrail"]["resources"]["arn"],
+                    "actor": who if who in known else None, "operation": operation[d["event"]["action"]],
+                    "at": d["@timestamp"]})
+    for d in raw["db_audit"]:
+        out.append({"id": d["event"]["id"], "target": resources[("pagamentos-prod", d["db"]["instance"])],
+                    "actor": role_id(d["db"]["user"]["name"]), "operation": operation[d["db"]["statement"]["operation"]],
+                    "at": d["@timestamp"]})
+    return {"accesses": sorted(out, key=lambda a: a["id"]), "unknown_role": UNKNOWN_ROLE}
+
+
+def expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents, records, accesses=()):
     """What the technique patterns (T1190, T1048, T1552.001, T1530, T1021, T1078, T1199, T1552.005, T1485) must find at the scenario time
     (openspec/changes/archive/2026-12-02-attack-covered-patterns), walked over the generator's own edges and flow plan, not by the
     code under test. Business unit and owner are left to the cases: they come from the cascade of the load."""
@@ -892,6 +969,10 @@ def expected_techniques(g, scopes, resources, identities, images, repos, finding
             c = connections.setdefault((src, dst, r["dst_port"]), {"since": r["start"], "until": r["end"]})
             c["since"], c["until"] = min(c["since"], r["start"]), max(c["until"], r["end"])
     seen = [(s, d) for (s, d, _), c in connections.items() if c["since"] <= at and c["until"] > window]
+    # Data accesses in the one-day window that ends at the alert time (within: P1D), by target or by actor.
+    in_window = [a for a in accesses if window <= a["at"] <= at]
+    touching = lambda ids: sorted(a["id"] for a in in_window if a["target"] in ids)
+    performed_by = lambda ids: sorted(a["id"] for a in in_window if a["actor"] in ids)
     kind = lambda i: g.nodes[i]["type"] if i in g.nodes else "ExternalEndpoint"
 
     out = lambda rel, ids: sorted({e["to"] for e in edges if e["relationship"] == rel and e["from"] in ids})
@@ -959,7 +1040,7 @@ def expected_techniques(g, scopes, resources, identities, images, repos, finding
                          "users": users, "credentials": into("AUTHENTICATES_AS", set(accessors) | set(assumers)),
                          "user_entry_point": into("ROUTES_TO", users), "user_exposure": into("EXPOSES", users)},
                 "facts": {"target_findings": open_findings([target]), "target_incidents": incidents_of([target]),
-                          "user_findings": open_findings(users)}}
+                          "user_findings": open_findings(users), "data_access": touching([target])}}
 
     origin = resources[("pagamentos-prod", "api-checkout")]
     peers = sorted({d for s, d in seen if s == origin and kind(d) != "ExternalEndpoint"})
@@ -1026,7 +1107,8 @@ def expected_techniques(g, scopes, resources, identities, images, repos, finding
                     "credentials": into("AUTHENTICATES_AS", [start]), "assumable_identities": assumed,
                     "data_reach": data, "data_scope": out("LOCATED_IN", data), "crown_jewels": into("DESIGNATES", data)},
                 "facts": {"data_findings": open_findings(data), "data_incidents": incidents_of(data),
-                          "identity_incidents": incidents_of([start])}}
+                          "identity_incidents": incidents_of([start]), "identity_activity": performed_by([start]),
+                          "data_activity": touching(data)}}
 
     person = f"arn:aws:iam::{scopes['pagamentos-prod']['ref']}:user/ana.exemplo"
     batch2 = {"T1078": account(person),
@@ -1054,8 +1136,10 @@ def generate(dest):
     raw = raw_sources(rng, g, identities, resources, findings)
     raw["vpc_flow"] = flow_records(g, resources)
     answer_key["flows"] = expected_flows(g, resources, raw["vpc_flow"])
+    raw.update(data_access_records(scopes, resources, identities))
+    answer_key["data_access"] = expected_data_access(scopes, resources, raw)
     answer_key["techniques"] = expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents,
-                                                   raw["vpc_flow"])
+                                                   raw["vpc_flow"], answer_key["data_access"]["accesses"])
 
     def write(name, content):
         (dest / name).write_text(

@@ -160,7 +160,7 @@ def attack_paths(graph, facts, at=None, proposal=None, ontology=None, crown_jewe
 
     traversal = investigation.traverse(graph, pattern, [INTERNET], at, proposal=proposal)
     found, _ = investigation.search_facts_with_totals(facts, model, pattern, traversal, limit=FACT_LIMIT,
-                                                       proposal=proposal)
+                                                       proposal=proposal, at=at)
     by_target = {}
     for docs in found.values():
         for d in docs:

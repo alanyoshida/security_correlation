@@ -66,6 +66,15 @@ ontology:
     example: |
       stores:
         facts: Elastic. High-volume documents, linked to the graph by the canonical ID.
+  field:
+    origin: cogl
+    example: |
+      relationships:
+        - name: PERFORMED_BY
+          from: [DataAccess]
+          to: [Identity]
+          storage: facts
+          field: context.actor.id
   from:
     origin: cogl
     example: |
@@ -281,6 +290,10 @@ ontology:
     example: |
       version: 0.2.0
 adapter:
+  actor:
+    origin: cogl
+    example: |
+      fact: {type: DataAccess, id: event_id, target: [bucket], actor: identity}
   description:
     origin: cogl
     example: |
@@ -504,3 +517,8 @@ pattern:
     example: |
       hops:
         - {id: cluster, starts_from: resource, from: Workload, relationship: RUNS_ON, to: Cluster}
+  within:
+    origin: cogl
+    example: |
+      facts:
+        - {id: data_access, target: start, from: DataAccess, relationship: TOUCHES, to: DataStore, within: P1D}

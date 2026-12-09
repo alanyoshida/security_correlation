@@ -386,7 +386,7 @@ class KeywordCompletion(Folder):
 
     def test_normalization_of_an_adapter(self):
         labels = self.labels_in_file("adapters/tenable_vm.yaml", "      value: identity\n", "      value: |\n")
-        self.assertEqual(labels, ["identity", "lowercase", "repo_url", "strip_digest_prefix"])
+        self.assertEqual(labels, ["identity", "lowercase", "repo_url", "strip_digest_prefix", "assumed_role_arn"])
         labels = self.labels_in_file("adapters/tenable_vm.yaml", "      key: last_segment\n", "      key: |\n")
         self.assertEqual(labels, ["id", "lowercase_id", "last_segment", "name"])
 

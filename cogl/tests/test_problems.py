@@ -90,6 +90,28 @@ class Located(unittest.TestCase):
         del missing["entities"]["machine"]["scope"]["key"]
         self.assertTrue(checks.validate_adapter(m, missing, "tenable_vm.yaml"))
 
+    def test_adapter_actor(self):
+        m = model.load(EXAMPLE)
+        adapter = yaml.safe_load((EXAMPLE / "adapters" / "tenable_vm.yaml").read_text(encoding="utf-8"))
+        adapter["fact"]["actor"] = "image"
+        self.assertEqual(checks.validate_adapter(m, adapter, "tenable_vm.yaml"), [])
+        adapter["fact"]["actor"] = "usuario"
+        found = checks.validate_adapter(m, adapter, "tenable_vm.yaml")
+        self.assertTrue(any("fact.actor names a nonexistent entity usuario" in str(p) for p in found), found)
+        self.assert_located(adapter, found)
+
+    def test_facts_window(self):
+        m = model.load(EXAMPLE)
+        pattern = yaml.safe_load((EXAMPLE / "patterns" / "T1078.004.yaml").read_text(encoding="utf-8"))
+        pattern["facts"][0]["within"] = "P1D"
+        self.assertEqual(checks.validate_pattern(m, pattern, "T1078.004.yaml"), [])
+        pattern["facts"][0]["within"] = "um dia"
+        found = checks.validate_pattern(m, pattern, "T1078.004.yaml")
+        self.assertEqual(len(found), 1)
+        self.assertIn("within: 'um dia' is not a duration", str(found[0]))
+        self.assertEqual(found[0].path, ("facts", 0, "within"))
+        self.assert_located(pattern, found)
+
     def test_yaml_error_has_a_line(self):
         _, found = language.check_text("types:\n  Zone: [\n")
         self.assertEqual(found[0].target, "document")

@@ -1,0 +1,50 @@
+source: cloudtrail_data
+index: raw-cloudtrail_data
+description: >-
+  Eventos de dados do S3 (leituras, escritas, exclusões e listagens de objetos) do AWS CloudTrail, no formato
+  da integração do Elastic. Viram fatos DataAccess, só no Elasticsearch (openspec/changes/data-access-logs).
+entities:
+  bucket:
+    field: aws.cloudtrail.resources.arn
+    type: DataStore
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  identity:
+    # For an assumed role the ARN is the session (arn:aws:sts::<account>:assumed-role/<role>/<session>).
+    field: aws.cloudtrail.user_identity.arn
+    type: Identity
+    normalization:
+      value: assumed_role_arn
+      key: id
+    proposal: null
+fact:
+  type: DataAccess
+  id: event.id
+  target:
+    - bucket
+  actor: identity
+  fields:
+    '@timestamp': '@timestamp'
+    event.dataset: event.dataset
+    cloud.provider: cloud.provider
+    cloud.account.id: cloud.account.id
+    data_access.operation:
+      field: event.action
+      values:
+        GetObject: read
+        HeadObject: read
+        PutObject: write
+        CopyObject: write
+        DeleteObject: delete
+        DeleteObjects: delete
+        ListObjects: list
+        ListObjectsV2: list
+    data_access.action: event.action
+    data_access.object: aws.s3.object.key
+    source.ip: source.ip
+    user_agent.original: user_agent.original
+  fixed:
+    context.synthetic: true
+relationships: []

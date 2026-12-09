@@ -151,20 +151,24 @@ INVESTIGATION_SPECS = [
     },
     {
         "name": "search_facts_query",
-        "description": ("Searches the fact indices in Elasticsearch (findings, incidents, risks, flows) with a closed "
+        "description": ("Searches the fact indices in Elasticsearch (findings, incidents, risks, flows, data_access) with a closed "
                         "subset of the query language: bool, term, terms, range, match, exists, ids, match_all; "
                         "aggregations terms, date_histogram, cardinality, value_count, min, max, missing. Useful fields: "
                         "context.id, context.type, context.state (open, fixed), context.target.id, "
                         "context.target.type, context.business_unit, context.owner, context.public_exploit, "
                         "vulnerability.severity, vulnerability.id, title, @timestamp; in flows also flow.src_ip, "
                         "flow.dst_ip, flow.dst_port, flow.protocol, flow.bytes, flow.start, flow.end, flow.network and "
-                        "destination.id (a resource, or external:<ip>). At most 50 documents and "
+                        "destination.id (a resource, or external:<ip>); in data_access (reads, writes, deletes and lists in "
+                        "buckets and databases) context.target.id is the data store, context.actor.id the identity "
+                        "that acted, data_access.operation (read, write, delete, list), data_access.action (the "
+                        "source's action, such as DeleteObject), data_access.object, source.ip, "
+                        "user_agent.original. At most 50 documents and "
                         "50 buckets; 'total' is the real number of matching documents, and 'other' in a terms "
                         "aggregation counts the documents outside the returned buckets."),
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["index", "query", "aggs", "size"],
             "properties": {
-                "index": {"type": "string", "enum": ["findings", "incidents", "risks", "flows"]},
+                "index": {"type": "string", "enum": ["findings", "incidents", "risks", "flows", "data_access"]},
                 "query": {"type": ["object", "null"], "description": "The query, or null for all documents."},
                 "aggs": {"type": ["object", "null"], "description": "Named aggregations, or null."},
                 "size": {"type": "integer", "description": "Documents to return, 0 to 50."},
@@ -324,7 +328,8 @@ class Toolbox:
     def search_facts_query(self, index, query=None, aggs=None, size=10):
         """A search in a fact index with the closed subset of context/facts_query.py."""
         from context import facts_query as fq
-        indices = {self.model.index_of(t) for t in ("Finding", "Incident", "Risk", "NetworkFlow")}
+        from context.load import FACT_ROOTS
+        indices = {self.model.index_of(t) for t in FACT_ROOTS}
         if index not in indices:
             raise ToolError(f"index must be one of {', '.join(sorted(indices))}")
         try:
@@ -480,7 +485,8 @@ class Toolbox:
         start = sorted({c["address"] if by_address and c.get("address") else c["id"] for c in candidates})
         result = investigation.traverse(self.graph, pattern, start, s.get("at"), proposal=self.proposal)
         found, totals = investigation.search_facts_with_totals(self.facts, self.model, pattern, result,
-                                                               limit=SAMPLE_IDS, proposal=self.proposal)
+                                                               limit=SAMPLE_IDS, proposal=self.proposal,
+                                                               at=s.get("at"))
         return {"sample": s, "candidates": len(candidates), "start": start,
                 "hops": [{"hop": h["id"], "reached": len(result.get(h["id"], [])),
                           "sample_ids": [r["node"]["id"] for r in result.get(h["id"], [])[:SAMPLE_IDS]]}
@@ -515,7 +521,7 @@ class Toolbox:
         result = investigation.traverse(self.graph, pattern, start, at, proposal=self.proposal)
         traversal_id = f"tr-{uuid.uuid4().hex[:12]}"
         with _TRAVERSALS_LOCK:
-            self.traversals[traversal_id] = (technique, result)
+            self.traversals[traversal_id] = (technique, result, at)
             while len(self.traversals) > LIMITS["traversals"]:
                 self.traversals.popitem(last=False)
         hops = []
@@ -536,13 +542,13 @@ class Toolbox:
             found_traversal = self.traversals.get(traversal_id)
         if found_traversal is None:
             raise ToolError(f"unknown traversal_id {traversal_id}; call traverse first")
-        technique, result = found_traversal
+        technique, result, at = found_traversal
         try:
             loaded = validate.load_pattern(pattern or technique, self.ontology)
         except FileNotFoundError as error:
             raise ToolError(f"no pattern {pattern}; call list_patterns") from error
         found, totals = investigation.search_facts_with_totals(self.facts, self.model, loaded, result,
-                                                               proposal=self.proposal)
+                                                               proposal=self.proposal, at=at)
         out, truncated = {}, {}
         cap = LIMITS["facts_per_group"]
         for group, docs in found.items():

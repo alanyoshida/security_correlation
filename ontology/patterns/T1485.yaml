@@ -4,8 +4,9 @@
 # destroy: the databases and buckets it and the identities it can turn into reach, in which accounts,
 # whose they are and which hold a crown jewel; and who acts as it. Read and write reach come together,
 # since the traversal does not filter on the access level of the edge. Who reaches a given bucket is
-# answered by T1530. The deletion itself is in the data access logs, which the project does not load
-# yet (R22).
+# answered by T1530. The deletions themselves come from the data access logs (DataAccess facts, only in
+# Elasticsearch), in the day before the alert: what the identity did, by the actor, and every access to
+# the data it reaches, by the target (openspec/changes/data-access-logs).
 #
 # The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
 # (openspec/changes/archive/2026-12-02-more-technique-patterns).
@@ -96,6 +97,18 @@ facts:
     from: Incident
     relationship: INVOLVES
     to: Identity
+  - id: identity_activity
+    target: start
+    from: DataAccess
+    relationship: PERFORMED_BY
+    to: Identity
+    within: P1D
+  - id: data_activity
+    target: data_reach
+    from: DataAccess
+    relationship: TOUCHES
+    to: DataStore
+    within: P1D
 activity:
   - Exclusões, sobrescritas e mudanças de ciclo de vida feitas pela identidade na janela do alerta.
   - Backups, snapshots ou versões apagados ou desativados pouco antes.

@@ -4,7 +4,7 @@
 
 Palavras do arquivo `patterns/<técnica>.yaml`. A descrição de cada uma vem da gramática (`pattern.schema.yaml`), em inglês, como aparece no editor. Os caminhos usam `[]` para "cada item da lista" e `<...>` para um nome escolhido por quem escreve.
 
-[`accepted_observables`](#accepted_observables) · [`activity`](#activity) · [`direction`](#direction) · [`expected_output`](#expected_output) · [`facts`](#facts) · [`from`](#from) · [`hops`](#hops) · [`id`](#id) · [`max_depth`](#max_depth) · [`name`](#name) · [`observed_within`](#observed_within) · [`question`](#question) · [`relationship`](#relationship) · [`scenario`](#scenario) · [`start_type`](#start_type) · [`starts_from`](#starts_from) · [`target`](#target) · [`technique`](#technique) · [`to`](#to)
+[`accepted_observables`](#accepted_observables) · [`activity`](#activity) · [`direction`](#direction) · [`expected_output`](#expected_output) · [`facts`](#facts) · [`from`](#from) · [`hops`](#hops) · [`id`](#id) · [`max_depth`](#max_depth) · [`name`](#name) · [`observed_within`](#observed_within) · [`question`](#question) · [`relationship`](#relationship) · [`scenario`](#scenario) · [`start_type`](#start_type) · [`starts_from`](#starts_from) · [`target`](#target) · [`technique`](#technique) · [`to`](#to) · [`within`](#within)
 
 ## `accepted_observables` { #accepted_observables }
 
@@ -378,4 +378,22 @@ technique: T1071
 ```yaml
 hops:
   - {id: cluster, starts_from: resource, from: Workload, relationship: RUNS_ON, to: Cluster}
+```
+
+## `within` { #within }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `facts[].within`
+
+- **Descrição:** Time window, as an ISO 8601 duration in days, hours and minutes (P1D, PT12H). With an investigation time, only the facts whose @timestamp falls between that time minus the duration and that time count. Without a time, the window does not apply.
+- **Valor:** texto
+- **Valores aceitos:** segue `^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?)?$`
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+facts:
+  - {id: data_access, target: start, from: DataAccess, relationship: TOUCHES, to: DataStore, within: P1D}
 ```

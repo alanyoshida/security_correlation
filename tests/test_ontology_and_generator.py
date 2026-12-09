@@ -137,6 +137,8 @@ class Generator(unittest.TestCase):
         index = EntityIndex.from_file(self.graph["nodes"], self.model, self.graph["edges"])
         obtained = {}
         for source, ad in validate.load_adapters().items():
+            if (ad.get("fact") or {}).get("type") == "DataAccess":
+                continue  # data access logs, not findings (checked in tests/test_scenario.py)
             raw = json.loads((self.a / "raw" / f"{source}.json").read_text(encoding="utf-8"))
             for fact in adapt.apply(ad, raw, index, self.model.version)[0]:
                 self.assertEqual(fact["context"].pop("source"), source)

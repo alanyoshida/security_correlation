@@ -17,7 +17,9 @@ Antes do passo a passo, o vocabulário que o portal usa. Cada passo do roteiro v
 O projeto guarda os dados em dois lugares, cada um com uma função:
 
 - **O grafo (Neo4j)** guarda **o que existe e como se liga**: recursos, contas, identidades, imagens, repositórios, donos. É onde a correlação acontece.
-- **O Elasticsearch** guarda **o que foi observado sobre essas coisas**: os achados do Snyk e do Tenable, os riscos e os incidentes. São muitos documentos, que mudam todo dia.
+- **O Elasticsearch** guarda **o que foi observado sobre essas coisas**: os achados do Snyk e do Tenable, os riscos, os incidentes, os fluxos de rede e os acessos a dados. São muitos documentos, que mudam todo dia.
+
+Logs e eventos nunca entram no grafo: eles crescem com o volume, e o grafo cresce só com o número de coisas que existem. O documento guarda os IDs dos nós, e a investigação junta os dois na hora da consulta.
 
 O grafo responde "quem é e com quem se liga". O Elasticsearch responde "o que já se sabe de ruim sobre ele".
 
@@ -78,11 +80,15 @@ A travessia é sempre somente leitura.
 
 ### Fato
 
-Um registro do Elasticsearch ligado a um nó da travessia. Há três tipos:
+Um registro do Elasticsearch ligado a um nó da travessia. Os tipos são estes:
 
 - **achado** (`Finding`): uma vulnerabilidade ou falha de configuração vinda do Snyk, do Tenable ou do CSPM, com gravidade e estado (aberto ou corrigido);
 - **risco** (`Risk`): um risco cadastrado para uma unidade de negócio;
-- **incidente** (`Incident`): um incidente anterior que envolveu o recurso.
+- **incidente** (`Incident`): um incidente anterior que envolveu o recurso;
+- **fluxo** (`NetworkFlow`): uma conversa de rede, explicada abaixo;
+- **acesso a dados** (`DataAccess`): uma leitura, escrita, exclusão ou listagem num bucket ou banco, vinda dos eventos de dados do S3 (CloudTrail) ou da auditoria do banco. Ele tem dois IDs: o recurso acessado (o alvo) e a identidade que agiu (o ator). Por isso dá para buscar tanto "quem mexeu neste bucket" quanto "o que esta identidade fez".
+
+Fatos que são eventos, como os acessos, vêm só da janela que o padrão declara (por exemplo, o dia anterior ao horário do alerta). Assim, o histórico inteiro não chega à tela.
 
 O padrão agrupa os fatos pelo nó a que se ligam: os achados do próprio recurso, os da imagem, os do repositório, os dos recursos alcançados, e assim por diante. O portal só busca fatos abertos, mais graves primeiro.
 
@@ -365,9 +371,10 @@ Avalie se a ordem faz sentido para o seu time e se os pesos (`context/attack_pat
 - cinco identidades que alcançam o bucket: quatro roles de workload e a pessoa `ana.exemplo`;
 - quatro recursos que agem com essas roles, entre eles o `api-checkout`, que recebe tráfego pelo `lb-api-checkout`, e o `bastion-pagamentos`, exposto direto;
 - a chave `AKIASYNTEXEMPLO00001` entre as credenciais;
-- nos fatos, o achado `ACH-SYNT-00006` (bucket sem bloqueio de acesso público).
+- nos fatos, o achado `ACH-SYNT-00006` (bucket sem bloqueio de acesso público);
+- no grupo `data_access`, os 101 acessos ao bucket no dia anterior ao alerta: 40 leituras da `api-checkout-role` entre 03:00 e 03:10, 60 exclusões da `worker-conciliacao-role` entre 03:05 e 03:12, e uma leitura de uma role que o grafo não conhece (sem ator). As leituras de rotina da `notifica-pagamento-role`, dias antes, ficam fora da janela.
 
-A leitura em si não aparece: ela está nos logs de acesso a dados, que o projeto ainda não carrega (R22). Por isso a `T1530` continua "só contexto" na [cobertura](cobertura-attack.md), mesmo com padrão.
+As leituras vêm dos logs de acesso a dados (R22), que ficam só no Elasticsearch. Com elas, a `T1530` passa a "coberta" na [cobertura](cobertura-attack.md). A role desconhecida aparece nas pendências da fonte `cloudtrail_data`.
 
 Os outros padrões de técnica que rodam nestes dados são estes, cada um com um caso salvo:
 - `T1190`, com o `api-checkout` e o escopo `pagamentos-prod`;
@@ -377,7 +384,7 @@ Os outros padrões de técnica que rodam nestes dados são estes, cada um com um
 - `T1078`, com a identidade `ana.exemplo`;
 - `T1199`, com a `conciliacao-cross-role`, que lê logs de outra conta;
 - `T1552.005`, com o `api-checkout` e o escopo `pagamentos-prod`;
-- `T1485`, com a `worker-conciliacao-role`, que escreve nos dados de pagamento.
+- `T1485`, com a `worker-conciliacao-role`, que escreve nos dados de pagamento. O grupo `identity_activity` traz o que ela fez na madrugada (exclusões no `comprovantes-pagamentos` e no `db-pagamentos`), e o grupo `data_activity`, todos os acessos aos dados que ela alcança.
 
 O cenário não tem um achado de SSRF. Por isso o caso da `T1552.005` mostra o caminho até a identidade da instância e o alcance dela, mas não a falha que dá nome à técnica.
 

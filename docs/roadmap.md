@@ -39,9 +39,11 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
 | R21 | Padrões das técnicas cobertas do ATT&CK | concluído (dois lotes) | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md) |
-| R22 | Logs de acesso a dados | ideia | M | `data-access-logs` |
+| R22 | Logs de acesso a dados | em andamento | M | [data-access-logs](../openspec/changes/data-access-logs/proposal.md) |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
+| R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | ideia | P | `storage-split-check` |
+| R26 | Acessos observados na tela, ao lado da permissão | ideia | M | `observed-access-view` |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -286,11 +288,32 @@ As sugestões passam pela mesma revisão da edição.
 - **Filtrar o alcance pelo nível de acesso.** A `T1485` mostra leitura e escrita juntas. Separar as duas exige que a travessia filtre pelo atributo `level` da aresta, ou que a ferramenta `traverse` mostre esse atributo.
 
 ### R22. Logs de acesso a dados
-**Estado:** ideia · **Change sugerida:** `data-access-logs` · **Tamanho:** M
+**Estado:** em andamento (implementado, falta arquivar) · **Change:** [data-access-logs](../openspec/changes/data-access-logs/proposal.md) · **Tamanho:** M
 
 **A ideia:** carregar leituras e escritas em buckets e bancos (S3 access logs, Data Access logs, auditoria de banco) como fatos ligados ao recurso e à identidade. É o dado que falta para dizer se alguém de fato leu um pote de ouro (`T1530`, `T1213`, `T1485`).
 
 **De onde veio:** o mapa de cobertura (R20), dado `data_access_logs`.
+
+**O que foi feito:**
+- o tipo de fato `DataAccess`, no índice `data_access`, com o recurso como alvo e a identidade como ator;
+- na COGL, três palavras opcionais: `field` na relação de fatos (`PERFORMED_BY` busca pelo ator), `actor` no fato do adaptador e `within` no grupo de fatos do padrão. Também a normalização `assumed_role_arn`;
+- duas fontes sintéticas com adaptadores, `cloudtrail_data` (S3) e `db_audit` (RDS), com a história da madrugada do alerta;
+- os grupos de acesso nos padrões `T1530` e `T1485`, com os casos regravados;
+- no mapa, a `T1530`, a `T1213.006` e a `T1491` passam a cobertas;
+- na descoberta, uma fonte cujo adaptador declara um ator é tratada como log: ela não gera proposta de relação de grafo, e o relatório registra o descarte com o motivo `event_log`.
+
+**Fica para depois:**
+- mostrar os acessos na tela de exploração e no grafo da resposta do agente, ao lado da permissão. Isso virou o R26;
+- uma fonte de log nova, sem adaptador ainda, não é reconhecida como log pela descoberta, que volta a propor relações a partir dela. Hoje a proteção depende de alguém escrever o adaptador com o ator.
+
+**Decisão (2026-12-02):** os acessos ficam só no Elasticsearch, como fatos com o recurso como alvo e a identidade como ator. Nada vai para o Neo4j, nem um resumo: o volume de logs não deve crescer o banco de grafo. Se um dia o grafo precisar do acesso real, um resumo limitado por par de identidade e recurso vira uma decisão separada.
+
+**Decisão (2026-12-09):** o grafo guarda quem *pode* acessar (a permissão, `ACCESSES`), e o Elasticsearch guarda quem *de fato* acessou (o log, `DataAccess`). O motivo principal é o significado, mais que o volume:
+- a carga deduplica as arestas por par, então uma relação vinda do log seria uma aresta por par de identidade e recurso, e não uma por evento;
+- o problema é que `ACCESSES` é permissão, e os padrões e os caminhos de ataque a percorrem como permissão. Uma aresta vinda do log misturaria "acessou" com "pode acessar", e um acesso indevido apareceria nos caminhos como se fosse uma permissão concedida;
+- uma aresta vinda do log também guardaria só o primeiro acesso, sem fim (`until` vazio), e ficaria no grafo depois que o acesso parasse.
+
+Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acessos sem gravá-los no Neo4j (R26).
 
 ### R23. Configuração de recursos e do provedor de identidade
 **Estado:** ideia · **Change sugerida:** `resource-config` · **Tamanho:** G
@@ -306,6 +329,37 @@ As sugestões passam pela mesma revisão da edição.
 
 **De onde veio:** o mapa de cobertura (R20), dado `metrics`.
 
+
+### R25. Conferir o que fica no grafo e o que fica no Elasticsearch
+**Estado:** ideia · **Change sugerida:** `storage-split-check` · **Tamanho:** P
+
+**A regra:** o Neo4j guarda a estrutura (entidades e relações que mudam pouco, como quem pode acessar o quê); o Elasticsearch guarda os logs e os fatos (achados, incidentes, riscos, fluxos, acessos), que são muitos e chegam o tempo todo.
+
+**A ideia:** conferir, tipo a tipo e relação a relação, se cada coisa está no lugar certo, e transformar a regra em verificação:
+- na ontologia, todo tipo e relação que vem de log ou evento declara `storage: facts`;
+- uma conferência na carga ou no CI compara o número de nós e arestas do Neo4j com o tamanho dos índices de fatos, e avisa quando o grafo cresce com o volume de eventos e não com o número de entidades;
+- rever os resumos que já estão no grafo, a começar pelas arestas `CONNECTS_TO` dos fluxos (R8): com flow logs reais, o número de pares de origem, destino, porta e protocolo pode ser grande, principalmente para destinos externos. Medir no teste de volume e decidir se o resumo fica, ganha um corte ou sai do grafo.
+
+**De onde veio:** a conversa sobre o R22 (2026-12-02), com a preocupação de não levar logs ao banco de grafo.
+
+### R26. Acessos observados na tela, ao lado da permissão
+**Estado:** ideia · **Change sugerida:** `observed-access-view` · **Tamanho:** M
+
+**A ideia:** a tela de exploração do grafo e o grafo da resposta do agente desenham, além da permissão que vem do Neo4j, os acessos que de fato aconteceram, montados na hora a partir do índice `data_access`. Nada disso é gravado no Neo4j. Com as duas relações na mesma tela, a comparação aparece sozinha:
+- tem permissão e acessou;
+- tem permissão e nunca usou;
+- acessou sem permissão no grafo, que é o caso mais interessante para a segurança.
+
+**Como:**
+- **agregado, nunca evento por evento:** uma aresta por par de identidade e recurso, com a contagem, o primeiro e o último acesso e as operações. A agregação no Elasticsearch é a mesma que o agente já faz pela busca (por `context.actor.id` e `context.target.id`);
+- **sempre numa janela de tempo**, a do instante da investigação ou uma escolhida na tela;
+- **com corte e total:** se houver mais pares que o limite, a tela mostra "N de M";
+- **com estilo diferente**, por exemplo uma aresta tracejada, para não se confundir com a relação do grafo, e com a origem (log) no detalhe da aresta;
+- os nós de identidade e recurso são os do grafo, achados pelo ID. Um ator ou alvo que o grafo não conhece aparece como nó só da tela, marcado como desconhecido.
+
+**O limite:** como os acessos não estão no Neo4j, a travessia e os caminhos de ataque não passam por eles. Um caminho do tipo "acessou A e depois B" precisa ser montado juntando o grafo e o Elasticsearch, e não sai de uma consulta Cypher. Para a investigação isso basta, porque a pergunta parte de um recurso ou de uma identidade, numa janela.
+
+**De onde veio:** a conversa sobre o R22 (2026-12-09): o grafo fica com a permissão, e o acesso observado vem do log.
 ---
 
 ## Concluído

@@ -112,3 +112,10 @@ $defs:
       to:
         description: Type of the entities, as in the ontology.
         type: string
+      within:
+        description: >-
+          Time window, as an ISO 8601 duration in days, hours and minutes (P1D, PT12H). With an investigation
+          time, only the facts whose @timestamp falls between that time minus the duration and that time count.
+          Without a time, the window does not apply.
+        type: string
+        pattern: '^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?)?$'

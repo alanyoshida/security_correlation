@@ -98,6 +98,11 @@ $defs:
           - type: array
             minItems: 0
             items: {$ref: '#/$defs/local_name'}
+      actor:
+        description: >-
+          Local name of the entity that acted (for example, the identity of an access), kept in context.actor
+          next to the target.
+        $ref: '#/$defs/local_name'
       fields:
         description: Fields of the fact document, each from a raw field or from a raw field with a value map.
         type: object

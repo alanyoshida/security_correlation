@@ -21,6 +21,11 @@ class Normalizations(unittest.TestCase):
         self.assertEqual(n.strip_digest_prefix(f"registro.exemplo.test/x@{d}"), d)
         self.assertEqual(n.strip_digest_prefix(d), d)
         self.assertIsNone(n.strip_digest_prefix("x:1.0"))
+        role = "arn:aws:iam::222222222201:role/worker-conciliacao-role"
+        self.assertEqual(n.assumed_role_arn("arn:aws:sts::222222222201:assumed-role/worker-conciliacao-role/sessao-1"),
+                         role)
+        self.assertEqual(n.assumed_role_arn(role), role)  # a role or user ARN is kept as it is
+        self.assertIsNone(n.assumed_role_arn("worker-conciliacao-role"))
 
     def test_lowercase_and_identity(self):
         self.assertEqual(n.lowercase("ARN:AWS:X"), "arn:aws:x")
@@ -123,6 +128,22 @@ class Application(unittest.TestCase):
         self.assertEqual((props["source"], props["rule"], props["ontology_version"], props["since"]),
                          ("test", "r1", "0.1.0", "2026-01-02T00:00:00Z"))
         self.assertEqual(pending, {})
+
+    def test_fact_with_actor(self):
+        # A data access: the target is what was touched, the actor who acted (openspec/changes/data-access-logs).
+        ad = {**self.ad, "fact": {**self.ad["fact"], "type": "DataAccess", "target": ["vm"], "actor": "role"},
+              "relationships": []}
+        self.assertEqual(validate.validate_adapter(self.model, ad, "test"), [])
+        docs = [{"fid": "A1", "host": {"id": "i-01", "role": "arn:aws:iam::1:role/vm-a-role"}},
+                {"fid": "A2", "host": {"id": "i-01", "role": "arn:aws:iam::1:role/ghost"}}]
+        facts, edges, pending = adapt.apply(ad, docs, self.index, "0.1.0")
+        self.assertEqual(facts[0]["context"]["target"]["id"], self.NODES[0]["id"])
+        self.assertEqual(facts[0]["context"]["actor"],
+                         {"id": self.NODES[1]["id"], "type": "WorkloadIdentity", "name": "vm-a-role"})
+        self.assertNotIn("actor", facts[1]["context"])
+        self.assertEqual(facts[1]["context"]["target"]["id"], self.NODES[0]["id"])
+        self.assertEqual(edges, [])
+        self.assertEqual(pending, {"test:host.role:unmatched": ["arn:aws:iam::1:role/ghost"]})
 
     def test_unmatched_value_becomes_pending(self):
         docs = [{"fid": "F2", "host": {"id": "i-99"}}]
