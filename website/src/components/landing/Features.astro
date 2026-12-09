@@ -1,0 +1,107 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+
+const base = import.meta.env.BASE_URL;
+const features = [
+	{
+		icon: 'magnifier',
+		title: 'Triagem por observável',
+		body: 'Um IP, uma identidade, uma imagem ou um recurso: a triagem resolve o observável no grafo e diz por onde começar, mesmo antes de saber a técnica.',
+		href: 'projeto/roteiro-investigacao/',
+	},
+	{
+		icon: 'list-format',
+		title: 'Padrões do ATT&CK',
+		body: 'Cada técnica vira um padrão em COGL: de onde partir, que saltos dar e que fatos buscar, com um caso de teste e o gabarito.',
+		href: 'cogl/guides/pattern/',
+	},
+	{
+		icon: 'random',
+		title: 'Caminhos de ataque',
+		body: 'Da internet ao pote de ouro, passando por recursos com achados exploráveis e por movimento lateral. Cada caminho tem uma nota explicada.',
+		href: 'projeto/roteiro-investigacao/',
+	},
+	{
+		icon: 'comment-alt',
+		title: 'Agente de investigação',
+		body: 'Recebe a pergunta, usa só ferramentas de leitura e responde com um plano citando a fonte de cada fato, com o grafo da resposta.',
+		href: 'projeto/portal/',
+	},
+	{
+		icon: 'puzzle',
+		title: 'Descoberta da ontologia',
+		body: 'Perfila as fontes brutas e propõe mapeamentos e relações com a evidência. Nada entra sem teste isolado e aprovação no portal.',
+		href: 'projeto/descoberta/',
+	},
+	{
+		icon: 'analytics',
+		title: 'Logs de acesso, fora do grafo',
+		body: 'Quem pode acessar fica no Neo4j; quem de fato acessou fica no Elasticsearch, buscado pelo recurso ou pela identidade numa janela.',
+		href: 'comecar/arquitetura/',
+	},
+	{
+		icon: 'laptop',
+		title: 'Portal da ontologia',
+		body: 'Explore o grafo, revise e teste propostas, edite a ontologia com o servidor de linguagem e acompanhe tudo numa trilha de auditoria.',
+		href: 'projeto/portal/',
+	},
+	{
+		icon: 'setting',
+		title: 'Servidor MCP',
+		body: 'As mesmas ferramentas de investigação para o Claude Code e o Claude Desktop, por stdio ou HTTP, com limites e auditoria.',
+		href: 'projeto/mcp/',
+	},
+];
+---
+
+<div class="features not-content">
+	{
+		features.map((f) => (
+			<a class="feature glass" href={base + f.href}>
+				<span class="icon">
+					<Icon name={f.icon as any} size="1.35rem" />
+				</span>
+				<h3>{f.title}</h3>
+				<p>{f.body}</p>
+			</a>
+		))
+	}
+</div>
+
+<style>
+	.features {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+		gap: 1rem;
+	}
+	.feature {
+		display: block;
+		padding: 1.3rem 1.35rem;
+		text-decoration: none;
+		color: inherit;
+	}
+	.icon {
+		display: inline-grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 0.75rem;
+		background: linear-gradient(135deg, rgba(34, 211, 238, 0.18), rgba(167, 139, 250, 0.22));
+		color: var(--sl-color-accent-high);
+		border: 1px solid var(--card-border);
+	}
+	:global(:root[data-theme='light']) .icon {
+		color: var(--sl-color-accent);
+	}
+	h3 {
+		margin: 0.85rem 0 0.4rem;
+		font-size: 1.05rem;
+		color: var(--sl-color-white);
+	}
+	p {
+		margin: 0;
+		color: var(--sl-color-gray-3);
+		font-size: 0.92rem;
+		line-height: 1.55;
+	}
+</style>

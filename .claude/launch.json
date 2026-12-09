@@ -40,6 +40,23 @@
         "8020"
       ],
       "port": 8020
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "website",
+        "run",
+        "dev",
+        "--",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "4321"
+      ],
+      "port": 4321,
+      "url": "http://127.0.0.1:4321"
     }
   ]
 }

@@ -1,0 +1,66 @@
+# Site on GitHub Pages: the product page, the project docs and the COGL docs, built with Astro Starlight
+# from website/. The pages of cogl/docs and docs are copied into the site at build time
+# (website/scripts/sync-docs.mjs), so the workflow also runs when they change.
+#
+# Needs Pages enabled in the repository with "GitHub Actions" as the source.
+name: pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - website/**
+      - cogl/docs/**
+      - docs/**
+      - .github/workflows/pages.yml
+  pull_request:
+    paths:
+      - website/**
+      - cogl/docs/**
+      - docs/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install the site
+        working-directory: website
+        run: npm ci
+      - name: Build the site
+        working-directory: website
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: website/dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
