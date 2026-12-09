@@ -196,7 +196,7 @@ class Scenario(unittest.TestCase):
         for hop, wanted in expected["hops"].items():
             # A node reached from two origins comes once per origin; the answer key lists it once.
             self.assertEqual(sorted(set(ids(t[hop]))), wanted, f"{key} {hop}")
-        found = search_facts(self.facts, self.model, pattern, t)
+        found = search_facts(self.facts, self.model, pattern, t, at=self.c["at"])
         for group, wanted in expected["facts"].items():
             self.assertEqual(sorted(d["context"]["id"] for d in found[group]), wanted, f"{key} {group}")
         names = lambda hop: sorted({r["node"].get("name") for r in t[hop]})
@@ -233,6 +233,13 @@ class Scenario(unittest.TestCase):
         self.assertEqual((names("direct_exposure"), names("crown_jewels")), (["internet"], ["Dados de cartão"]))
         self.assertEqual(names("credentials"), ["AKIASYNTEXEMPLO00001"])
         self.assertEqual([d["context"]["id"] for d in found["target_findings"]], ["ACH-SYNT-00006"])
+        # The accesses of the night of the alert, with who acted; not the routine reads of days before.
+        by = self.access_summary(found["data_access"])
+        self.assertEqual(by[("api-checkout-role", "read")], 40)
+        self.assertEqual(by[("worker-conciliacao-role", "delete")], 60)
+        self.assertEqual(by[(None, "read")], 1)  # the role the graph does not know
+        self.assertNotIn(("notifica-pagamento-role", "read"), by)
+        self.assertTrue(all("2026-11-19T03:12:00Z" <= d["@timestamp"] <= self.c["at"] for d in found["data_access"]))
         past, found, _ = self.technique("T1530_past_incident")
         self.assertEqual(past["direct_exposure"], [])
         self.assertEqual([d["context"]["id"] for d in found["target_incidents"]], ["INC-SYNT-0004"])
@@ -270,6 +277,38 @@ class Scenario(unittest.TestCase):
         t, found, names = self.technique("T1485")
         self.assertEqual((names("data_reach"), names("crown_jewels"), names("users")),
                          (["comprovantes-pagamentos", "db-pagamentos"], ["Dados de cartão"], ["worker-conciliacao"]))
+        # What the worker did: the deletions in the bucket and in the database, and nobody else's accesses.
+        did = {(d["context"]["target"]["name"] or d["context"]["target"]["id"], d["data_access"]["operation"])
+               for d in found["identity_activity"]}
+        self.assertEqual(did, {("comprovantes-pagamentos", "delete"), ("db-pagamentos", "delete")})
+        self.assertEqual(len(found["identity_activity"]), 63)
+        # Every access to the data it reaches includes the reads of the exposed api-checkout.
+        self.assertEqual(self.access_summary(found["data_activity"])[("api-checkout-role", "read")], 40)
+
+    @staticmethod
+    def access_summary(docs):
+        """{(actor name, operation): number of accesses}."""
+        out = {}
+        for d in docs:
+            key = ((d["context"].get("actor") or {}).get("name"), d["data_access"]["operation"])
+            out[key] = out.get(key, 0) + 1
+        return out
+
+    # --- data access logs (openspec/changes/data-access-logs) ---------------------------------------------
+    def test_data_access_facts_match_the_answer_key(self):
+        wanted = self.c["data_access"]["accesses"]
+        docs = self.facts.search("data_access", {"size": 1000, "query": {"match_all": {}}})["hits"]["hits"]
+        loaded = sorted(({"id": d["_source"]["context"]["id"], "target": d["_source"]["context"]["target"]["id"],
+                          "actor": (d["_source"]["context"].get("actor") or {}).get("id"),
+                          "operation": d["_source"]["data_access"]["operation"], "at": d["_source"]["@timestamp"]}
+                         for d in docs), key=lambda a: a["id"])
+        self.assertEqual(loaded, wanted)
+
+    def test_unknown_role_is_pending(self):
+        pending = json.loads((SOURCE_DIR / "pending.json").read_text(encoding="utf-8"))
+        unmatched = pending.get("cloudtrail_data:aws.cloudtrail.user_identity.arn:unmatched", [])
+        self.assertEqual(len(unmatched), 1)
+        self.assertIn(f"assumed-role/{self.c['data_access']['unknown_role']}/", unmatched[0])
 
     def test_pattern_ids_never_leave_the_patterns_folder(self):
         from cogl import checks

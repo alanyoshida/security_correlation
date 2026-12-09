@@ -4,7 +4,24 @@
 
 Palavras do arquivo `adapters/<fonte>.yaml`. A descrição de cada uma vem da gramática (`adapter.schema.yaml`), em inglês, como aparece no editor. Os caminhos usam `[]` para "cada item da lista" e `<...>` para um nome escolhido por quem escreve.
 
-[`description`](#description) · [`entities`](#entities) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`scope`](#scope) · [`since`](#since) · [`source`](#source) · [`target`](#target) · [`to`](#to) · [`type`](#type) · [`value`](#value) · [`values`](#values)
+[`actor`](#actor) · [`description`](#description) · [`entities`](#entities) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`scope`](#scope) · [`since`](#since) · [`source`](#source) · [`target`](#target) · [`to`](#to) · [`type`](#type) · [`value`](#value) · [`values`](#values)
+
+## `actor` { #actor }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `fact.actor`
+
+- **Descrição:** Local name of the entity that acted (for example, the identity of an access), kept in context.actor next to the target.
+- **Valor:** texto
+- **Valores aceitos:** segue `^[a-z][a-z0-9_]*$`
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+fact: {type: DataAccess, id: event_id, target: [bucket], actor: identity}
+```
 
 ## `description` { #description }
 

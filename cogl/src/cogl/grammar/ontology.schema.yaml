@@ -170,6 +170,12 @@ $defs:
       storage:
         description: facts means the target ID is kept inside the Elasticsearch document, not as an edge.
         enum: [graph, facts]
+      field:
+        description: >-
+          Field of the fact document that keeps the ID of the entity on the 'to' side, for a relationship
+          with storage facts. Without it, context.target.id.
+        type: string
+        pattern: '^[A-Za-z_@][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$'
       proposal:
         description: ID of the discovery proposal that added this relationship.
         type: string

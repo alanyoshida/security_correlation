@@ -241,6 +241,14 @@ types:
     description: >
       One network flow record (source and destination address and port, protocol, bytes, packets,
       start and end). The target is the resource that held the source address at the start of the flow.
+  DataAccess:
+    storage: facts
+    index: data_access
+    key: access_id
+    description: >
+      One read, write, delete or list in a bucket or database, from the data access logs (S3 data
+      events, database audit). Only in Elasticsearch, never in the graph: the target is the data store
+      and the actor is the identity that acted (context.actor).
   Risk: {storage: facts, index: risks, key: risk_id}
 
 relationships:
@@ -350,6 +358,17 @@ relationships:
     from: [Risk]
     to: [BusinessUnit, Service, Resource]
     storage: facts
+  - name: TOUCHES
+    from: [DataAccess]
+    to: [DataStore]
+    storage: facts
+    description: The bucket or database the access read, wrote, deleted or listed.
+  - name: PERFORMED_BY
+    from: [DataAccess]
+    to: [Identity]
+    storage: facts
+    field: context.actor.id
+    description: The identity that made the access. Its ID is the actor of the document, not the target.
 
   # --- Approved by proposal ---
   # Relationships added by approving discovery proposals (discovery/decision.py).

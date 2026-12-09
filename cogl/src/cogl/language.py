@@ -139,7 +139,7 @@ def _describe(kind, error, data):
     if validator == "type":
         expected = error.validator_value if isinstance(error.validator_value, str) else " or ".join(error.validator_value)
         return [Problem(f"{element}: {where}: {error.instance!r} must be {expected}", at)]
-    if validator == "pattern" and rest and rest[-1] == "observed_within":
+    if validator == "pattern" and rest and rest[-1] in ("observed_within", "within"):
         return [Problem(f"{element}: {where}: {error.instance!r} is not a duration; use ISO 8601 in days, hours "
                         "and minutes, such as P30D, PT12H or P1DT6H", at)]
     if validator == "pattern":
@@ -275,6 +275,9 @@ def check_meaning(data):
         if rel.get("storage") == "facts" and (rel.get("required_from") or rel.get("single_source")):
             errors.append(Problem(f"relationship {name}: storage: restrictions apply to graph relationships only",
                                   at + ("storage",)))
+        if rel.get("field") and rel.get("storage") != "facts":
+            errors.append(Problem(f"relationship {name}: field: only a relationship with storage facts keeps "
+                                  f"the ID in a document field", at + ("field",)))
         errors += _check_ranges(f"relationship {name}", at + ("attributes",), rel.get("attributes"), enums)
         known = set(edge_attributes) | set(rel.get("attributes") or {})
         errors += _check_rules(f"relationship {name}", at, rel.get("rules"), known, enums)

@@ -72,6 +72,13 @@ def used_between(usage, rel, observed_from, observed_to):
     return not pairs or any((a, b) in pairs for a in observed_from for b in observed_to)
 
 
+def is_event_log(adapter):
+    """A source whose facts have an actor (who did what to which entity) is a log of events. Its entity pairs
+    are already in each fact, in Elasticsearch: discovery does not propose them as graph edges, so the
+    volume of the log never reaches the graph (openspec/changes/data-access-logs)."""
+    return bool(((adapter or {}).get("fact") or {}).get("actor"))
+
+
 def candidates(source, adapter, mappings, docs, index, model, thresholds, usage=None):
     """Entity pairs with support, direction, observed types and the existing relationship, if any.
 

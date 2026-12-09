@@ -26,7 +26,7 @@ from context.stores import Facts, Graph
 from ontology import validate
 
 BATCH = 500
-FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow")
+FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow", "DataAccess")
 
 FACTS_MAPPING = {
     "dynamic": True,
@@ -49,7 +49,14 @@ FACTS_MAPPING = {
             "business_unit_origin_level": {"type": "keyword"}, "owner_origin_level": {"type": "keyword"},
             "target": {"properties": {"id": {"type": "keyword"}, "type": {"type": "keyword"},
                                       "name": {"type": "keyword"}}},
+            "actor": {"properties": {"id": {"type": "keyword"}, "type": {"type": "keyword"},
+                                     "name": {"type": "keyword"}}},
         }},
+        # Data access logs (DataAccess): the normalized operation and the action of the source.
+        "data_access": {"properties": {"operation": {"type": "keyword"}, "action": {"type": "keyword"},
+                                       "object": {"type": "keyword"}}},
+        "source": {"properties": {"ip": {"type": "keyword"}}},
+        "user_agent": {"properties": {"original": {"type": "keyword"}}},
         # Network flows (context/flows.py): keywords and numbers, so that they can be filtered and aggregated.
         "flow": {"properties": {
             "network": {"type": "keyword"}, "src_ip": {"type": "keyword"}, "dst_ip": {"type": "keyword"},

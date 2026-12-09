@@ -72,7 +72,12 @@ def discover(workspace=None, graph=None, facts=None, write=True):
         docs = read_index(facts, raw_index(source))
         for p in maps:
             p["impact"] = mapping_impact(p, ad, docs, index, model, graph)
-        cands, discarded = relationships.candidates(source, ad, maps, docs, index, model, thresholds, usage)
+        if relationships.is_event_log(ad):
+            # A log of events (a fact with an actor, such as a data access): the pair actor-target is the content
+            # of each fact, not structure, so it never becomes a relationship of the graph (data-access-logs).
+            cands, discarded = [], [{"source": source, "pair": [], "reason": "event_log", "support": len(docs)}]
+        else:
+            cands, discarded = relationships.candidates(source, ad, maps, docs, index, model, thresholds, usage)
         rels = []
         for c in cands:
             over = relationships.overlap(graph, c["existing_relationship"], c["pairs"]) if c["existing_relationship"] \

@@ -1,0 +1,56 @@
+source: db_audit
+index: raw-db_audit
+description: >-
+  Auditoria de banco do RDS com autenticação IAM (quem leu, escreveu ou apagou, em qual instância e tabela).
+  Vira fatos DataAccess, só no Elasticsearch (openspec/changes/data-access-logs).
+entities:
+  database:
+    # The instance name is unique only inside an account: the account of the document decides.
+    field: db.instance
+    type: Database
+    normalization:
+      value: identity
+      key: last_segment
+    scope:
+      field: cloud.account.id
+      value: identity
+      key: last_segment
+    proposal: null
+  identity:
+    # With IAM authentication, the database user is the name of the role.
+    field: db.user.name
+    type: Identity
+    normalization:
+      value: identity
+      key: name
+    scope:
+      field: cloud.account.id
+      value: identity
+      key: last_segment
+    proposal: null
+fact:
+  type: DataAccess
+  id: event.id
+  target:
+    - database
+  actor: identity
+  fields:
+    '@timestamp': '@timestamp'
+    event.dataset: event.dataset
+    cloud.provider: cloud.provider
+    cloud.account.id: cloud.account.id
+    data_access.operation:
+      field: db.statement.operation
+      values:
+        SELECT: read
+        INSERT: write
+        UPDATE: write
+        DELETE: delete
+        DROP: delete
+        TRUNCATE: delete
+    data_access.action: db.statement.operation
+    data_access.object: db.statement.table
+    source.ip: source.ip
+  fixed:
+    context.synthetic: true
+relationships: []

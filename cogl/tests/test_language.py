@@ -321,3 +321,26 @@ class OntologyFileDefects(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FactsField(unittest.TestCase):
+    def relationship(self, data, name):
+        return next(r for r in data["relationships"] if r["name"] == name)
+
+    def test_field_on_a_facts_relationship(self):
+        data = full()
+        self.relationship(data, "ABOUT")["field"] = "context.actor.id"
+        self.assertEqual(errors(data), [])
+        built = model.build(data)
+        self.assertEqual(built.relationships["ABOUT"].field, "context.actor.id")
+
+    def test_without_field_the_target_id(self):
+        self.assertEqual(model.build(full()).relationships["ABOUT"].field, "context.target.id")
+
+    def test_field_on_a_graph_relationship(self):
+        data = full()
+        graph = next(r for r in data["relationships"] if r.get("storage", "graph") == "graph")
+        graph["field"] = "context.actor.id"
+        found = errors(data)
+        self.assertEqual(len(found), 1)
+        self.assertIn(f"relationship {graph['name']}: field", str(found[0]))

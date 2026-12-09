@@ -2,8 +2,9 @@
 #
 # Starts from a bucket or a database (a read alert) and answers whether the internet reaches it, whether
 # it holds a crown jewel, and who could have read it: the identities that reach it, those that can become
-# them, and the resources and keys that act as them. The read itself is in the data access logs, which
-# the project does not load yet (R22).
+# them, and the resources and keys that act as them. The reads themselves come from the data access logs
+# (DataAccess facts, only in Elasticsearch): the accesses to the store in the day before the alert, with
+# the identity that acted (openspec/changes/data-access-logs).
 #
 # The hop fields are described in T1078.004.yaml. Answer key: expected_techniques in synthetic/generate.py
 # (openspec/changes/archive/2026-12-02-attack-covered-patterns).
@@ -113,6 +114,12 @@ facts:
     from: Finding
     relationship: AFFECTS
     to: Resource
+  - id: data_access
+    target: start
+    from: DataAccess
+    relationship: TOUCHES
+    to: DataStore
+    within: P1D
 activity:
   - Leituras, listagens e cópias no armazenamento na janela do alerta, e de quais identidades e origens.
   - Mudanças de política ou de acesso público pouco antes.

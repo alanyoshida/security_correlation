@@ -235,6 +235,24 @@ types:
 
 Uma relação com um lado de fatos, como `AFFECTS` de `Finding` para `Resource`, leva `storage: facts`.
 
+Por padrão, o documento guarda o ID da entidade em `context.target.id`. Quando o fato tem uma segunda entidade, como a identidade que fez um acesso, a relação diz em qual campo está o ID dela com [`field`](reference/ontology.md#field):
+
+<!-- check: ontology -->
+```yaml
+stores:
+  graph: Neo4j. Topology, that is, entities and the relationships between them.
+  facts: Elastic. High-volume documents, linked to the graph by the canonical ID.
+types:
+  Identity: {storage: graph, key: id}
+  DataAccess: {storage: facts, index: data_access, key: access_id}
+relationships:
+  - name: PERFORMED_BY
+    from: [DataAccess]
+    to: [Identity]
+    storage: facts
+    field: context.actor.id
+```
+
 ## Outras partes da ontologia
 
 - [`correlation_ladder`](reference/ontology.md#correlation_ladder): os degraus, em ordem, pelos quais um valor observado vira entidade (ID exato, nome normalizado, similaridade de texto no mesmo escopo, candidatos por embedding, confirmação humana).

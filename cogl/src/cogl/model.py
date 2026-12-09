@@ -42,6 +42,7 @@ class Relationship:
     rules: tuple
     proposal: str | None
     description: str | None
+    field: str = "context.target.id"  # facts relationships: document field with the ID of the 'to' side
 
 
 @dataclass
@@ -158,7 +159,8 @@ def build(data):
             storage=rel.get("storage", "graph"), transitive=bool(rel.get("transitive")),
             attributes={k: (v or {}) for k, v in (rel.get("attributes") or {}).items()},
             required_from=tuple(rel.get("required_from") or ()), single_source=bool(rel.get("single_source")),
-            rules=tuple(rel.get("rules") or ()), proposal=rel.get("proposal"), description=rel.get("description"))
+            rules=tuple(rel.get("rules") or ()), proposal=rel.get("proposal"), description=rel.get("description"),
+            field=rel.get("field") or "context.target.id")
     return model
 
 

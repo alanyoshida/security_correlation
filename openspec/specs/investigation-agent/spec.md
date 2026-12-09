@@ -65,6 +65,10 @@ A ferramenta de busca SHALL aceitar só os índices de fatos, as consultas `bool
 - **WHEN** a consulta tem `script` ou aponta para o índice `portal-audit`
 - **THEN** a ferramenta recusa com o motivo, sem consultar o Elasticsearch
 
+#### Scenario: Acessos a dados por operação
+- **WHEN** o agente conta, no índice `data_access`, os acessos ao `comprovantes-pagamentos` na madrugada do alerta por operação e por ator
+- **THEN** a ferramenta devolve os baldes e o total
+
 ### Requirement: Total em todo resultado limitado
 Todo resultado cortado por um limite SHALL vir com o total real encontrado e com quanto ficou de fora, na resposta ao agente e na tela. Na tela, o corte MUST aparecer de forma visível, como "mostrando 50 de 214". A resposta final do agente MUST dizer quando um número vem de um resultado cortado.
 

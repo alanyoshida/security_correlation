@@ -42,6 +42,15 @@ def strip_digest_prefix(v):
     return m.group(1) if m else None
 
 
+def assumed_role_arn(v):
+    """"arn:aws:sts::<account>:assumed-role/<role>/<session>" becomes "arn:aws:iam::<account>:role/<role>".
+    Any other value is kept, so that an IAM user or role ARN matches as it is."""
+    m = re.fullmatch(r"arn:(aws[\w-]*):sts::(\d{12}):assumed-role/([^/]+)/.+", v.strip())
+    if m:
+        return f"arn:{m.group(1)}:iam::{m.group(2)}:role/{m.group(3)}"
+    return v.strip() if v.strip().startswith("arn:") else None
+
+
 def key_id(entity):
     return entity["id"]
 
@@ -64,6 +73,7 @@ VALUE = {
     "lowercase": lowercase,
     "repo_url": repo_url,
     "strip_digest_prefix": strip_digest_prefix,
+    "assumed_role_arn": assumed_role_arn,
 }
 
 KEY = {

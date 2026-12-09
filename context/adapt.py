@@ -124,6 +124,10 @@ def build_fact(ad, doc, resolved, index):
             node = index.nodes[resolved[local]]
             set_path(out, "context.target", {"id": node["id"], "type": node["type"], "name": node.get("name")})
             break
+    actor = fact.get("actor")
+    if actor in resolved:  # the entity that acted, such as the identity of a data access
+        node = index.nodes[resolved[actor]]
+        set_path(out, "context.actor", {"id": node["id"], "type": node["type"], "name": node.get("name")})
     return out
 
 

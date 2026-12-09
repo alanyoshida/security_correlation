@@ -83,7 +83,9 @@ expected_output:
 
 ## Fatos
 
-[`facts`](../reference/pattern.md#facts) busca os fatos (achados, incidentes, riscos) das entidades a que um salto chegou. [`target`](../reference/pattern.md#target) é o salto, ou `start`; `from`, `relationship` e `to` são os de uma relação de fatos da ontologia (`storage: facts`), com `to` da mesma linhagem do tipo a que o alvo chegou. Uma relação do grafo em `facts`, ou de fatos em `hops`, é erro.
+[`facts`](../reference/pattern.md#facts) busca os fatos (achados, incidentes, riscos) das entidades a que um salto chegou. [`target`](../reference/pattern.md#target) é o salto, ou `start`; `from`, `relationship` e `to` são os de uma relação de fatos da ontologia (`storage: facts`), com `to` da mesma linhagem do tipo a que o alvo chegou. Uma relação do grafo em `facts`, ou de fatos em `hops`, é erro. A relação também decide por qual campo do documento a busca filtra: o alvo (`context.target.id`), ou o campo que ela declara com `field`, como o ator de um acesso.
+
+[`within`](../reference/pattern.md#within) limita os fatos a uma janela, uma duração ISO 8601 como em `observed_within`: só contam os fatos com `@timestamp` entre o horário da investigação menos a duração e esse horário. Sem horário, a janela não se aplica. Serve para fatos que são eventos e chegam em volume, como os acessos a dados; achados e incidentes costumam ficar sem janela.
 
 [`activity`](../reference/pattern.md#activity) diz o que procurar nos eventos, e [`expected_output`](../reference/pattern.md#expected_output), o que a investigação precisa responder. Os dois, como as perguntas, são texto livre em qualquer idioma.
 
