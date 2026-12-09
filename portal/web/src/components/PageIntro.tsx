@@ -37,7 +37,7 @@ export const INTROS: Record<string, Intro> = {
     concepts: [CONCEPTS.pattern, CONCEPTS.hop, CONCEPTS.observable, CONCEPTS.facts, CONCEPTS.case],
   },
   cypher: {
-    purpose: "Fazer perguntas livres ao grafo quando nenhum padrão serve, com o resultado em tabela e em grafo.",
+    purpose: "Fazer perguntas livres ao grafo quando nenhum padrão serve, com o resultado em tabela e em grafo. Quem não sabe Cypher pode escrever a pergunta em português e revisar a consulta que o assistente escreve antes de executá-la.",
     concepts: [CONCEPTS.cypher, CONCEPTS.entity, CONCEPTS.edge],
   },
   ontology: {

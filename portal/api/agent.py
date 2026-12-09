@@ -82,13 +82,18 @@ def usage_dict(usage):
 
 
 def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROUNDS, max_seconds=MAX_SECONDS,
-              clock=time.monotonic, system=SYSTEM, tools=None, finish=None, messages=None, pause=None, **create):
+              clock=time.monotonic, system=SYSTEM, tools=None, finish=None, messages=None, pause=None, check_delivery=None, max_deliveries=3, **create):
     """Runs the tool loop. Returns {answer, stop, rounds, tool_calls, usage, transcript, model, seconds,
-    delivery, messages, pending}.
+    delivery, rejected, messages, pending}.
 
     tools: the tool definitions offered (default: the three of the case agent). finish: the name of
     the delivery tool among them; calling it ends the run and its input becomes `delivery`. Without
     that call, delivery is None (the run is incomplete for the assistants).
+
+    check_delivery: an optional function delivery -> list of problems. With problems, the delivery
+    is refused: its tool_result goes back as an error with the list, the run goes on, and the
+    attempt is kept in `rejected` ({delivery, problems}). After max_deliveries refused attempts the
+    run stops with "delivery_limit".
 
     messages: a history to continue (the question is then None). pause: the name of a tool that
     stops the run to wait for a person (stop "waiting"); `pending` then holds its tool_use id, its
@@ -105,6 +110,7 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
     transcript, tool_calls = [], []
     totals = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
     rounds, answer, stop, delivery = 0, None, None, None
+    rejected = []
     extra = {"betas": [FALLBACK_BETA], "fallbacks": "default"} if model in FALLBACK_MODELS else {}
     while True:
         remaining = max_seconds - (clock() - start)
@@ -150,9 +156,15 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
                     tool_calls.append(call)
                     continue
                 if block.name == finish:
-                    if delivery is None:
-                        delivery = dict(block.input)
-                    text, is_error = "received", False
+                    problems = (check_delivery(dict(block.input)) or []) if check_delivery and delivery is None else []
+                    if problems:
+                        rejected.append({"delivery": dict(block.input), "problems": list(problems)})
+                        text, is_error = ("Refused: fix these problems and deliver again.\n- "
+                                          + "\n- ".join(problems)), True
+                    else:
+                        if delivery is None:
+                            delivery = dict(block.input)
+                        text, is_error = "received", False
                 else:
                     output = toolbox.run(block.name, dict(block.input))
                     text, is_error = json.dumps(output, ensure_ascii=False, default=str), False
@@ -180,9 +192,13 @@ def run_agent(question, toolbox, client, model=DEFAULT_MODEL, max_rounds=MAX_ROU
             stop = "delivered"
             answer = "\n".join(b.text for b in content if getattr(b, "type", None) == "text").strip() or None
             break
+        if check_delivery and len(rejected) >= max_deliveries:
+            stop = "delivery_limit"
+            answer = "\n".join(b.text for b in content if getattr(b, "type", None) == "text").strip() or None
+            break
     return {"answer": answer, "stop": stop, "rounds": rounds, "tool_calls": tool_calls, "usage": totals,
             "transcript": transcript, "model": model, "seconds": round(clock() - start, 1), "delivery": delivery,
-            "messages": messages, "pending": pending}
+            "rejected": rejected, "messages": messages, "pending": pending}
 
 
 # --- endpoints -----------------------------------------------------------------------------------

@@ -135,3 +135,9 @@ tr.clickable { cursor: pointer; } tr.clickable:hover, tr.selected { background: 
 .badge.observed { border: 1px dotted var(--accent); color: var(--accent); }
 .badge.not-permitted { border: 1px dotted var(--bad); color: var(--bad); background: var(--bad-soft); }
 .badge.unused { border: 1px dashed var(--muted); color: var(--muted); }
+
+/* Cypher assistant (openspec/changes/cypher-assistant) */
+.assistant { display: grid; gap: 6px; margin: 10px 0; padding: 10px; border: 1px solid var(--line, #ddd); border-radius: 6px; }
+.assistant textarea { width: 100%; }
+.assist-answer { display: grid; gap: 6px; }
+.assist-answer ul { margin: 0; padding-left: 18px; }
