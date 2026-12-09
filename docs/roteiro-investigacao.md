@@ -30,6 +30,8 @@ Duas verificações mantêm essa divisão:
 
   O resultado também aparece no resumo da carga, em `storage`, e o CI falha se o cenário sintético passar de um limite.
 
+Para ver o pipeline diante de logs reais sem esperar os dados da empresa, `experiments/public-datasets/` carrega bases públicas de pesquisa num Neo4j e num Elasticsearch separados, com as instruções no [relatório](../experiments/public-datasets/RELATORIO.md). Nada dessas bases entra no repositório nem vai a um modelo de linguagem.
+
 O grafo responde "quem é e com quem se liga". O Elasticsearch responde "o que já se sabe de ruim sobre ele".
 
 ### Entidade (nó)
