@@ -44,8 +44,9 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | concluído | P | [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
-| R27 | Bases públicas de logs reais para testar o pipeline | ideia | M | `public-datasets` |
+| R27 | Bases públicas de logs reais para testar o pipeline | concluído (primeira fatia) | M | [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) |
 | R28 | Assistente de Cypher em linguagem natural | concluído | M | [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) |
+| R29 | Chamadas negadas no adaptador de CloudTrail | ideia | P | `cloudtrail-denied-calls` |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -411,7 +412,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 | Assistente de Cypher em linguagem natural (R28) | `cypher-assistant` (arquivada) | 2026-12-09 |
 
 ### R27. Bases públicas de logs reais para testar o pipeline
-**Estado:** ideia · **Change sugerida:** `public-datasets` · **Tamanho:** M
+**Estado:** primeira fatia concluída em 2026-12-09 · **Change:** [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) · **Tamanho:** M
 
 **O problema:** tudo roda nos dados sintéticos, e os dados reais da empresa dependem do aval da segurança. Faltam logs reais para ver o pipeline diante de volume, formatos e ruído de verdade.
 
@@ -434,3 +435,21 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 
 **De onde veio:** pedido de 2026-12-09, para resolver a falta de dados reais. A medida dos fluxos do R25 pode usar o LANL.
 
+**Primeira fatia (2026-12-09), só CloudTrail ([relatório](../experiments/public-datasets/RELATORIO.md)):**
+- o adaptador `cloudtrail_data` leu o CloudTrail real do attack_data sem mudar, depois da conversão para o formato da integração do Elastic;
+- o gabarito do T1530 foi encontrado: a tela de acessos observados mostra as 100 leituras do atacante no bucket;
+- o flaws.cloud (1,9 milhão de registros) e o Invictus não têm nenhum evento de dados do S3: são quase só eventos de gerenciamento, e 78% das chamadas do flaws.cloud deram erro.
+
+**Próximas fatias:**
+1. um adaptador para os eventos de gerenciamento (IAM, STS, EC2), que é onde estão o volume e o ruído das bases;
+2. o LANL (autenticação e fluxos), junto com a decisão do resumo dos destinos externos do `CONNECTS_TO` (R25);
+3. o BOTS v3, se valer o trabalho de tirar os dados do Splunk.
+
+### R29. Chamadas negadas no adaptador de CloudTrail
+**Estado:** ideia · **Change sugerida:** `cloudtrail-denied-calls` · **Tamanho:** P
+
+**O problema:** o adaptador `cloudtrail_data` não lê `event.outcome` nem o código do erro. A integração do Elastic traz as chamadas negadas junto com as outras, então uma leitura negada vira um fato `DataAccess` igual a uma leitura que aconteceu e aparece nos acessos observados como acesso. Nas bases públicas, 78% das chamadas do flaws.cloud deram erro.
+
+**A ideia:** o fato guarda o resultado (`data_access.outcome`). Os acessos observados contam só os bem-sucedidos e mostram as tentativas negadas à parte, porque uma tentativa negada também é um sinal.
+
+**De onde veio:** a primeira fatia do R27 (2026-12-09).
