@@ -10,6 +10,7 @@ project itself, so saving a case, trialing or approving would commit to it. Thos
 flows are covered by the API tests, which run on copies.
 """
 import os
+import re
 import unittest
 import urllib.request
 from pathlib import Path
@@ -391,8 +392,49 @@ class Screens(unittest.TestCase):
         self.assertIn("Compute", widget.inner_text())
         self.shot(page, "editor")
         self.assertTrue(page.locator("[data-testid=save-edit]").count())
-        page.click("text=adapters/snyk.yaml")
+        # The edited file is marked in the picker.
+        self.assertIn("ontology.yaml ●", page.inner_text("[data-testid=file-picker]"))
+        page.click("[data-testid=file-picker]")
+        page.fill("[data-testid=file-search]", "snyk")
+        page.keyboard.press("Enter")
+        self.assertIn("adapters/snyk.yaml", page.inner_text("[data-testid=file-picker]"))
         self.assertIn("adapters change only through", page.inner_text("main"))
+
+    def test_editor_file_picker_groups_and_search(self):
+        page = self.login("reader")
+        page.goto(f"{WEB}/#editor")
+        page.wait_for_selector("text=servidor de linguagem conectado", timeout=30000)
+        page.click("[data-testid=file-picker]")
+        headings = page.eval_on_selector_all(".picker-heading", "els => els.map(e => e.textContent)")
+        self.assertEqual([h.split(" ")[0] for h in headings][:1], ["Ontologia"])
+        names = " | ".join(headings)
+        for group in ("Ontologia", "Padrões MITRE ATT&CK", "Padrões próprios", "Adaptadores"):
+            self.assertIn(group, names)
+        attack = page.locator(".picker-item[data-path^='patterns/T1']").count()
+        self.assertGreater(attack, 0)
+        # ATT&CK techniques and own patterns never mix.
+        own = page.eval_on_selector_all(".picker-item[data-path^='patterns/']", "els => els.map(e => e.dataset.path)")
+        self.assertIn("patterns/TRIAGEM-IP.yaml", own)
+        # Search by name, without accents: the triage pattern of an internal address.
+        page.fill("[data-testid=file-search]", "endereco interno")
+        items = page.eval_on_selector_all(".picker-item", "els => els.map(e => e.dataset.path)")
+        self.assertEqual(items, ["patterns/TRIAGEM-IP.yaml"])
+        mine = [p for p in own if not re.match(r"patterns/T\d{4}", p)]
+        self.assertIn(f"1 de {len(mine)}", page.text_content(".picker-heading"))
+        self.assertRegex(page.inner_text(".picker-foot"), r"^1 de \d+ arquivos")
+        self.shot(page, "editor-picker-search")
+        page.keyboard.press("Enter")
+        self.assertIn("patterns/TRIAGEM-IP.yaml", page.inner_text("[data-testid=file-picker]"))
+        value = page.evaluate("() => window.__coglEditor.getModel().getValue()")
+        self.assertIn("technique: TRIAGEM-IP", value)
+        # Search by technique ID, and nothing found says so.
+        page.click("[data-testid=file-picker]")
+        page.fill("[data-testid=file-search]", "T1071")
+        self.assertEqual(page.eval_on_selector_all(".picker-item", "els => els.map(e => e.dataset.path)"), ["patterns/T1071.yaml"])
+        page.fill("[data-testid=file-search]", "nada-disso")
+        self.assertIn("Nenhum arquivo", page.inner_text(".picker-menu"))
+        page.keyboard.press("Escape")
+        self.assertEqual(page.locator(".picker-menu").count(), 0)
 
     def test_reader_editor_is_read_only(self):
         page = self.login("reader")
@@ -522,7 +564,8 @@ class Screens(unittest.TestCase):
         page.wait_for_selector("[data-testid=draft-notice]", timeout=30000)
         self.assertIn("patterns/TRIAGEM-UI.yaml", page.inner_text("[data-testid=draft-notice]"))
         self.assertIn("TRIAGEM-UI", page.input_value("[data-testid=edit-summary]"))
-        self.assertTrue(page.locator("button", has_text="patterns/TRIAGEM-UI.yaml").count())
+        self.assertIn("patterns/TRIAGEM-UI.yaml", page.inner_text("[data-testid=file-picker]"))
+        self.assertIn("Padrões próprios", page.text_content("[data-testid=file-picker]"))
         value = page.evaluate("() => window.__coglEditor.getModel().getValue()")
         self.assertIn("technique: TRIAGEM-UI", value)
         self.shot(page, "draft-in-editor")
