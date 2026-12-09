@@ -42,7 +42,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R22 | Logs de acesso a dados | concluído | M | [data-access-logs](../openspec/changes/archive/2026-12-09-data-access-logs/proposal.md) |
 | R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
-| R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | em andamento | P | [storage-split-check](../openspec/changes/storage-split-check/proposal.md) |
+| R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | concluído | P | [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
 | R27 | Bases públicas de logs reais para testar o pipeline | ideia | M | `public-datasets` |
 
@@ -332,7 +332,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 
 
 ### R25. Conferir o que fica no grafo e o que fica no Elasticsearch
-**Estado:** em andamento · **Change:** [storage-split-check](../openspec/changes/storage-split-check/proposal.md) · **Tamanho:** P
+**Estado:** concluído em 2026-12-09 · **Change:** [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) · **Tamanho:** P
 
 **A regra:** o Neo4j guarda a estrutura (entidades e relações que mudam pouco, como quem pode acessar o quê); o Elasticsearch guarda os logs e os fatos (achados, incidentes, riscos, fluxos, acessos), que são muitos e chegam o tempo todo.
 
