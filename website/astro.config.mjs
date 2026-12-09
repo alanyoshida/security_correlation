@@ -4,6 +4,7 @@
 // src/content/docs/projeto are copied from cogl/docs and docs by scripts/sync-docs.mjs.
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import mermaid from 'astro-mermaid';
 
 const GITHUB = 'https://github.com/alanyoshida/security_correlation';
 
@@ -12,6 +13,8 @@ export default defineConfig({
 	base: '/security_correlation',
 	trailingSlash: 'always',
 	integrations: [
+		// Before Starlight: it turns ```mermaid blocks into diagrams drawn in the browser, in the site theme.
+		mermaid({ autoTheme: true }),
 		starlight({
 			title: 'Grafo de Contexto',
 			description:

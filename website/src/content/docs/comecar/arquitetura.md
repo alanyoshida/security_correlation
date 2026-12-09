@@ -61,6 +61,63 @@ description: O caminho dos dados, da fonte bruta até a resposta do agente, e po
 <figcaption>As fontes passam pelos adaptadores da COGL. A estrutura vai para o Neo4j, e os fatos vão para o Elasticsearch, ligados ao grafo pelo ID. As ferramentas de leitura consultam os dois armazenamentos e o SecOps ao vivo, e atendem o portal, o agente e o servidor MCP.</figcaption>
 </figure>
 
+## Em detalhe
+
+```mermaid
+flowchart TB
+    subgraph fontes["Fontes de segurança"]
+        direction LR
+        inv["Inventário de cloud"]
+        vm["Tenable VM e CS"]
+        snyk["Snyk"]
+        logs["Logs de acesso a dados"]
+        flows["Fluxos de rede"]
+    end
+
+    subgraph carga["Carga"]
+        direction LR
+        raw[("raw-&lt;fonte&gt;")]
+        ad["Adaptadores COGL"]
+        pend["Pendências"]
+        raw --> ad -- "sem entidade" --> pend
+    end
+
+    subgraph governanca["Governança da ontologia"]
+        direction LR
+        disc["Descoberta"] --> prop["Propostas<br/>teste e casos"] -- "aprovada" --> ont["Ontologia COGL"]
+    end
+
+    subgraph dados["Armazenamentos"]
+        direction LR
+        neo[("Neo4j<br/>estrutura e permissão")]
+        es[("Elasticsearch<br/>fatos")]
+        secops[("Google SecOps<br/>eventos ao vivo")]
+    end
+
+    tools["Ferramentas de leitura<br/>resolve_observable · traverse · search_facts"]
+
+    subgraph uso["Quem usa"]
+        direction LR
+        portal["Portal<br/>FastAPI + React"]
+        agent["Agentes Claude"]
+        mcp["Servidor MCP"]
+    end
+
+    fontes --> raw
+    raw -.-> disc
+    ont -. "define" .-> ad
+    ad -- "entidades e relações" --> neo
+    ad -- "fatos com alvo e ator" --> es
+    neo --> tools
+    es --> tools
+    secops --> tools
+    tools --> portal
+    tools --> agent
+    tools --> mcp
+```
+
+A descoberta lê as fontes brutas e propõe mudanças na ontologia: um campo novo mapeado, uma relação nova, uma regra. Uma proposta só vale depois de posta em teste, conferida pelos casos e aprovada.
+
 ## Carga
 
 Cada fonte bruta vai para um índice `raw-<fonte>` no Elasticsearch. As fontes que têm adaptador em `ontology/adapters/` passam por ele:
@@ -86,6 +143,29 @@ Uma investigação segue um **padrão**, escrito em COGL para cada técnica do A
 2. **Saltos:** `traverse` percorre o grafo salto a salto, só pelas arestas válidas no instante da investigação.
 3. **Fatos:** `search_facts` busca os fatos de cada grupo do padrão pelos IDs alcançados, com limite, total e, quando o grupo pede, janela de tempo.
 4. **Resposta:** o agente monta o plano citando a fonte de cada fato. A investigação pode ser salva como um **caso** e repetida depois como teste.
+
+```mermaid
+sequenceDiagram
+    actor A as Analista
+    participant P as Portal ou cliente MCP
+    participant G as Agente (Claude)
+    participant T as Ferramentas de leitura
+    participant N as Neo4j
+    participant E as Elasticsearch
+
+    A->>P: alerta: observável e instante
+    P->>G: pergunta
+    G->>T: list_patterns
+    G->>T: resolve_observable(IP, rede, instante)
+    T->>N: entidade dona do IP naquele instante
+    G->>T: traverse(padrão, entidade, instante)
+    T->>N: saltos só por arestas válidas no instante
+    G->>T: search_facts(IDs alcançados, grupo)
+    T->>E: fatos com limite, total e janela
+    G-->>P: plano citando a fonte de cada fato
+    P->>P: confere cada ID citado contra as respostas
+    P-->>A: resposta, evidência e grafo
+```
 
 ## Segurança
 

@@ -49,6 +49,88 @@ Três armazenamentos, cada um respondendo a um tipo de pergunta, e uma ontologia
 
 Um agente de IA nunca fala direto com um banco. Ele chama ferramentas de leitura (`resolve_observable`, `traverse`, `search_facts`), sempre com limite e total, segue um padrão por técnica do MITRE ATT&CK e monta um plano citando a fonte de cada fato.
 
+## Arquitetura
+
+```mermaid
+flowchart TB
+    subgraph fontes["Fontes de segurança"]
+        direction LR
+        inv["Inventário de cloud"]
+        vm["Tenable VM e CS"]
+        snyk["Snyk"]
+        logs["Logs de acesso a dados"]
+        flows["Fluxos de rede"]
+    end
+
+    subgraph carga["Carga"]
+        direction LR
+        raw[("raw-&lt;fonte&gt;")]
+        ad["Adaptadores COGL"]
+        pend["Pendências"]
+        raw --> ad -- "sem entidade" --> pend
+    end
+
+    subgraph governanca["Governança da ontologia"]
+        direction LR
+        disc["Descoberta"] --> prop["Propostas<br/>teste e casos"] -- "aprovada" --> ont["Ontologia COGL"]
+    end
+
+    subgraph dados["Armazenamentos"]
+        direction LR
+        neo[("Neo4j<br/>estrutura e permissão")]
+        es[("Elasticsearch<br/>fatos")]
+        secops[("Google SecOps<br/>eventos ao vivo")]
+    end
+
+    tools["Ferramentas de leitura<br/>resolve_observable · traverse · search_facts"]
+
+    subgraph uso["Quem usa"]
+        direction LR
+        portal["Portal<br/>FastAPI + React"]
+        agent["Agentes Claude"]
+        mcp["Servidor MCP"]
+    end
+
+    fontes --> raw
+    raw -.-> disc
+    ont -. "define" .-> ad
+    ad -- "entidades e relações" --> neo
+    ad -- "fatos com alvo e ator" --> es
+    neo --> tools
+    es --> tools
+    secops --> tools
+    tools --> portal
+    tools --> agent
+    tools --> mcp
+```
+
+As fontes brutas ficam em `raw-<fonte>`. Os adaptadores da COGL traduzem cada uma: a estrutura vai para o Neo4j, e os fatos vão para o Elasticsearch, ligados ao grafo pelo ID. O que não corresponde a nada fica nas pendências, em vez de ser descartado. A descoberta propõe mudanças na ontologia, que só valem depois de testadas e aprovadas.
+
+Uma investigação, do alerta à resposta:
+
+```mermaid
+sequenceDiagram
+    actor A as Analista
+    participant P as Portal ou cliente MCP
+    participant G as Agente (Claude)
+    participant T as Ferramentas de leitura
+    participant N as Neo4j
+    participant E as Elasticsearch
+
+    A->>P: alerta: observável e instante
+    P->>G: pergunta
+    G->>T: list_patterns
+    G->>T: resolve_observable(IP, rede, instante)
+    T->>N: entidade dona do IP naquele instante
+    G->>T: traverse(padrão, entidade, instante)
+    T->>N: saltos só por arestas válidas no instante
+    G->>T: search_facts(IDs alcançados, grupo)
+    T->>E: fatos com limite, total e janela
+    G-->>P: plano citando a fonte de cada fato
+    P->>P: confere cada ID citado contra as respostas
+    P-->>A: resposta, evidência e grafo
+```
+
 ## O que vem pronto
 
 - **Triagem por observável:** IP, identidade, imagem ou recurso, mesmo antes de saber a técnica.
