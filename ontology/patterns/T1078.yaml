@@ -106,6 +106,12 @@ facts:
     from: Finding
     relationship: AFFECTS
     to: Resource
+  - id: identity_api_calls
+    target: start
+    from: ApiCall
+    relationship: PERFORMED_BY
+    to: Identity
+    within: P1D
 activity:
   - Logins e chamadas da identidade na janela do alerta, de quais origens e com qual credencial.
   - Credenciais criadas, roles assumidas ou permissões alteradas pela identidade pouco antes.

@@ -952,6 +952,55 @@ def data_access_records(scopes, resources, identities):
     return {"cloudtrail_data": s3, "db_audit": audit}
 
 
+def management_records(scopes, resources):
+    """Management calls of the control plane (cloudtrail-management-events): ApiCall facts only, no edge."""
+    account = scopes["pagamentos-prod"]["ref"]
+    bucket = resources[("pagamentos-prod", "comprovantes-pagamentos")]
+    session = lambda role, n: f"arn:aws:sts::{account}:assumed-role/{role}/sessao-{n}"
+    user = f"arn:aws:iam::{account}:user/ana.exemplo"
+    cross = f"arn:aws:iam::{account}:role/conciliacao-cross-role"
+    plan = [  # (id, time, caller, action, service, target or None, error or None, source ip, user agent)
+        ("ct-mgmt-0001", "2026-11-20T02:58:00Z", session("api-checkout-role", 1), "AssumeRole", "sts.amazonaws.com",
+         cross, None, "10.20.3.17", "aws-sdk-go/1.44"),
+        ("ct-mgmt-0002", "2026-11-20T02:40:00Z", user, "GetCallerIdentity", "sts.amazonaws.com",
+         None, None, "203.0.113.50", "aws-cli/2.15"),
+        ("ct-mgmt-0003", "2026-11-20T02:45:00Z", user, "CreateAccessKey", "iam.amazonaws.com",
+         user, None, "203.0.113.50", "aws-cli/2.15"),
+        ("ct-mgmt-0004", "2026-11-20T02:50:00Z", session("api-checkout-role", 1), "CreateAccessKey", "iam.amazonaws.com",
+         user, "AccessDenied", "10.20.3.17", "aws-sdk-go/1.44"),
+        ("ct-mgmt-0005", "2026-11-20T03:01:00Z", session("worker-conciliacao-role", 2), "PutBucketPolicy",
+         "s3.amazonaws.com", bucket, None, "10.20.3.40", "aws-sdk-java/2.20"),
+    ]
+    out = []
+    for event_id, when, caller, action, service, target, error, ip, agent in plan:
+        trail = {"user_identity": {"arn": caller}}
+        if target:
+            trail["resources"] = {"arn": target}
+        if error:
+            trail["error_code"] = error
+        out.append({"@timestamp": when, "event": {"id": event_id, "action": action, "provider": service,
+                                                  "dataset": "aws.cloudtrail",
+                                                  "outcome": "failure" if error else "success"},
+                    "aws": {"cloudtrail": trail}, "cloud": {"provider": "aws", "account": {"id": account}},
+                    "source": {"ip": ip}, "user_agent": {"original": agent}, "synthetic": True})
+    return {"cloudtrail_management": out}
+
+
+def expected_api_calls(raw):
+    """Each management call as the load must store it: id, actor (the role of a session), target, action,
+    outcome, error and time."""
+    def identity(arn):
+        if ":assumed-role/" in arn:
+            account, role = arn.split("::")[1].split(":")[0], arn.split("/")[1]
+            return f"arn:aws:iam::{account}:role/{role}"
+        return arn
+    out = [{"id": d["event"]["id"], "actor": identity(d["aws"]["cloudtrail"]["user_identity"]["arn"]),
+            "target": d["aws"]["cloudtrail"].get("resources", {}).get("arn"), "action": d["event"]["action"],
+            "outcome": d["event"]["outcome"], "error": d["aws"]["cloudtrail"].get("error_code"),
+            "at": d["@timestamp"]} for d in raw["cloudtrail_management"]]
+    return sorted(out, key=lambda c: c["id"])
+
+
 def expected_data_access(scopes, resources, raw):
     """Each access as the load must store it, from the generator's own plan: id, target, actor (None
     for the unknown role), operation and time."""
@@ -973,7 +1022,8 @@ def expected_data_access(scopes, resources, raw):
     return {"accesses": sorted(out, key=lambda a: a["id"]), "unknown_role": UNKNOWN_ROLE}
 
 
-def expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents, records, accesses=()):
+def expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents, records, accesses=(),
+                        calls=()):
     """What the technique patterns (T1190, T1048, T1552.001, T1530, T1021, T1078, T1199, T1552.005, T1485) must find at the scenario time
     (openspec/changes/archive/2026-12-02-attack-covered-patterns), walked over the generator's own edges and flow plan, not by the
     code under test. Business unit and owner are left to the cases: they come from the cascade of the load."""
@@ -999,6 +1049,10 @@ def expected_techniques(g, scopes, resources, identities, images, repos, finding
     in_window = [a for a in accesses if window <= a["at"] <= at]
     touching = lambda ids: sorted(a["id"] for a in in_window if a["target"] in ids)
     performed_by = lambda ids: sorted(a["id"] for a in in_window if a["actor"] in ids)
+    # Management calls in the same window (cloudtrail-management-events), by caller or by target.
+    calls_in_window = [c for c in calls if window <= c["at"] <= at]
+    called_by = lambda ids: sorted(c["id"] for c in calls_in_window if c["actor"] in ids)
+    acted_on = lambda ids: sorted(c["id"] for c in calls_in_window if c["target"] in ids)
     kind = lambda i: g.nodes[i]["type"] if i in g.nodes else "ExternalEndpoint"
 
     out = lambda rel, ids: sorted({e["to"] for e in edges if e["relationship"] == rel and e["from"] in ids})
@@ -1093,7 +1147,7 @@ def expected_techniques(g, scopes, resources, identities, images, repos, finding
                     "assumers": walk("CAN_ASSUME", [start], reverse=True), "assumable_identities": assumed,
                     "reach": reach, "reach_scope": out("LOCATED_IN", reach), "crown_jewels": into("DESIGNATES", reach)},
                 "facts": {"identity_incidents": incidents_of([start]), "credential_incidents": incidents_of(credentials),
-                          "reach_findings": open_findings(reach)}}
+                          "reach_findings": open_findings(reach), "identity_api_calls": called_by([start])}}
 
     def trust(start):
         assumers = walk("CAN_ASSUME", [start], reverse=True)
@@ -1106,7 +1160,8 @@ def expected_techniques(g, scopes, resources, identities, images, repos, finding
                     "assumer_exposure": into("EXPOSES", assumer_users),
                     "reach": reach, "reach_scope": out("LOCATED_IN", reach), "crown_jewels": into("DESIGNATES", reach)},
                 "facts": {"identity_incidents": incidents_of([start]), "assumer_incidents": incidents_of(assumers),
-                          "reach_findings": open_findings(reach), "assumer_user_findings": open_findings(assumer_users)}}
+                          "reach_findings": open_findings(reach), "assumer_user_findings": open_findings(assumer_users),
+                          "identity_api_calls": called_by([start]), "assumed_by": acted_on([start])}}
 
     def metadata(key):
         compute = resources[key]
@@ -1164,8 +1219,16 @@ def generate(dest):
     answer_key["flows"] = expected_flows(g, resources, raw["vpc_flow"])
     raw.update(data_access_records(scopes, resources, identities))
     answer_key["data_access"] = expected_data_access(scopes, resources, raw)
+    raw.update(management_records(scopes, resources))
+    answer_key["api_calls"] = expected_api_calls(raw)
+    # The identity triage brings the calls of the identity in the day before the alert, as the techniques do.
+    window = iso(datetime.fromisoformat(SCENARIO_TIME.replace("Z", "+00:00")) - timedelta(days=1))
+    triage = answer_key["triages"]["identity"]
+    triage["facts"]["identity_api_calls"] = sorted(
+        c["id"] for c in answer_key["api_calls"] if c["actor"] == triage["start"] and window <= c["at"] <= SCENARIO_TIME)
     answer_key["techniques"] = expected_techniques(g, scopes, resources, identities, images, repos, findings, incidents,
-                                                   raw["vpc_flow"], answer_key["data_access"]["accesses"])
+                                                   raw["vpc_flow"], answer_key["data_access"]["accesses"],
+                                                   answer_key["api_calls"])
 
     def write(name, content):
         (dest / name).write_text(

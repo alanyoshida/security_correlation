@@ -28,7 +28,7 @@ from context.stores import Facts, Graph
 from ontology import validate
 
 BATCH = 500
-FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow", "DataAccess")
+FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow", "DataAccess", "ApiCall")
 
 FACTS_MAPPING = {
     "dynamic": True,
@@ -58,6 +58,10 @@ FACTS_MAPPING = {
         "data_access": {"properties": {"operation": {"type": "keyword"}, "action": {"type": "keyword"},
                                        "object": {"type": "keyword"}, "outcome": {"type": "keyword"},
                                        "error": {"type": "keyword"}}},
+        # Management calls (ApiCall): the action, the service, the result and the resource named in the log.
+        "api_call": {"properties": {"action": {"type": "keyword"}, "service": {"type": "keyword"},
+                                    "outcome": {"type": "keyword"}, "error": {"type": "keyword"},
+                                    "resource": {"type": "keyword"}}},
         "source": {"properties": {"ip": {"type": "keyword"}}},
         "user_agent": {"properties": {"original": {"type": "keyword"}}},
         # Network flows (context/flows.py): keywords and numbers, so that they can be filtered and aggregated.

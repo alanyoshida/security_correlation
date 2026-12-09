@@ -101,6 +101,18 @@ facts:
     from: Finding
     relationship: AFFECTS
     to: Resource
+  - id: identity_api_calls
+    target: start
+    from: ApiCall
+    relationship: PERFORMED_BY
+    to: Identity
+    within: P1D
+  - id: assumed_by
+    target: start
+    from: ApiCall
+    relationship: ACTS_ON
+    to: Identity
+    within: P1D
 activity:
   - Quem assumiu a identidade na janela do alerta, de qual conta e de qual origem.
   - Mudanças na política de confiança da identidade pouco antes.

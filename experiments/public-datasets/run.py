@@ -2,20 +2,25 @@
 
 Steps (openspec/changes/archive/2026-12-09-public-datasets):
 1. converts each dataset to the format of the Elastic integration (to_ecs.py), counting what is discarded;
-2. builds a source directory with the graph from the log (entities.py) and every call, accepted or denied, as the
-   raw source cloudtrail_data: the adapter keeps the outcome in the fact;
+2. builds a source directory with the graph from the log (entities.py), the S3 object calls as the raw source
+   cloudtrail_data and the other calls as cloudtrail_management, accepted or denied: the adapters keep the outcome
+   in the fact. The documents go to disk one at a time, so that flaws.cloud (1.9 million events) is never in
+   memory whole before the load (openspec/changes/archive/2026-12-09-cloudtrail-management-events);
 3. copies the ontology, with the adapters marking context.public_dataset instead of context.synthetic and no
    crown jewels;
 4. runs context.load against the Neo4j and the Elasticsearch of the experiment (docker-compose.yml), and checks
    that the stores of the project did not change;
-5. checks the answer key of each dataset through the observed-access endpoint of the portal (R26).
+5. checks the answer key of each dataset through the observed-access endpoint of the portal (R26);
+6. measures the load: seconds, peak memory of this process, documents and size of each index.
 
 Nothing of the datasets goes to a language model. The result goes to data/result.json.
 
 Usage: python3 experiments/public-datasets/run.py [--only DATASET ...]
 """
 import argparse
+import itertools
 import json
+import resource
 import shutil
 import sys
 import time
@@ -58,21 +63,69 @@ def ontology_copy(target):
     return target
 
 
-def source_dir(target, docs):
-    """The directory context.load reads: graph from the log, no spreadsheet rows, incidents or risks."""
+class RawWriter:
+    """One raw source as a JSON array on disk, written one document at a time."""
+
+    def __init__(self, path):
+        self.file, self.count = open(path, "w", encoding="utf-8"), 0
+        self.file.write("[")
+
+    def write(self, doc):
+        self.file.write(("," if self.count else "") + json.dumps(doc))
+        self.count += 1
+
+    def close(self):
+        self.file.write("]")
+        self.file.close()
+
+
+def source_dir(target):
+    """The directory context.load reads, with no spreadsheet rows, incidents or risks; the raw sources and the
+    graph are written by convert_all."""
     if target.exists():
         shutil.rmtree(target)
     (target / "raw").mkdir(parents=True)
-    graph, skipped = entities.graph_of(docs)
-    (target / "graph.json").write_text(json.dumps(graph, indent=1), encoding="utf-8")
     for name in ("incidents", "risks"):
         (target / f"{name}.json").write_text("[]\n", encoding="utf-8")
     shutil.copy(ROOT / "data" / "synthetic" / "business_units.csv", target / "business_units.csv")
     with open(target / "business_units.csv", encoding="utf-8") as f:
         header = f.readline()
     (target / "business_units.csv").write_text(header, encoding="utf-8")
-    (target / "raw" / "cloudtrail_data.json").write_text(json.dumps(docs), encoding="utf-8")
+    return target
+
+
+def convert_all(names, target, result, sample=None):
+    """Converts the datasets into the raw sources of target, building the graph on the way. Event IDs repeat
+    across datasets only by accident; the load keys facts by ID, so the first one stays."""
+    writers = {s: RawWriter(target / "raw" / f"{s}.json") for s in (to_ecs.DATA, to_ecs.MANAGEMENT)}
+    builder, seen, duplicates = entities.GraphBuilder(), set(), 0
+    for name in names:
+        start, counts = time.perf_counter(), to_ecs.new_counts()
+        records = to_ecs.read_records(fetch.path_of(name))
+        if sample:
+            records = itertools.islice(records, sample)
+        for source, doc in to_ecs.stream(records, name, counts):
+            if doc["event"]["id"] in seen:
+                duplicates += 1
+                continue
+            seen.add(doc["event"]["id"])
+            writers[source].write(doc)
+            builder.add(doc, data=source == to_ecs.DATA)
+        result["datasets"][name] = {**to_ecs.summary(counts), "seconds": round(time.perf_counter() - start, 1)}
+    for w in writers.values():
+        w.close()
+    result["duplicate_event_ids"] = duplicates
+    result["raw_documents"] = {s: w.count for s, w in writers.items()}
+    graph, skipped = builder.result()
+    (target / "graph.json").write_text(json.dumps(graph, indent=1), encoding="utf-8")
     return graph, skipped
+
+
+def index_sizes(facts):
+    """Documents and size on disk of each index of the experiment's Elasticsearch."""
+    rows = facts.call("GET", "_cat/indices?format=json&bytes=b&h=index,docs.count,store.size")
+    return {r["index"]: {"documents": int(r["docs.count"] or 0), "bytes": int(r["store.size"] or 0)}
+            for r in rows if not r["index"].startswith(".")}
 
 
 def project_counts():
@@ -102,29 +155,16 @@ def observed(bucket):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--only", nargs="+", choices=sorted(fetch.DATASETS))
+    parser.add_argument("--sample", type=int, help="read at most this many records of each dataset")
     args = parser.parse_args(argv)
     names = [n for n in (args.only or fetch.DATASETS) if fetch.path_of(n).exists()]
     missing = sorted(set(args.only or fetch.DATASETS) - set(names))
     result = {"datasets": {}, "missing": missing}
 
-    accepted, denied = [], []
-    for name in names:
-        start = time.perf_counter()
-        a, d, counts = to_ecs.convert_file(fetch.path_of(name), name)
-        counts["seconds"] = round(time.perf_counter() - start, 1)
-        result["datasets"][name] = counts
-        accepted += a
-        denied += d
-
-    # Event IDs repeat across datasets only by accident; the load keys facts by ID, so keep the first.
-    seen, unique = set(), []
-    for doc in accepted + denied:
-        if doc["event"]["id"] not in seen:
-            seen.add(doc["event"]["id"])
-            unique.append(doc)
-    result["duplicate_event_ids"] = len(accepted) + len(denied) - len(unique)
-
-    graph, skipped = source_dir(RUN / "source", unique)
+    source = source_dir(RUN / "source")
+    graph, skipped = convert_all(names, source, result, args.sample)
+    result["sample"] = args.sample
+    result["peak_memory_mb_after_conversion"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
     result["graph_from_log"] = {"nodes": len(graph["nodes"]),
                                 "by_type": {t: sum(1 for n in graph["nodes"] if n["type"] == t)
                                             for t in sorted({n["type"] for n in graph["nodes"]})},
@@ -135,8 +175,11 @@ def main(argv=None):
     g, f = experiment_stores()
     g.cypher("MATCH (n) DETACH DELETE n")
     start = time.perf_counter()
-    summary = context_load.load(RUN / "source", graph=g, facts=f, ontology=ontology)
+    summary = context_load.load(source, graph=g, facts=f, ontology=ontology)
     result["load_seconds"] = round(time.perf_counter() - start, 1)
+    result["peak_memory_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+    f.call("POST", "_refresh")
+    result["indices"] = index_sizes(f)
     result["load"] = {k: summary[k] for k in ("neo4j", "elasticsearch", "pending", "defects", "storage",
                                               "consistent")}
     result["project_unchanged"] = project_counts() == before

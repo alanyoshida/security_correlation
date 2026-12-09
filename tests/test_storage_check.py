@@ -76,7 +76,7 @@ class Evaluate(unittest.TestCase):
 
     def test_fact_indices_come_from_the_ontology(self):
         indices = storage_check.fact_indices(validate.load_model())
-        self.assertEqual(indices, ["data_access", "findings", "flows", "incidents", "risks"])
+        self.assertEqual(indices, ["api_calls", "data_access", "findings", "flows", "incidents", "risks"])
 
 
 class ReadOnlyGraph:

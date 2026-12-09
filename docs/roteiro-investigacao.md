@@ -97,9 +97,12 @@ Um registro do Elasticsearch ligado a um nó da travessia. Os tipos são estes:
 - **risco** (`Risk`): um risco cadastrado para uma unidade de negócio;
 - **incidente** (`Incident`): um incidente anterior que envolveu o recurso;
 - **fluxo** (`NetworkFlow`): uma conversa de rede, explicada abaixo;
-- **acesso a dados** (`DataAccess`): uma leitura, escrita, exclusão ou listagem num bucket ou banco, vinda dos eventos de dados do S3 (CloudTrail) ou da auditoria do banco. Ele tem dois IDs: o recurso acessado (o alvo) e a identidade que agiu (o ator). Por isso dá para buscar tanto "quem mexeu neste bucket" quanto "o que esta identidade fez".
+- **acesso a dados** (`DataAccess`): uma leitura, escrita, exclusão ou listagem num bucket ou banco, vinda dos eventos de dados do S3 (CloudTrail) ou da auditoria do banco. Ele tem dois IDs: o recurso acessado (o alvo) e a identidade que agiu (o ator). Por isso dá para buscar tanto "quem mexeu neste bucket" quanto "o que esta identidade fez";
+- **chamada de gerenciamento** (`ApiCall`, índice `api_calls`): uma chamada ao controle da cloud, como assumir uma role, criar uma chave de acesso ou mudar a política de um bucket, vinda dos eventos de gerenciamento do CloudTrail. O ator é a identidade que chamou. O alvo, quando o log traz em `resources`, é a identidade ou o recurso sobre o qual ela agiu. O fato guarda o resultado (`api_call.outcome`) e, numa chamada negada, o erro.
 
-Fatos que são eventos, como os acessos, vêm só da janela que o padrão declara (por exemplo, o dia anterior ao horário do alerta). Assim, o histórico inteiro não chega à tela.
+Os padrões `T1078`, `T1078.004`, `T1199` e `TRIAGEM-IDENTIDADE` trazem as chamadas da identidade (`identity_api_calls`). Na triagem da `api-checkout-role`, vêm o `AssumeRole` e um `CreateAccessKey` negado (`AccessDenied`) sobre a `ana.exemplo`.
+
+Fatos que são eventos, como os acessos e as chamadas, vêm só da janela que o padrão declara (por exemplo, o dia anterior ao horário do alerta). Assim, o histórico inteiro não chega à tela.
 
 O padrão agrupa os fatos pelo nó a que se ligam: os achados do próprio recurso, os da imagem, os do repositório, os dos recursos alcançados, e assim por diante. O portal só busca fatos abertos, mais graves primeiro.
 
@@ -392,8 +395,8 @@ Os outros padrões de técnica que rodam nestes dados são estes, cada um com um
 - `T1048`, com o IP do alerta e a rede `vpc-pagamentos-prod`;
 - `T1552.001`, com o repositório `api-checkout`;
 - `T1021`, com o `api-checkout` e o escopo `pagamentos-prod`;
-- `T1078`, com a identidade `ana.exemplo`;
-- `T1199`, com a `conciliacao-cross-role`, que lê logs de outra conta;
+- `T1078`, com a identidade `ana.exemplo`. O grupo `identity_api_calls` traz as chamadas dela no dia anterior: um `GetCallerIdentity` e um `CreateAccessKey` às 02:45;
+- `T1199`, com a `conciliacao-cross-role`, que lê logs de outra conta. O grupo `assumed_by` traz quem a assumiu: o `AssumeRole` da `api-checkout-role` às 02:58;
 - `T1552.005`, com o `api-checkout` e o escopo `pagamentos-prod`;
 - `T1485`, com a `worker-conciliacao-role`, que escreve nos dados de pagamento. O grupo `identity_activity` traz o que ela fez na madrugada (exclusões no `comprovantes-pagamentos` e no `db-pagamentos`), e o grupo `data_activity`, todos os acessos aos dados que ela alcança.
 

@@ -44,9 +44,10 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | concluído | P | [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
-| R27 | Bases públicas de logs reais para testar o pipeline | concluído (primeira fatia) | M | [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) |
+| R27 | Bases públicas de logs reais para testar o pipeline | concluído (segunda fatia) | M | [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) |
 | R28 | Assistente de Cypher em linguagem natural | concluído | M | [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) |
 | R29 | Chamadas negadas no adaptador de CloudTrail | concluído | P | [cloudtrail-denied-calls](../openspec/changes/archive/2026-12-09-cloudtrail-denied-calls/proposal.md) |
+| R30 | Carga das fontes brutas em lotes | ideia | P | `streaming-load` |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -412,7 +413,7 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 | Assistente de Cypher em linguagem natural (R28) | `cypher-assistant` (arquivada) | 2026-12-09 |
 
 ### R27. Bases públicas de logs reais para testar o pipeline
-**Estado:** primeira fatia concluída em 2026-12-09 · **Change:** [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) · **Tamanho:** M
+**Estado:** primeira e segunda fatias concluídas em 2026-12-09 · **Change:** [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) · **Tamanho:** M
 
 **O problema:** tudo roda nos dados sintéticos, e os dados reais da empresa dependem do aval da segurança. Faltam logs reais para ver o pipeline diante de volume, formatos e ruído de verdade.
 
@@ -440,8 +441,13 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 - o gabarito do T1530 foi encontrado: a tela de acessos observados mostra as 100 leituras do atacante no bucket;
 - o flaws.cloud (1,9 milhão de registros) e o Invictus não têm nenhum evento de dados do S3: são quase só eventos de gerenciamento, e 78% das chamadas do flaws.cloud deram erro.
 
+**Segunda fatia (concluída em 2026-12-09):** [cloudtrail-management-events](../openspec/changes/archive/2026-12-09-cloudtrail-management-events/proposal.md), o tipo de fato `ApiCall` e o adaptador `cloudtrail_management`:
+- o flaws.cloud inteiro virou 1.174.060 fatos `ApiCall` (sem as cópias), carregados em 4 min 26 s, com a divisão entre os bancos sem avisos;
+- 99,7% das chamadas do flaws.cloud não trazem o alvo em `resources`;
+- a carga usou 8,1 GB de memória, porque lê a fonte bruta inteira: a carga em lotes virou o R30.
+
 **Próximas fatias:**
-1. um adaptador para os eventos de gerenciamento (IAM, STS, EC2), que é onde estão o volume e o ruído das bases;
+1. ~~um adaptador para os eventos de gerenciamento (IAM, STS, EC2), que é onde estão o volume e o ruído das bases~~ (segunda fatia);
 2. o LANL (autenticação e fluxos), junto com a decisão do resumo dos destinos externos do `CONNECTS_TO` (R25);
 3. o BOTS v3, se valer o trabalho de tirar os dados do Splunk.
 
@@ -453,3 +459,12 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **A ideia:** o fato guarda o resultado (`data_access.outcome`). Os acessos observados contam só os bem-sucedidos e mostram as tentativas negadas à parte, porque uma tentativa negada também é um sinal.
 
 **De onde veio:** a primeira fatia do R27 (2026-12-09).
+
+### R30. Carga das fontes brutas em lotes
+**Estado:** ideia · **Change sugerida:** `streaming-load` · **Tamanho:** P
+
+**O problema:** a carga (`context/load.py`) lê cada fonte bruta inteira para a memória antes de adaptar e enviar. Ela usa uns 7 KB por documento: o flaws.cloud, com 1,17 milhão de chamadas, precisou de 8,1 GB e parou com 6 GB de limite. O CloudTrail da empresa cresce todo dia.
+
+**A ideia:** ler a fonte bruta em fluxo e adaptar e enviar em lotes, com a memória presa ao tamanho do lote. O índice das entidades continua inteiro na memória, porque o grafo é pequeno.
+
+**De onde veio:** a segunda fatia do R27 (2026-12-09, [relatório](../experiments/public-datasets/RELATORIO.md)).
