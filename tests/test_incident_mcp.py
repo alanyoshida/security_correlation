@@ -80,13 +80,14 @@ class Stdio(unittest.TestCase):
                     tool("traverse", {"pattern": "T1071", "start": [self.e["address"]], "at": self.c["at"]}))
 
     # 2.2
-    def test_four_tools_and_no_proposal_argument(self):
+    def test_six_tools_and_no_proposal_argument(self):
         async def names(s):
             return [(t.name, t.input_schema.get("additionalProperties")) for t in (await s.list_tools()).tools]
         listed, refused = call(self.env, names, tool("traverse", {"pattern": "T1071", "start": ["x"], "at": None,
                                                                   "proposal": "rel-1"}))
         self.assertEqual(listed, [("list_patterns", False), ("resolve_observable", False), ("traverse", False),
-                                  ("search_facts", False)])
+                                  ("search_facts", False), ("attack_paths", False),
+                                  ("crown_jewel_suggestions", False)])
         self.assertIn("unknown argument(s) for traverse: proposal", refused["error"])
 
     # 2.3
@@ -108,6 +109,32 @@ class Stdio(unittest.TestCase):
         for group, ids in self.e["facts"].items():
             self.assertEqual(sorted(f["id"] for f in facts[group]), sorted(ids), group)
 
+    # mcp-triage-and-paths 3.2 and 3.3: the attack paths, the suggestions and the triage of an identity.
+    def test_attack_paths_suggestions_and_triage(self):
+        async def instructions(s):
+            return (await s.initialize()).instructions
+        triage = self.c["triages"]["identity"]
+        text, through, top, suggestions, patterns, traversal = call(
+            self.env, instructions,
+            tool("attack_paths", {"entity_ids": [self.e["resource"]], "at": self.c["at"]}),
+            tool("attack_paths", {"entity_ids": None, "at": self.c["at"]}),
+            tool("crown_jewel_suggestions", {"at": self.c["at"], "limit": 2}),
+            tool("list_patterns", {}),
+            tool("traverse", {"pattern": "TRIAGEM-IDENTIDADE", "start": [triage["start"]], "at": self.c["at"]}))
+        self.assertIn("TRIAGEM-*", text)
+        expected = sorted((p["score"] for p in self.c["attack_paths"] if self.e["resource"] in json.dumps(p)),
+                          reverse=True)
+        self.assertEqual([p["priority"] for p in through["paths"]], expected)
+        self.assertTrue(all(p["steps"] and "factors" in p for p in through["paths"]))
+        self.assertEqual((top["total"], [p["priority"] for p in top["paths"]]),
+                         (6, sorted((p["score"] for p in self.c["attack_paths"]), reverse=True)))
+        self.assertEqual((suggestions["total"], [c["name"] for c in suggestions["candidates"]]),
+                         (5, ["db-pagamentos-dev", "db-rotas"]))
+        self.assertIn("TRIAGEM-IDENTIDADE", [p["technique"] for p in patterns["patterns"]])
+        hops = {h["hop"]: sorted(n["id"] for n in h["reached"]) for h in traversal["hops"]}
+        for hop, ids in triage["hops"].items():
+            self.assertEqual(hops[hop], sorted(ids), hop)
+
     def test_ambiguous_ip(self):
         resolved = self.investigate(network=False)[0]
         self.assertEqual(sorted(c["id"] for c in resolved["candidates"]), sorted(self.c["traps"]["without_scope_hint"]))
@@ -121,7 +148,9 @@ class Stdio(unittest.TestCase):
         before = state()
         self.investigate()
         call(self.env, tool("list_patterns", {}),
-             tool("search_facts", {"pattern": "T1071", "traversal_id": "tr-missing"}))
+             tool("search_facts", {"pattern": "T1071", "traversal_id": "tr-missing"}),
+             tool("attack_paths", {"entity_ids": None, "at": self.c["at"]}),
+             tool("crown_jewel_suggestions", {"at": self.c["at"], "limit": None}))
         self.assertEqual(state(), before)
 
     def test_errors_keep_the_session(self):
@@ -164,6 +193,32 @@ class Stdio(unittest.TestCase):
             self.assertNotIn("reach", [h["hop"] for h in t1071["hops"]])
             self.assertNotIn("reach", [h["hop"] for h in traversal["hops"]])
             self.assertIn("identity", [h["hop"] for h in traversal["hops"]])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    # mcp-triage-and-paths 3.3: a crown jewel declared by an edit proposal leaves the suggestions.
+    def test_edit_proposal_declares_a_suggested_store(self):
+        from discovery import edit
+        from discovery.workspace import Workspace
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            shutil.copytree(ROOT / "ontology", tmp / "ontology", ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(ROOT / "proposals", tmp / "proposals")
+            git(tmp, "init", "-q"); git(tmp, "add", "-A"); git(tmp, "commit", "-qm", "copy")
+            ws = Workspace(tmp)
+            jewels = (tmp / "ontology" / "crown_jewels.yaml").read_text(encoding="utf-8").rstrip("\n") + (
+                "\n  - id: etiquetas\n    name: Etiquetas\n    reason: Endereços de clientes.\n"
+                "    owner: time-logistica@exemplo.test\n"
+                "    impact: {confidentiality: high, integrity: medium, availability: low}\n"
+                "    designates:\n      - {id: \"arn:aws:s3:::etiquetas-logistica\"}\n")
+            proposal = edit.create_edit(ws, {"crown_jewels.yaml": jewels}, "pote etiquetas",
+                                        "Test Tester <tester@portal.test>")["id"]
+            env = {"PORTAL_WORKSPACE": str(tmp), "INCIDENT_PROPOSAL": proposal}
+            without, with_ = call(self.env, tool("crown_jewel_suggestions", {"at": self.c["at"], "limit": None})), \
+                call({**self.env, **env}, tool("crown_jewel_suggestions", {"at": self.c["at"], "limit": None}))
+            self.assertIn("etiquetas-logistica", [c["name"] for c in without[0]["candidates"]])
+            self.assertNotIn("etiquetas-logistica", [c["name"] for c in with_[0]["candidates"]])
+            self.assertEqual(with_[0]["total"], 4)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

@@ -10,8 +10,12 @@ Dá a qualquer cliente MCP (Claude Code, Claude Desktop ou outro agente) as ferr
 | `resolve_observable` | `type`, `value`, `at`, `network`, `scope` | os candidatos do observável; um IP pode existir em mais de uma rede, e cada candidato traz a rede e o escopo |
 | `traverse` | `pattern`, `start`, `at` | os saltos em ordem, com as entidades alcançadas, e um `traversal_id` |
 | `search_facts` | `pattern`, `traversal_id` | os achados, riscos e incidentes de uma travessia, agrupados como o padrão define |
+| `attack_paths` | `entity_ids`, `at` e, opcional, `crown_jewel` | os caminhos da internet até os potes de ouro que passam pelas entidades, em ordem de prioridade, com os passos, os achados que os tornam exploráveis e os fatores; com `entity_ids: null`, os de maior prioridade. No máximo 10, com o total |
+| `crown_jewel_suggestions` | `at`, `limit` | os bancos e buckets sem pote de ouro que parecem um, com os sinais e a evidência de cada um. De 1 a 20 (10 quando `null`), com o total. Não cria proposta |
 
-As mesmas ferramentas, com os mesmos esquemas, servem ao agente de teste do portal: o código fica em `context/toolbox.py`.
+**A triagem** de um observável não tem ferramenta própria. O cliente escolhe em `list_patterns` o padrão `TRIAGEM-*` do tipo do observável (IP, recurso, identidade, credencial ou imagem) e o percorre com `traverse`, como qualquer padrão. As instruções do servidor dizem isso ao cliente. O assistente de triagem do portal não entra no MCP, porque ele chama um modelo de linguagem, e este servidor não chama nenhum.
+
+As ferramentas de investigação, com os mesmos esquemas, servem também aos agentes do portal. Cada agente escolhe as suas pelo nome, e o código fica em `context/toolbox.py`.
 
 Os esquemas recusam argumentos desconhecidos. Um argumento a mais, como `proposal`, devolve erro e nada é consultado.
 
@@ -83,7 +87,7 @@ Para conferir o servidor com o token do usuário de teste `tester`:
 Quem sobe o servidor escolhe a proposta, com `--proposal ID` ou `INCIDENT_PROPOSAL`. Com ela, as ferramentas enxergam:
 
 - os dados em teste da proposta;
-- ou, numa proposta de edição, a ontologia editada.
+- ou, numa proposta de edição, a ontologia editada. Isso inclui os potes de ouro: um recurso declarado no `crown_jewels.yaml` da edição sai das sugestões, e os caminhos passam a ir até ele.
 
 Sem ela, as ferramentas enxergam só os dados definitivos. O cliente não escolhe a proposta.
 
@@ -144,7 +148,7 @@ Rodada em 29/11/2026 com `.venv/bin/python -m incident.checks claude-code`. O te
 
 - `--strict-mcp-config`: só este servidor MCP;
 - `--tools ""`: nenhuma ferramenta própria do Claude Code;
-- `--allowedTools`: só as quatro ferramentas deste servidor.
+- `--allowedTools`: só as quatro ferramentas que o servidor tinha então.
 
 Os bancos foram carregados da cópia da avaliação da descoberta, que não tem `USES_IDENTITY`, com a proposta que recria a relação em teste. A pergunta foi a mesma nas duas execuções: o alerta do IP `10.20.3.17` às 03:12 de 20/11/2026 na `vpc-pagamentos-prod`. Depois da verificação, a carga normal foi restaurada.
 

@@ -99,9 +99,18 @@ class AuthorTools(unittest.TestCase):
     def check(self, text):
         return self.box.run("check_pattern", {"yaml": text})
 
-    def test_mcp_keeps_its_four_tools(self):
-        self.assertEqual(toolbox.MCP_TOOLS, ("list_patterns", "resolve_observable", "traverse", "search_facts"))
-        for name in ("describe_ontology", "check_pattern", "attack_paths"):
+    # mcp-triage-and-paths 3.1: the four of the investigation and the two of the attack paths.
+    def test_mcp_tools(self):
+        self.assertEqual(toolbox.MCP_TOOLS, ("list_patterns", "resolve_observable", "traverse", "search_facts",
+                                             "attack_paths", "crown_jewel_suggestions"))
+        for name in ("attack_paths", "crown_jewel_suggestions"):
+            with self.assertRaises(ToolError):
+                check_arguments(name, {})  # not in the default list (the four)
+            check_arguments(name, {**{k: None for k in toolbox.spec(name)["input_schema"]["required"]}},
+                            toolbox.MCP_TOOLS)
+        with self.assertRaisesRegex(ToolError, "unknown argument"):
+            check_arguments("crown_jewel_suggestions", {"at": None, "limit": None, "proposal": "x"}, toolbox.MCP_TOOLS)
+        for name in ("describe_ontology", "check_pattern", "attack_paths", "crown_jewel_suggestions"):
             with self.assertRaises(ToolError):
                 check_arguments(name, {})
             self.assertFalse(toolbox.spec(name)["input_schema"]["additionalProperties"])
@@ -113,6 +122,26 @@ class AuthorTools(unittest.TestCase):
         self.assertEqual(r["paths"][0]["exploitable_by"][0]["id"], "ACH-SYNT-00001")
         with self.assertRaises(ToolError):
             self.box.run("attack_paths", {"entity_ids": [], "at": None})
+
+    def test_top_attack_paths_and_crown_jewel_filter(self):
+        r = self.box.run("attack_paths", {"entity_ids": None, "at": self.c["at"]})
+        self.assertEqual([p["priority"] for p in r["paths"]], sorted((p["score"] for p in self.c["attack_paths"]),
+                                                                     reverse=True))
+        self.assertEqual((r["total"], r["omitted"]), (6, 0))
+        r = self.box.run("attack_paths", {"entity_ids": None, "at": self.c["at"], "crown_jewel": "dados-de-cartao"})
+        self.assertEqual(r["total"], 6)
+        with self.assertRaisesRegex(ToolError, "no crown jewel nada; declared: dados-de-cartao"):
+            self.box.run("attack_paths", {"entity_ids": None, "at": self.c["at"], "crown_jewel": "nada"})
+
+    def test_crown_jewel_suggestions_tool(self):
+        r = self.box.run("crown_jewel_suggestions", {"at": self.c["at"], "limit": 2})
+        self.assertEqual((r["total"], r["shown"]), (5, 2))
+        self.assertEqual([c["name"] for c in r["candidates"]], ["db-pagamentos-dev", "db-rotas"])
+        self.assertNotIn("draft", r["candidates"][0])
+        self.assertEqual(self.box.run("crown_jewel_suggestions", {"at": self.c["at"], "limit": None})["shown"], 5)
+        for limit in (0, 21, "3", True):
+            with self.assertRaisesRegex(ToolError, "limit must be"):
+                self.box.run("crown_jewel_suggestions", {"at": self.c["at"], "limit": limit})
 
     def test_describe_ontology(self):
         d = self.box.run("describe_ontology", {})
