@@ -196,8 +196,12 @@ class Sessions(SessionHarness):
 
     def test_facts_graph_and_cut_search(self):
         sid = self.open().json()["id"]
+        # Every hit of a filter scores 0 and comes in the index's own order, which changes when a test reloads
+        # a source; the `should` scores ACH-SYNT-00001 so that it is always among the 3 returned (and can be
+        # shown), without changing the total.
         query = {"bool": {"filter": [{"term": {"context.target.id": self.e["repository"]}},
-                                     {"term": {"context.state": "open"}}]}}
+                                     {"term": {"context.state": "open"}}],
+                          "should": [{"term": {"context.id": "ACH-SYNT-00001"}}]}}
         out = self.say(sid, [
             plan(types=["Finding", "Repository"], relationships=["AFFECTS"], stores=["facts"], approach="search"),
             response("tool_use", tool("search_facts_query", "s1", index="findings", query=query, aggs=None, size=3)),
