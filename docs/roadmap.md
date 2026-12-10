@@ -30,7 +30,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
 | R10 | Padrões de triagem para outros observáveis | concluído | M | [more-triage-patterns](../openspec/changes/archive/2026-12-01-more-triage-patterns/proposal.md) |
 | R11 | Sugestão de potes de ouro | concluído | M | [crown-jewel-suggestions](../openspec/changes/archive/2026-12-09-crown-jewel-suggestions/proposal.md) |
-| R12 | Novas capacidades no servidor MCP | ideia | M | `mcp-triage-and-paths` |
+| R12 | Novas capacidades no servidor MCP | concluído | M | [mcp-triage-and-paths](../openspec/changes/archive/2026-12-09-mcp-triage-and-paths/proposal.md) |
 | R13 | Carga em fluxo | concluído | M | [streaming-load](../openspec/changes/archive/2026-12-09-streaming-load/proposal.md) |
 | R14 | Busca de entidade com índice de texto | concluído | P | [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) |
 | R15 | Servidor de linguagem com as gramáticas do projeto | concluído | M | [lsp-registered-grammars](../openspec/changes/archive/2026-12-09-lsp-registered-grammars/proposal.md) |
@@ -208,11 +208,13 @@ Isso é arrumação, não precisa de change.
 As sugestões passam pela mesma revisão da edição.
 
 ### R12. Novas capacidades no servidor MCP
-**Estado:** ideia · **Change sugerida:** `mcp-triage-and-paths` · **Tamanho:** M · **Depende de:** R1
+**Estado:** concluído em 2026-12-09 · **Change:** [mcp-triage-and-paths](../openspec/changes/archive/2026-12-09-mcp-triage-and-paths/proposal.md) · **Tamanho:** M · **Depende de:** R1
 
 **Hoje** o servidor MCP tem as quatro ferramentas de investigação.
 
 **A ideia:** expor também os caminhos de ataque e talvez a triagem, com o mesmo limite e a mesma auditoria. Isso muda o contrato do MCP, então pede uma spec própria.
+
+**Feito:** o servidor MCP tem seis ferramentas. `attack_paths` devolve os caminhos que passam pelas entidades ou, sem entidades, os de maior prioridade, com filtro por pote de ouro. `crown_jewel_suggestions` devolve as sugestões de potes de ouro com os sinais. As duas respeitam a proposta fixada, inclusive os potes de uma edição. A triagem chega pelos padrões `TRIAGEM-*` com `traverse`, e as instruções do servidor dizem isso. O assistente de triagem do portal ficou de fora, porque chama um modelo de linguagem.
 
 ### R13. Carga em fluxo
 **Estado:** concluído em 2026-12-09 · **Change:** [streaming-load](../openspec/changes/archive/2026-12-09-streaming-load/proposal.md) · **Tamanho:** M

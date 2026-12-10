@@ -13,13 +13,19 @@ crown_jewel_suggestions.yaml are checked, each with its evidence:
 A store with no signal is not a candidate. Nothing here uses a language model, and nothing is written:
 a suggestion becomes a proposal only when a person saves it in the editor (evidence.suggested_by).
 
-  suggest(graph, facts, at=None, limit=None, only=None) -> {"total", "shown", "candidates"}
+  suggest(graph, facts, at=None, limit=None, only=None, proposal=None, ontology=None)
+      -> {"total", "shown", "candidates"}
+
+With a proposal under trial, its edges and facts count too, and a store declared by the ontology folder in
+use (an edit under trial brings its own crown_jewels.yaml) is not a candidate.
 """
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
+
+from context import tools as investigation
 
 CONFIG_FILE = Path(__file__).resolve().parent / "crown_jewel_suggestions.yaml"
 KINDS = ("classification", "business_risk", "writers", "observed_use", "name")
@@ -56,7 +62,7 @@ def iso(moment):
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-IN_FORCE = "r.since <= $at AND (r.until IS NULL OR r.until > $at) AND r.load_state IS NULL"
+IN_FORCE = "r.since <= $at AND (r.until IS NULL OR r.until > $at) AND (r.load_state IS NULL OR r.proposal = $proposal)"
 
 STORES = f"""
 MATCH (s:Entity) WHERE (s:Database OR s:Bucket) AND ($only IS NULL OR s.id = $only)
@@ -71,13 +77,14 @@ RETURN s.id AS id, s.name AS name, s.type AS type, s.data_classification AS clas
 """
 
 
-def risks_by_target(facts, severities, targets):
+def risks_by_target(facts, severities, targets, proposal=None):
     """{target id: [{id, title, severity}]} of the open risks on the given targets."""
     if not targets:
         return {}
+    trial, exclude = investigation.trial_filter(facts, "risks", proposal)
     body = {"size": 1000, "query": {"bool": {
-        "filter": [{"terms": {"severity": severities}}, {"terms": {"context.target.id": sorted(targets)}}],
-        "must_not": [{"terms": {"context.state": ["closed", "resolved"]}}]}}}
+        "filter": [{"terms": {"severity": severities}}, {"terms": {"context.target.id": sorted(targets)}}, *trial],
+        "must_not": [{"terms": {"context.state": ["closed", "resolved"]}}, *exclude]}}}
     out = {}
     for hit in facts.search("risks", body)["hits"]["hits"]:
         doc = hit["_source"]
@@ -88,14 +95,15 @@ def risks_by_target(facts, severities, targets):
     return out
 
 
-def observed_by_target(facts, cfg, at, targets):
+def observed_by_target(facts, cfg, at, targets, proposal=None):
     """{target id: {"identities", "denied"}} of the data access facts in the window."""
     if not targets:
         return {}
     since = iso(at - timedelta(days=cfg["observed"]["window_days"]))
+    trial, exclude = investigation.trial_filter(facts, "data_access", proposal)
     body = {"size": 0, "query": {"bool": {"filter": [
         {"terms": {"context.target.id": sorted(targets)}},
-        {"range": {"@timestamp": {"gte": since, "lte": iso(at)}}}]}},
+        {"range": {"@timestamp": {"gte": since, "lte": iso(at)}}}, *trial], "must_not": exclude}},
         "aggs": {"target": {"terms": {"field": "context.target.id", "size": len(targets)}, "aggs": {
             "done": {"filter": {"bool": {"must_not": [{"term": {"data_access.outcome": "failure"}}]}},
                      "aggs": {"identities": {"cardinality": {"field": "context.actor.id"}}}},
@@ -128,19 +136,26 @@ def signals_of(row, cfg, risks, observed):
     return out
 
 
-def suggest(graph, facts, at=None, limit=None, only=None, cfg=None):
+def suggest(graph, facts, at=None, limit=None, only=None, cfg=None, proposal=None, ontology=None):
     """The candidates, from more signals to fewer (then by name), cut at limit, with the total.
 
     only: the ID of one store, to check a single candidate (the editor saving a suggestion).
+    proposal: a proposal under trial whose edges and facts count. ontology: the folder in use, whose
+    crown_jewels.yaml also takes its stores out (an edit under trial).
     """
     cfg = cfg or config()
     at = at or datetime.now(timezone.utc)
     if isinstance(at, str):
         at = datetime.fromisoformat(at.replace("Z", "+00:00"))
-    rows = graph.cypher(STORES, at=iso(at), only=only)
+    rows = graph.cypher(STORES, at=iso(at), only=only, proposal=proposal)
+    if ontology:
+        from context import crown_jewels as declarations
+        declared = {t for targets in declarations.resolve(graph, declarations.read(ontology))[0].values()
+                    for t in targets}
+        rows = [r for r in rows if r["id"] not in declared]
     targets = {r["id"] for r in rows} | {u["id"] for r in rows for u in r["units"]}
-    risks = risks_by_target(facts, cfg["risk_severities"], targets)
-    observed = observed_by_target(facts, cfg, at, {r["id"] for r in rows})
+    risks = risks_by_target(facts, cfg["risk_severities"], targets, proposal)
+    observed = observed_by_target(facts, cfg, at, {r["id"] for r in rows}, proposal)
     candidates = []
     for row in rows:
         signals = signals_of(row, cfg, risks, observed)

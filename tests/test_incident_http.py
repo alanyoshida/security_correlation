@@ -91,7 +91,7 @@ class Http(unittest.TestCase):
                         res = await s.call_tool("list_patterns", {})
                         return names, json.loads(res.content[0].text)
         names, patterns = anyio.run(main)
-        self.assertEqual(names, ["list_patterns", "resolve_observable", "traverse", "search_facts"])
+        self.assertEqual(names, ["list_patterns", "resolve_observable", "traverse", "search_facts", "attack_paths", "crown_jewel_suggestions"])
         self.assertIn("T1071", [p["technique"] for p in patterns["patterns"]])
         calls = self.audit.search(action="mcp_tool", target="list_patterns")
         self.assertEqual((calls[0]["person"], calls[0]["role"], calls[0]["transport"]), ("tester", "tester", "http"))

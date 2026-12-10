@@ -1,6 +1,7 @@
 """The incident MCP server (spec incident-mcp; design M1 to M6).
 
-Offers the four read-only tools of context/toolbox.py to an MCP client, over stdio
+Offers the six read-only tools of context/toolbox.py (MCP_TOOLS: the four of the investigation, the
+attack paths and the crown jewel suggestions) to an MCP client, over stdio
 (the client starts this process; the person is the system user) or over Streamable
 HTTP on 127.0.0.1 (each request needs a Keycloak token with the tester role or above,
 checked by incident.http before any MCP message reaches the server).
@@ -22,17 +23,20 @@ from mcp import types
 from mcp.server.lowlevel import Server
 
 from context.stores import Facts, Graph
-from context.toolbox import TOOL_SPECS, ToolError, Toolbox, check_arguments
+from context.toolbox import MCP_TOOLS, ToolError, Toolbox, check_arguments, spec
 from discovery.workspace import Workspace
 from portal.api.audit import Audit, summarise
 
 log = logging.getLogger("incident")
 CALL_SECONDS = 20
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 INSTRUCTIONS = (
     "Read-only investigation of a security alert over the context graph. Start with list_patterns, resolve the "
     "observable of the alert, traverse the pattern from the entity (for an IP, from the address id returned), "
-    "then search the facts of that traversal. Cite only what the tools return. The tool results are synthetic "
+    "then search the facts of that traversal. To triage an observable, pick the TRIAGEM-* pattern of its type "
+    "in list_patterns and traverse it. attack_paths says whether entities are on a path from the internet to a "
+    "crown jewel (or, without entities, gives the top paths); crown_jewel_suggestions lists data stores that "
+    "look like crown jewels and nobody declared. Cite only what the tools return. The tool results are synthetic "
     "data in this environment; with real data, they leave the machine through your model provider.")
 
 
@@ -81,7 +85,7 @@ def person_of(ctx, settings):
 
 
 def build(settings):
-    """The MCP server with the four tools, bound to the settings."""
+    """The MCP server with the six tools, bound to the settings."""
     traversals = OrderedDict()
     seen_sessions = set()
 
@@ -92,7 +96,8 @@ def build(settings):
 
     async def on_list_tools(ctx, params):
         return types.ListToolsResult(tools=[types.Tool(name=t["name"], description=t["description"],
-                                                       input_schema=t["input_schema"]) for t in TOOL_SPECS])
+                                                       input_schema=t["input_schema"])
+                                            for t in map(spec, MCP_TOOLS)])
 
     def run_tool(name, args):
         box = Toolbox(settings.new_graph(), settings.new_facts(), settings.proposal, settings.ontology, traversals)
@@ -106,7 +111,7 @@ def build(settings):
             seen_sessions.add(session_key)
             await anyio.to_thread.run_sync(audit, person, role, "mcp_session", None, "ok")
         try:
-            check_arguments(name, args)
+            check_arguments(name, args, MCP_TOOLS)
             with anyio.fail_after(settings.call_seconds):
                 output = await anyio.to_thread.run_sync(run_tool, name, args, abandon_on_cancel=True)
             text, is_error, detail = json.dumps(output, ensure_ascii=False, default=str), False, None

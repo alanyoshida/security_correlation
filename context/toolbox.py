@@ -9,6 +9,11 @@ that refuses unknown fields), so both expose exactly the same contract.
   traverse            a pattern from those entities, hop by hop
   search_facts        the findings, risks and incidents of a traversal
 
+The MCP server also lists two tools of the attack paths (openspec/specs/incident-mcp):
+
+  attack_paths             the paths from the internet to the crown jewels, through entities or the top ones
+  crown_jewel_suggestions  data stores that look like crown jewels and nobody declared, with the signals
+
 The pattern assistant of the portal (portal/api/assistants.py) also gets two tools that
 the MCP server does not list (AUTHOR_SPECS):
 
@@ -86,8 +91,8 @@ TOOL_SPECS = [
     },
 ]
 TOOL_NAMES = [t["name"] for t in TOOL_SPECS]
-# The MCP server exposes exactly these; the pattern assistant's tools below stay out of it.
-MCP_TOOLS = tuple(TOOL_NAMES)
+# The MCP server exposes these and the two tools of the attack paths below; the pattern assistant's stay out.
+MCP_TOOLS = (*TOOL_NAMES, "attack_paths", "crown_jewel_suggestions")
 
 # Tools of the pattern assistant of the portal (still read only).
 AUTHOR_SPECS = [
@@ -111,23 +116,43 @@ AUTHOR_SPECS = [
         },
     },
 ]
-# Tool of the triage assistant of the portal (read only; not in the MCP server).
+# Tools of the attack paths: the triage assistant of the portal and the MCP server (read only).
 TRIAGE_SPECS = [
     {
         "name": "attack_paths",
         "description": ("Returns the attack paths from the internet to the crown jewels (what the organization most "
-                        "needs to protect) that pass through any of the given entity IDs, at the given time, ordered "
-                        "by priority. Each path lists its steps, the findings that make it exploitable and the "
-                        "factors of its priority. A path marked lateral goes from the exposed resource to another "
+                        "needs to protect) that pass through any of the given entity IDs (or, with entity_ids null, "
+                        "the top ones), at the given time, ordered by priority, at most 10 with the total. Each path "
+                        "lists its steps, the findings that make it exploitable and the factors of its priority. A path marked lateral goes from the exposed resource to another "
                         "internal resource it talked to on the network (a CONNECTS_TO step, with the port) and follows "
                         "that resource's identity. Use it to say whether the alert's resource or identity is on a "
                         "path to a crown jewel."),
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["entity_ids", "at"],
             "properties": {
-                "entity_ids": {"type": "array", "items": {"type": "string"},
-                               "description": "IDs of resources or identities, e.g. from resolve_observable or traverse."},
+                "entity_ids": {"type": ["array", "null"], "items": {"type": "string"},
+                               "description": ("IDs of resources or identities, e.g. from resolve_observable or "
+                                               "traverse; null for the top paths.")},
                 "at": {"type": ["string", "null"], "description": "ISO 8601 instant; only edges in force count."},
+                "crown_jewel": {"type": ["string", "null"],
+                                "description": "ID of a crown jewel declaration, e.g. dados-de-cartao, to keep only its paths."},
+            },
+        },
+    },
+    {
+        "name": "crown_jewel_suggestions",
+        "description": ("Returns the databases and buckets that no crown jewel designates and that look like one, at "
+                        "the given time, from more signals to fewer, with the total. The signals are counted, not "
+                        "weighted, each with its evidence: classification (data_classification restricted, "
+                        "confidential or pii), business_risk (an open high or critical risk of the business unit or "
+                        "of the store), writers (identities with write access), observed_use (identities that "
+                        "accessed it, or denied attempts, in 30 days) and name (words such as pagamento or backup). "
+                        "Nothing is declared: a person decides, through an edit proposal in the portal."),
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["at", "limit"],
+            "properties": {
+                "at": {"type": ["string", "null"], "description": "ISO 8601 instant; null for now."},
+                "limit": {"type": ["integer", "null"], "description": "Candidates to return, 1 to 20 (10 when null)."},
             },
         },
     },
@@ -286,14 +311,30 @@ class Toolbox:
     def folder(self):
         return Path(self.ontology) if self.ontology else validate.ROOT
 
-    def attack_paths(self, entity_ids, at=None):
-        """The attack paths through the entities, compact for the agent (at most 10, with the total)."""
+    def attack_paths(self, entity_ids, at=None, crown_jewel=None):
+        """The attack paths through the entities (or the top ones), compact for the agent (at most 10, with the total)."""
         from context import attack_paths as paths
-        if not isinstance(entity_ids, list) or not entity_ids or len(entity_ids) > 50:
-            raise ToolError("entity_ids must be a list of 1 to 50 IDs")
+        if entity_ids is not None and (not isinstance(entity_ids, list) or not entity_ids or len(entity_ids) > 50):
+            raise ToolError("entity_ids must be a list of 1 to 50 IDs, or null for the top paths")
+        if crown_jewel is not None and not isinstance(crown_jewel, str):
+            raise ToolError("crown_jewel must be the ID of a declaration, or null")
         r = paths.attack_paths(self.graph, self.facts, at, self.proposal, ontology=self.ontology,
-                               base_ontology=self.ontology, through=entity_ids, limit=10)
+                               base_ontology=self.ontology, crown_jewel=crown_jewel, through=entity_ids, limit=10)
+        if crown_jewel is not None and crown_jewel not in {j["id"] for j in r["crown_jewels"]}:
+            raise ToolError(f"no crown jewel {crown_jewel}; declared: {', '.join(sorted(j['id'] for j in r['crown_jewels']))}")
         return {"total": r["total"], "omitted": r["omitted"], "paths": [compact_path(p) for p in r["paths"]]}
+
+    def crown_jewel_suggestions(self, at=None, limit=None):
+        """The crown jewel candidates with their signals (at most 20, with the total), without the draft."""
+        from context import crown_jewel_suggestions as suggestions
+        limit = 10 if limit is None else limit
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 20:
+            raise ToolError("limit must be an integer from 1 to 20, or null")
+        try:
+            return suggestions.suggest(self.graph, self.facts, at=at, limit=limit, proposal=self.proposal,
+                                       ontology=self.ontology)
+        except ValueError as error:
+            raise ToolError(str(error)) from error
 
     def run_cypher(self, query):
         """A read-only Cypher query: rows, the graph of the result and, when cut, the total."""
