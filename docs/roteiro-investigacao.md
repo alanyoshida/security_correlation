@@ -136,6 +136,12 @@ Um **fluxo** é um registro de conversa de rede (como os do VPC Flow Logs): de q
 
 No grafo, a carga resume os fluxos em arestas `CONNECTS_TO`: uma por origem, destino, porta e protocolo, válida do primeiro ao último fluxo. Um destino fora das redes conhecidas vira um nó `ExternalEndpoint` (`external:<ip>`).
 
+### Evento de segurança
+
+Um **evento** é o registro de algo que aconteceu: um processo que rodou num container, uma conexão, um login, um acesso a um recurso. Os eventos ficam na terceira base da ontologia, `events`, que é o Google SecOps: o portal os consulta na hora e não os copia para o Elasticsearch nem para o grafo. A seção `activity` de cada padrão diz o que procurar neles.
+
+Enquanto o acesso ao SecOps não tem o aval da segurança, a fonte é sintética (`EVENTS_SOURCE=synthetic`): os eventos do cenário, no formato UDM do SecOps, em `data/synthetic/events.json`. Com `EVENTS_SOURCE=secops`, a ferramenta responde que a fonte não está configurada.
+
 ### Exposição e pote de ouro
 
 - **Exposição** é por onde a internet chega a um recurso. O grafo tem um único nó `internet`, e a aresta `EXPOSES` sai dele até uma porta de entrada (`EntryPoint`: load balancer, ingress, API gateway) ou direto até um recurso com IP público ou um bucket aberto. A aresta guarda a porta, o protocolo, a regra que abre a exposição e o período, como o `HAS_ADDRESS`. A porta de entrada leva ao recurso por `ROUTES_TO`.
@@ -313,6 +319,8 @@ Precisa da chave da API (`ANTHROPIC_API_KEY`). Cada execução leva até 3 minut
 - **Os caminhos de ataque pela entidade do alerta**, calculados pelo portal: no cenário, os três que passam pelo `api-checkout`, com a prioridade 80 até o `db-pagamentos` no topo e o caminho lateral pelo `api-antifraude` (24), marcado **lateral**. Os do bastion não entram, porque não passam pelo alerta. O passo 8 explica os caminhos.
 - **Abrir para salvar como caso** leva à Travessia com o padrão escolhido; o caso é salvo lá, no passo 9. A triagem sozinha não cria caso.
 
+- **O que aconteceu**, pelos eventos da janela do alerta (de 2 horas antes a 30 minutos depois), guiados pela seção `activity` do padrão: o processo `curl` que chamou `203.0.113.50` no `api-checkout` às 03:04:30 (`EVT-SYNT-0001`) e a conexão às 03:05 (`EVT-SYNT-0002`). Os eventos citados também ficam em verde quando a ferramenta os devolveu. Os eventos do `api-checkout` de dois dias antes, do `api-antifraude` e do `api-checkout` de desenvolvimento (mesmo nome, outra conta) não devem aparecer.
+
 Rode também sem a rede: o agente deve dizer que o IP é ambíguo, listar os dois candidatos e pedir a rede, sem escolher.
 
 **A triagem de uma credencial.** O campo **Tipo** é uma lista com os tipos que têm padrão de triagem, agrupados pelo padrão: o endereço (`TRIAGEM-IP`), o recurso (`TRIAGEM-RECURSO`), a identidade (`TRIAGEM-IDENTIDADE`), a credencial (`TRIAGEM-CREDENCIAL`) e a imagem (`TRIAGEM-IMAGEM`). Escolher um tipo preenche um exemplo do cenário. Escolha **Credential**: o observável vira a chave `AKIASYNTEXEMPLO00001` e a rede fica vazia. Escreva "a chave foi usada de um endereço que nunca a usou" e rode. Confira:
@@ -321,7 +329,8 @@ Rode também sem a rede: o agente deve dizer que o IP é ambíguo, listar os doi
 - o contexto diz que a chave autentica como a pessoa `ana.exemplo`, na conta `pagamentos-prod`, e que ela lê o `comprovantes-pagamentos`, com o achado `ACH-SYNT-00006` do bucket;
 - as lacunas de dados trazem o salto `resource`: nenhum recurso usa a identidade de uma pessoa, o que é o esperado;
 - nenhum caminho de ataque passa pela chave nem pela pessoa;
-- a hipótese principal é `T1078.004` (conta de cloud válida), com esse padrão como próximo passo.
+- a hipótese principal é `T1078.004` (conta de cloud válida), com esse padrão como próximo passo;
+- os eventos da pessoa na janela: um login do endereço de costume (`EVT-SYNT-0003`), um login de `192.0.2.77`, que ela nunca tinha usado (`EVT-SYNT-0004`), e a leitura do `comprovantes-pagamentos` logo depois (`EVT-SYNT-0005`).
 
 Escolha também **WorkloadIdentity** (a `api-checkout-role`, com o escopo `pagamentos-prod`) e **Image** (o digest da imagem do `api-checkout` na tag 1.8.2). Na triagem da role, os caminhos de ataque passam pela própria role, com o de prioridade 80 no topo. Na da imagem, aparecem o `api-checkout` de produção, o repositório com o `ACH-SYNT-00001` e o alcance da role. Pelo nome, a role existe em duas contas e a imagem em duas tags: sem o escopo, ou com o nome no lugar do digest, o agente deve listar os candidatos e pedir para escolher.
 
