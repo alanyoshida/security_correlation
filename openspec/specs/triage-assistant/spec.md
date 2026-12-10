@@ -32,7 +32,7 @@ Sem a chave da API, a triagem aparece desligada, com o motivo, como o agente de 
 - **THEN** a lista de tipos traz o endereço, o recurso, a identidade, a credencial e a imagem, cada um com o padrão que vai usar
 
 ### Requirement: Padrão e ferramentas da triagem
-O agente da triagem MUST usar só as ferramentas somente leitura de investigação: listar padrões, resolver o observável, percorrer um padrão e buscar fatos. Ele MUST começar pelo padrão de triagem do tipo do observável e depois pode percorrer outros. Os padrões são `TRIAGEM-IP`, `TRIAGEM-RECURSO`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` e `TRIAGEM-IMAGEM`.
+O agente da triagem MUST usar só as ferramentas somente leitura de investigação: listar padrões, resolver o observável, percorrer um padrão, buscar fatos e buscar eventos. Ele MUST começar pelo padrão de triagem do tipo do observável e depois pode percorrer outros. Os padrões são `TRIAGEM-IP`, `TRIAGEM-RECURSO`, `TRIAGEM-IDENTIDADE`, `TRIAGEM-CREDENCIAL` e `TRIAGEM-IMAGEM`.
 
 Um subtipo usa o padrão do tipo acima mais próximo.
 
@@ -47,6 +47,10 @@ Um subtipo usa o padrão do tipo acima mais próximo.
 #### Scenario: Observável sem padrão de triagem
 - **WHEN** o observável é de um tipo que não tem padrão de triagem
 - **THEN** a triagem é recusada antes de chamar o modelo, com uma mensagem que diz qual tipo não tem padrão
+
+#### Scenario: Atividade guiada pelo padrão
+- **WHEN** a triagem roda para o IP do cenário, no horário e na rede do alerta, e o padrão traz a seção `activity`
+- **THEN** a triagem busca os eventos do recurso na janela do alerta, e o relatório cita o processo que chamou o destino de C2 pelo ID do evento
 
 ### Requirement: Relatório de triagem com estrutura fixa
 A triagem SHALL terminar com um relatório estruturado:

@@ -67,6 +67,9 @@ def _cached(folder, _signature):
         "- **Facts (Elasticsearch)**: high-volume documents (findings, incidents, risks, flows), one index per fact "
         "root. A fact points at its graph entity with `context.target.id` (= the entity's `id`); `context.type`, "
         "`context.state` and `context.id` are keywords. Use the fact relationships below to know which index.",
+        "- **Events (security events source)**: processes, connections, logins and resource accesses, read live "
+        "and never copied, only with the tool `search_events` (entity IDs already found, a window of at most 7 "
+        "days). The `activity` section of a pattern says what to look for in them.",
         "",
         "## Types",
     ]

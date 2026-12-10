@@ -27,7 +27,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R6 | Integração contínua (CI) | concluído | M | [ci](../openspec/changes/archive/2026-12-01-ci/proposal.md) |
 | R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
 | R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/archive/2026-12-01-network-flows/proposal.md) |
-| R9 | Eventos do SecOps na investigação | ideia | G | `secops-events` |
+| R9 | Eventos do SecOps na investigação | fase 1 concluída; fase 2 depende do aval da segurança | G | [secops-events](../openspec/changes/archive/2026-12-09-secops-events/proposal.md) (fase 1 de 2) |
 | R10 | Padrões de triagem para outros observáveis | concluído | M | [more-triage-patterns](../openspec/changes/archive/2026-12-01-more-triage-patterns/proposal.md) |
 | R11 | Sugestão de potes de ouro | concluído | M | [crown-jewel-suggestions](../openspec/changes/archive/2026-12-09-crown-jewel-suggestions/proposal.md) |
 | R12 | Novas capacidades no servidor MCP | concluído | M | [mcp-triage-and-paths](../openspec/changes/archive/2026-12-09-mcp-triage-and-paths/proposal.md) |
@@ -177,7 +177,7 @@ Isso é arrumação, não precisa de change.
 **De onde veio:** a lacuna de modelo que o agente apontou na triagem; fora do escopo do R1.
 
 ### R9. Eventos do SecOps na investigação
-**Estado:** ideia · **Change sugerida:** `secops-events` · **Tamanho:** G
+**Estado:** fase 1 concluída em 2026-12-09, com eventos sintéticos ([secops-events](../openspec/changes/archive/2026-12-09-secops-events/proposal.md)); fase 2 (a consulta real ao SecOps, a ferramenta no MCP e o mapa de cobertura) depende do aval da segurança · **Change:** `secops-events`, em fases · **Tamanho:** G
 
 **O problema:** a seção `activity` dos padrões (o que procurar nos eventos) é só texto, e o agente não consulta eventos. A triagem responde "quem é e o que alcança", mas não "o que aconteceu".
 

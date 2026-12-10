@@ -250,6 +250,12 @@ O agente usa o Claude pela API da Anthropic, com `claude-opus-5-5` como modelo p
 - **Registro.** A transcrição completa e o uso de tokens ficam no índice `portal-tests`.
 - **Recusa do modelo.** Com os modelos que aceitam, a chamada pede o fallback do servidor para recusas (`fallbacks: "default"`).
 
+**Eventos de segurança.** O agente de investigação e a triagem têm a ferramenta `search_events`. Ela lê os eventos (processos, conexões, logins, acessos) das entidades já encontradas, numa janela de até 7 dias e com até 50 eventos, sempre com o total. A fonte vem de `EVENTS_SOURCE`:
+- `synthetic`, o padrão quando `data/synthetic/events.json` existe;
+- `secops`, que nesta fase recusa com "fonte de eventos não configurada".
+
+O modelo não escreve a consulta da fonte: a ferramenta traduz cada entidade para os campos do evento pelo tipo. No agente de investigação, a busca de eventos pede um plano com a base `events`. A ferramenta não está no servidor MCP.
+
 **Atenção:** rodar o agente envia à API da Anthropic o resultado das ferramentas, ou seja, IDs, nomes e achados do grafo e do Elasticsearch. No spike os dados são sintéticos. **Com dados reais, isso só pode ser ligado depois do aval de segurança.**
 
 ### Execução real no cenário do IP

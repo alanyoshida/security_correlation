@@ -116,8 +116,37 @@ AUTHOR_SPECS = [
         },
     },
 ]
-# Tools of the attack paths: the triage assistant of the portal and the MCP server (read only).
+# Tools of the attack paths: the triage assistant of the portal and the MCP server (read only). search_events
+# serves the triage and the investigation agent, not the MCP server (openspec/changes/secops-events).
 TRIAGE_SPECS = [
+    {
+        "name": "search_events",
+        "description": ("Searches the security events (the events store: processes, connections, logins, resource "
+                        "accesses), live in the events source, never copied. Give IDs of identities, credentials, "
+                        "addresses or resources that the tools already returned in this conversation, and a window "
+                        "of at most 7 days; an event comes back when one of them is the principal (who acted) or "
+                        "the target. Returns the events in time order, each with id, type, time, principal, target "
+                        "and a one-line summary, with 'total' (all matching events), 'returned' and 'omitted', and "
+                        "the source (synthetic or secops). The activity section of the pattern says what to look "
+                        "for. Cite the events by their IDs. If the source is not configured, the error says so: "
+                        "report the events as unavailable data, not as a missing model."),
+        "input_schema": {
+            "type": "object", "additionalProperties": False,
+            "required": ["entity_ids", "start", "end", "event_types", "size"],
+            "properties": {
+                "entity_ids": {"type": "array", "items": {"type": "string"},
+                               "description": ("1 to 10 IDs seen in this conversation (identity, credential, "
+                                               "address, resource).")},
+                "start": {"type": "string", "description": "Start of the window, ISO 8601, such as 2026-11-20T01:00:00Z."},
+                "end": {"type": "string", "description": "End of the window, ISO 8601; at most 7 days after start."},
+                "event_types": {"type": ["array", "null"], "items": {"type": "string", "enum": [
+                    "PROCESS_LAUNCH", "NETWORK_CONNECTION", "NETWORK_HTTP", "FILE_CREATION", "USER_LOGIN",
+                    "USER_LOGOUT", "USER_RESOURCE_ACCESS", "USER_CHANGE_PERMISSIONS", "RESOURCE_CREATION",
+                    "RESOURCE_DELETION"]}, "description": "Event types to keep, or null for all."},
+                "size": {"type": "integer", "description": "Events to return, 1 to 50."},
+            },
+        },
+    },
     {
         "name": "attack_paths",
         "description": ("Returns the attack paths from the internet to the crown jewels (what the organization most "
@@ -306,7 +335,11 @@ class Toolbox:
 
     def run(self, name, args):
         check_arguments(name, args, ALL_NAMES)
-        return fit(getattr(self, name)(**args))
+        out = fit(getattr(self, name)(**args))
+        if name != "show_graph":  # show_graph echoes the IDs it refused: they prove nothing
+            from context.evidence import returned_values
+            self.seen.update(returned_values([{"output": json.dumps(out, default=str), "is_error": False}]))
+        return out
 
     def folder(self):
         return Path(self.ontology) if self.ontology else validate.ROOT
@@ -370,6 +403,31 @@ class Toolbox:
                           "edges": [{k: e.get(k) for k in ("relationship", "from", "to", "source", "since", "until",
                                                            "load_state") if e.get(k) is not None}
                                     for e in graph["edges"].values()]}}
+
+    def search_events(self, entity_ids, start, end, event_types=None, size=20):
+        """The security events of entities seen in the session, in a window (openspec/changes/secops-events)."""
+        from context import events
+        if not isinstance(entity_ids, list) or not entity_ids or len(entity_ids) > 10:
+            raise ToolError("entity_ids must be a list of 1 to 10 IDs")
+        if not isinstance(size, int) or isinstance(size, bool) or not 1 <= size <= events.MAX_SIZE:
+            raise ToolError(f"size must be from 1 to {events.MAX_SIZE}")
+        unknown = sorted(set(event_types or ()) - set(events.EVENT_TYPES))
+        if unknown:
+            raise ToolError(f"unknown event type(s): {', '.join(unknown)}")
+        wanted = list(dict.fromkeys(entity_ids))
+        refused = [i for i in wanted if i not in self.seen]
+        if refused:
+            raise ToolError(f"IDs not returned by any tool in this conversation: {', '.join(refused)}")
+        try:
+            events.check_window(start, end)
+            selectors = events.selectors(self.graph, self.model, wanted)
+            source = events.source()
+            r = source.search(selectors, start, end, event_types or None, size)
+        except (events.EventsError, events.EventsUnavailable) as error:
+            raise ToolError(str(error)) from error
+        self.seen.update(e["id"] for e in r["events"])
+        return {"source": source.name, "total": r["total"], "returned": len(r["events"]),
+                "omitted": max(0, r["total"] - len(r["events"])), "events": r["events"]}
 
     def search_facts_query(self, index, query=None, aggs=None, size=10):
         """A search in a fact index with the closed subset of context/facts_query.py."""

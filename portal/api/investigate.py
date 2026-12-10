@@ -41,11 +41,11 @@ OLD_RESULT_BYTES = 20_000
 NO_ANSWER = "(no answer: the person asked something else instead)"
 FACTS_PER_TYPE = 50
 TOOL_NAMES = ("list_patterns", "describe_ontology", "resolve_observable", "traverse", "search_facts", "attack_paths",
-              "run_cypher", "search_facts_query", "show_graph")
-NOT_STRICT = {"search_facts_query"}
+              "run_cypher", "search_facts_query", "search_events", "show_graph")
+NOT_STRICT = {"search_facts_query", "search_events"}
 # Their responses echo what the model asked for (show_graph lists the refused IDs): they prove nothing.
 UNSEEN = {"show_graph", "ask_user", "answer", "delegate_triage", "delegate_pattern", "delegate_query", "declare_plan"}
-NEEDS_PLAN = {"run_cypher", "search_facts_query"}
+NEEDS_PLAN = {"run_cypher", "search_facts_query", "search_events"}
 # Budget of one message, specialists included (openspec/changes/investigation-delegation, D5).
 MESSAGE_SECONDS = 360
 DELEGATION_SECONDS = 150
@@ -151,9 +151,9 @@ DELEGATES = {t["name"]: t for t in (DELEGATE_TRIAGE, DELEGATE_PATTERN, DELEGATE_
 DECLARE_PLAN = {
     "name": "declare_plan",
     "description": ("Declares, before querying, how you will answer: the ontology types and relationships the question "
-                    "involves, the store of each (graph or facts) and the way you will take. Every name is checked "
-                    "against the ontology; an unknown one is refused with the closest name. run_cypher and "
-                    "search_facts_query run only after a plan is accepted in this message. Declare a new plan if "
+                    "involves, the store of each (graph, facts or events) and the way you will take. Every name is "
+                    "checked against the ontology; an unknown one is refused with the closest name. run_cypher, "
+                    "search_facts_query and search_events run only after a plan is accepted in this message. Declare a new plan if "
                     "the way changes."),
     "strict": True,
     "input_schema": {
@@ -163,7 +163,7 @@ DECLARE_PLAN = {
             "types": {"type": "array", "items": {"type": "string"}, "description": "Ontology types involved."},
             "relationships": {"type": "array", "items": {"type": "string"},
                               "description": "Ontology relationships involved (graph edges or fact relationships)."},
-            "stores": {"type": "array", "items": {"type": "string", "enum": ["graph", "facts"]}},
+            "stores": {"type": "array", "items": {"type": "string", "enum": ["graph", "facts", "events"]}},
             "approach": {"type": "string", "enum": ["pattern", "traversal", "cypher", "search", "delegate", "combination"]},
             "reason": {"type": "string", "description": "Why this way, in one or two sentences."},
         },
@@ -206,16 +206,21 @@ about the data; answer each one as fully as the data allows.
 The data: a graph in Neo4j (resources, identities, scopes, business units, owners, images, repositories,
 network addresses, exposure to the internet, crown jewels, CONNECTS_TO connections summarising network flows)
 and facts in Elasticsearch (findings, incidents, risks, network flows) linked to graph entities by
-context.target.id. Every tool uses the session's instant and proposal.
+context.target.id. Security events (processes, connections, logins, resource accesses) stay in the events
+source and are read live with search_events, for entities you already found and a window around the instant.
+Every tool uses the session's instant and proposal.
 
 How to work:
 1. Start from the ontology guide below: it says which types and relationships exist, in which store each
    one lives (graph or facts) and how to query it. Its names are the only valid ones.
-2. Before any run_cypher or search_facts_query, call declare_plan: the types and relationships the
+2. Before any run_cypher, search_facts_query or search_events, call declare_plan: the types and relationships the
    question involves, the store of each and the way you will take. The plan is checked against the
    ontology; queries are refused until a plan is accepted in this message.
 3. Prefer a pattern (traverse, then search_facts) or attack_paths when one fits; otherwise run_cypher
    (read only) and search_facts_query. If a query fails, read the error and fix it.
+   To say what happened (not only who it is and what it reaches), use search_events on the resources,
+   identities, credentials or addresses found, in a window around the instant; the activity section of a
+   pattern says what to look for. Cite the events by their IDs.
 4. Call show_graph with the entities and facts that answer the question (not everything you explored).
 5. When the choice between candidates changes the answer, or a datum is missing, call ask_user. Never
    pick one candidate silently.

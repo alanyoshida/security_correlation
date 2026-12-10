@@ -425,7 +425,7 @@ sources:
       reason: support
       support: 0
   vpc_flow:
-    adapter: false
+    adapter: true
     fields:
     - field: action
       class: low_cardinality
@@ -437,12 +437,9 @@ sources:
       distinct: 6
       shape: number
     - field: dst_ip
-      class: weak
+      class: already_mapped
       distinct: 4
       shape: ipv4
-      type: ExternalEndpoint
-      rate: 0.5
-      unique_rate: 0.5
     - field: dst_port
       class: low_cardinality
       distinct: 2
@@ -467,10 +464,9 @@ sources:
       shape: text
       reason: 1 distinct values in 6 documents
     - field: src_ip
-      class: low_cardinality
+      class: already_mapped
       distinct: 1
       shape: ipv4
-      reason: 1 distinct values in 6 documents
     - field: src_port
       class: no_match
       distinct: 6

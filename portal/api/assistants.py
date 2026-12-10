@@ -53,7 +53,8 @@ REPORT_TRIAGE = {
         "properties": {
             "context": {"type": "string",
                         "description": "Markdown: what the resource is, where it runs, who owns it, what it reaches, "
-                                       "and the related findings, risks and incidents, with their IDs."},
+                                       "the related findings, risks and incidents, and what the security events "
+                                       "show in the alert window, with their IDs."},
             "hypotheses": {
                 "type": "array",
                 "items": {
@@ -109,7 +110,10 @@ Investigate with the tools: resolve the observable, run the triage pattern named
 first (traverse, then search_facts), and only then other patterns if they help. Call
 attack_paths with the alert's entity, resource and identity to say whether the alert is on a path
 from the internet to a crown jewel (what the organization most needs to protect). Then call
-report_triage once with:
+search_events with the resource, identity, credential or address found, from 2 hours before the alert
+time to 30 minutes after it, guided by the activity section of the pattern (what to look for): what
+happened, not only who it is. If the events source is not configured, say so in the gaps (data). Then
+call report_triage once with:
 - the context of the alert's entity (a resource, an address, an identity, a credential or an image);
 - hypotheses of technique (ATT&CK ID when one fits, otherwise null with a label), each with the IDs
   that support it, a confidence and the next existing pattern to run (null when none fits);
@@ -137,7 +141,7 @@ def tools_for(*names, finish):
     return [{**spec(n), "strict": True} for n in names] + [finish]
 
 
-TRIAGE_TOOLS = tools_for(*INVESTIGATION, "attack_paths", finish=REPORT_TRIAGE)
+TRIAGE_TOOLS = tools_for(*INVESTIGATION, "attack_paths", "search_events", finish=REPORT_TRIAGE)
 PATTERN_TOOLS = tools_for(*INVESTIGATION, "describe_ontology", "check_pattern", finish=SUBMIT_PATTERN)
 
 

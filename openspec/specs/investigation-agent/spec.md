@@ -24,24 +24,15 @@ Quem tem o papel leitor SHALL poder ler as sessões. Sem a chave da API, a tela 
 - **THEN** ela vê as mensagens, as respostas e os grafos, mas não consegue mandar mensagem
 
 ### Requirement: Ferramentas somente leitura
-O agente SHALL ter só ferramentas que não escrevem:
-- listar padrões;
-- descrever a ontologia;
-- resolver o observável;
-- percorrer um padrão;
-- buscar fatos;
-- caminhos de ataque;
-- Cypher só de leitura;
-- busca no Elasticsearch só de leitura;
-- mostrar o grafo do resultado;
-- perguntar ao usuário;
-- a entrega final.
-
-Nenhuma ferramenta MUST alterar o grafo, os índices, as propostas, os casos ou a ontologia. As ferramentas novas MUST NOT aparecer no servidor MCP nesta mudança.
+O agente SHALL ter só ferramentas que não escrevem: listar padrões, descrever a ontologia, resolver o observável, percorrer um padrão, buscar fatos, caminhos de ataque, Cypher e Elasticsearch só de leitura, busca de eventos, o grafo do resultado, a pergunta ao usuário e a entrega final. Nenhuma ferramenta MUST alterar o grafo, os índices, as propostas, os casos ou a ontologia. A busca de eventos MUST NOT estar no servidor MCP nesta fase.
 
 #### Scenario: Nada muda
 - **WHEN** uma sessão com várias perguntas termina
 - **THEN** o grafo, os índices de fatos e as pastas de propostas, casos e ontologia ficam iguais
+
+#### Scenario: O que aconteceu no recurso
+- **WHEN** a pessoa pergunta ao agente o que o `api-checkout` fez perto do horário do alerta
+- **THEN** o agente declara um plano com a base `events`, chama `search_events` na janela, e a resposta cita os eventos pelos IDs, que a conferência aceita como vistos
 
 ### Requirement: Cypher só de leitura
 A ferramenta de Cypher SHALL rodar numa sessão de leitura, com as mesmas recusas da tela Cypher (procedimentos fora da lista, `LOAD CSV`, comandos de administração), o mesmo tempo limite, no máximo 200 linhas e resposta limitada em bytes. Quando cortar, ela MUST informar o total de linhas da consulta, ou "mais de N" se a contagem não couber no tempo limite. Uma consulta recusada ou com erro MUST voltar ao agente como erro, com a mensagem, para ele corrigir.
@@ -179,7 +170,7 @@ O guia também SHALL listar os padrões e os potes de ouro declarados.
 - **THEN** o guia da sessão traz o tipo novo, e o de uma sessão sem a proposta não traz
 
 ### Requirement: Plano conferido antes das consultas
-Antes de rodar Cypher ou uma busca nos fatos numa mensagem, o agente de investigação MUST declarar um plano: os tipos e as relações envolvidos, a base de cada um e o caminho escolhido. Cada tipo e cada relação do plano MUST existir na ontologia em uso; um nome desconhecido é recusado, com a sugestão do mais próximo. O plano aceito SHALL aparecer na resposta.
+Antes de rodar Cypher, uma busca nos fatos ou uma busca de eventos numa mensagem, o agente de investigação MUST declarar um plano: os tipos e as relações envolvidos, a base de cada um (grafo, fatos ou eventos) e o caminho escolhido. Cada tipo e cada relação do plano MUST existir na ontologia em uso; um nome desconhecido é recusado, com a sugestão do mais próximo. O plano aceito SHALL aparecer na resposta.
 
 #### Scenario: Consulta sem plano
 - **WHEN** o agente chama `run_cypher` sem ter declarado um plano na mensagem
