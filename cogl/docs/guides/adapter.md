@@ -78,9 +78,46 @@ Um valor que casa com nenhuma entidade, ou com mais de uma, não resolve e vai p
 - **Sem o campo no documento:** nada muda.
 - **Validação:** o validador recusa uma normalização ou chave fora das listas acima, e um `scope` num tipo que não pode estar `LOCATED_IN` um escopo.
 
-**[`fact`](../reference/adapter.md#fact).** Opcional: o fato que cada documento vira. [`type`](../reference/adapter.md#type) é um tipo de fatos da ontologia; [`id`](../reference/adapter.md#id), o campo bruto com o ID do fato na fonte; [`target`](../reference/adapter.md#target), a entidade (ou lista de entidades, em ordem de preferência) de que o fato trata: o primeiro nome que resolver vai para `context.target`. [`actor`](../reference/adapter.md#actor), opcional, é a entidade que agiu, como a identidade de um acesso, e vai para `context.actor`; um ator sem correspondência entra nas pendências como um alvo. [`fields`](../reference/adapter.md#fields) copia campos brutos para o documento do fato, cada um direto (`title: vulnerability.title`) ou com um mapa de valores ([`field`](../reference/adapter.md#field) e [`values`](../reference/adapter.md#values)); um valor bruto fora do mapa passa como está. [`fixed`](../reference/adapter.md#fixed) grava o mesmo valor em todos os fatos da fonte. A carga acrescenta `context.id`, `context.type` e `context.source`.
+**[`address`](../reference/adapter.md#address).** Serve quando o valor do campo é um IP. Um IP só identifica um recurso numa rede e num instante, e por isso não cabe numa normalização. A entidade declara `address` no lugar de `normalization`, nunca os dois. O bloco traz dois campos do documento: [`network`](../reference/adapter.md#network), com a rede, e [`at`](../reference/adapter.md#at), com o instante.
+
+```text
+entities:
+  source:
+    field: src_ip
+    type: Resource
+    address: {network: network, at: start}
+  destination:
+    field: dst_ip
+    type: Resource
+    address: {network: network, at: start, external: ExternalEndpoint}
+```
+
+- **Resolução:** a entidade é o recurso que tinha o endereço `<rede>/<ip>` no instante do documento, pela aresta `HAS_ADDRESS` em vigor (`since` até o instante e `until` vazio ou depois). Um IP reatribuído nunca herda os documentos do dono anterior.
+- **Sem dono no instante:** fica pendente com o motivo `no_holder`, quando o endereço é conhecido no grafo ou é interno, e com `unmatched` nos outros casos. São internos os endereços privados, de loopback, de link local e de NAT de operadora; os blocos de documentação, como `203.0.113.0/24`, não são.
+- **[`external`](../reference/adapter.md#external), opcional:** um IP de fora, que nenhum recurso conhecido tem, vira um nó desse tipo, com o ID `external:<ip>`. O nó fica no grafo só enquanto alguma aresta chega a ele.
+- **Validação:** o tipo da entidade precisa ser origem de `HAS_ADDRESS`, o tipo de `external` precisa ficar no grafo, e `address` não aceita `scope`, porque a rede já separa os donos.
+
+Uma fonte de fluxos de rede usa os dois lados assim (o adaptador `vpc_flow`). Um log de firewall ou de balanceador com IP de origem faria o mesmo, só com outros nomes de campo.
+
+**[`fact`](../reference/adapter.md#fact).** Opcional: o fato que cada documento vira. [`type`](../reference/adapter.md#type) é um tipo de fatos da ontologia; [`id`](../reference/adapter.md#id), o campo bruto com o ID do fato na fonte; [`target`](../reference/adapter.md#target), a entidade (ou lista de entidades, em ordem de preferência) de que o fato trata: o primeiro nome que resolver vai para `context.target`. [`actor`](../reference/adapter.md#actor), opcional, é a entidade que agiu, como a identidade de um acesso, e vai para `context.actor`; um ator sem correspondência entra nas pendências como um alvo. [`fields`](../reference/adapter.md#fields) copia campos brutos para o documento do fato, cada um direto (`title: vulnerability.title`) ou com um mapa de valores ([`field`](../reference/adapter.md#field) e [`values`](../reference/adapter.md#values)); um valor bruto fora do mapa passa como está. [`fixed`](../reference/adapter.md#fixed) grava o mesmo valor em todos os fatos da fonte. A carga acrescenta `context.id`, `context.type` e `context.source`. [`links`](../reference/adapter.md#links) grava uma entidade resolvida num campo do fato, com o ID e o tipo, como o destino de um fluxo (`links: {destination: destination}`). [`title`](../reference/adapter.md#title) monta o título com campos brutos entre chaves, como `"{src_ip} → {dst_ip}:{dst_port}/{protocol}"`; um campo ausente vira texto vazio.
 
 **[`relationships`](../reference/adapter.md#relationships).** Cada regra liga duas entidades do mesmo documento por uma relação do grafo: [`id`](../reference/adapter.md#id) é o nome da regra, único no arquivo; [`from`](../reference/adapter.md#from) e [`to`](../reference/adapter.md#to) são nomes locais; [`relationship`](../reference/adapter.md#relationship) é uma relação da ontologia que aceita aqueles tipos e que não é de fatos. [`since`](../reference/adapter.md#since) é o campo bruto com o início da validade; com `null`, vale o `@timestamp` do documento. A aresta guarda `source`, `since`, a regra e a versão da ontologia. A lista pode ser vazia (`relationships: []`), mas é obrigatória. Um adaptador com `actor` é um log de eventos, e a lista dele fica vazia: o par ator e alvo de cada evento já está no fato, e uma aresta por evento faria o grafo crescer com o volume do log em vez do número de entidades. O validador recusa um log de eventos com relações.
+
+**[`summary`](../reference/adapter.md#summary).** Opcional numa regra: em vez de uma aresta por documento, a regra cria uma por grupo de origem, destino e valores de [`by`](../reference/adapter.md#by). A aresta guarda o menor `since`, o maior valor do campo de [`until`](../reference/adapter.md#until), a contagem de documentos no nome de [`count`](../reference/adapter.md#count) e as somas de [`sum`](../reference/adapter.md#sum). Os valores de `by` ficam como texto. É o que resume os fluxos de rede em uma `CONNECTS_TO` por porta e protocolo:
+
+```text
+relationships:
+  - id: flow_connection
+    from: source
+    relationship: CONNECTS_TO
+    to: destination
+    since: start
+    summary:
+      until: end
+      by: {port: dst_port, protocol: protocol}
+      count: flows
+      sum: {bytes: bytes}
+```
 
 **[`proposal`](../reference/adapter.md#proposal).** A proposta da descoberta que acrescentou a entidade ou a regra, ou `null` para o que foi escrito à mão.
 

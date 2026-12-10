@@ -132,7 +132,7 @@ O ciclo de uma proposta:
 
 ### Fluxo de rede
 
-Um **fluxo** é um registro de conversa de rede (como os do VPC Flow Logs): de qual endereço e porta, para qual, com qual protocolo, quantos bytes e quando. O registro só traz endereços. A carga descobre o recurso que tinha o endereço de origem **naquele instante**, com o mesmo raciocínio da travessia, e guarda o fluxo como fato no Elasticsearch.
+Um **fluxo** é um registro de conversa de rede (como os do VPC Flow Logs): de qual endereço e porta, para qual, com qual protocolo, quantos bytes e quando. O registro só traz endereços. A carga descobre o recurso que tinha o endereço de origem **naquele instante**, com o mesmo raciocínio da travessia, e guarda o fluxo como fato no Elasticsearch. Quem faz isso é o adaptador `vpc_flow`, declarado em `ontology/adapters/` como as outras fontes, com a resolução por endereço e instante da COGL.
 
 No grafo, a carga resume os fluxos em arestas `CONNECTS_TO`: uma por origem, destino, porta e protocolo, válida do primeiro ao último fluxo. Um destino fora das redes conhecidas vira um nó `ExternalEndpoint` (`external:<ip>`).
 

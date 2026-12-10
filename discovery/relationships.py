@@ -32,6 +32,8 @@ def source_entities(adapter, mappings):
     """[(local name, field, type, normalization, proposal)] in declaration order."""
     out = []
     for local, ent in ((adapter or {}).get("entities") or {}).items():
+        if not ent.get("normalization"):
+            continue  # resolved by address and instant: discovery does not measure it (adapter-time-resolution)
         out.append((local, ent["field"], ent["type"], ent["normalization"], None))
     for m in mappings:
         out.append((m["local_name"], m["field"], m["type"], {"value": m["value"], "key": m["key"]}, m["id"]))

@@ -41,7 +41,7 @@ $defs:
   entity:
     type: object
     additionalProperties: false
-    required: [field, type, normalization]
+    required: [field, type]
     properties:
       field:
         description: Raw field that holds the value, with dots for nesting.
@@ -50,7 +50,9 @@ $defs:
         description: Ontology type of the entity. Must be stored in the graph.
         type: string
       normalization:
-        description: How the raw value and the entity are turned into comparable keys.
+        description: >-
+          How the raw value and the entity are turned into comparable keys. Each entity declares normalization
+          or address.
         type: object
         additionalProperties: false
         required: [value, key]
@@ -79,6 +81,27 @@ $defs:
           key:
             description: Key of the scope it is compared with.
             type: string
+      address:
+        description: >-
+          The raw value is an IP address: the entity is the resource that held <network>/<ip> at the instant of
+          the document (HAS_ADDRESS in force), never who held it before or after. Used instead of
+          normalization. An address nobody held then is pending as no_holder (known or internal address) or
+          unmatched.
+        type: object
+        additionalProperties: false
+        required: [network, at]
+        properties:
+          network:
+            description: Raw field with the network of the address.
+            type: string
+          at:
+            description: Raw field with the instant the address is resolved at.
+            type: string
+          external:
+            description: >-
+              Graph type of the node created for an address outside the internal space that no known resource
+              holds (ID external:<ip>). The node stays in the graph only while some edge reaches it.
+            type: string
       proposal:
         description: Discovery proposal that added this entity, or null.
         type: [string, 'null']
@@ -100,6 +123,17 @@ $defs:
           - type: array
             minItems: 0
             items: {$ref: '#/$defs/local_name'}
+      links:
+        description: >-
+          Fields of the fact that receive an entity resolved in the document, with its ID and type
+          (field of the fact: local name). Nothing is written when the entity did not resolve.
+        type: object
+        additionalProperties: {$ref: '#/$defs/local_name'}
+      title:
+        description: >-
+          Title of the fact built from raw fields between braces, with dots for nesting, such as
+          "{src_ip} → {dst_ip}". A missing field becomes empty text.
+        type: string
       actor:
         description: >-
           Local name of the entity that acted (for example, the identity of an access), kept in context.actor
@@ -148,3 +182,26 @@ $defs:
       proposal:
         description: Discovery proposal that added this rule, or null.
         type: [string, 'null']
+      summary:
+        description: >-
+          One edge per group of origin, target and values of by, instead of one per document. The edge keeps
+          the earliest since, the latest until, the count of documents and the sums.
+        type: object
+        additionalProperties: false
+        required: [by, count]
+        properties:
+          by:
+            description: Properties of the edge that separate the groups (property name to raw field), kept as text.
+            type: object
+            minProperties: 1
+            additionalProperties: {type: string}
+          count:
+            description: Property of the edge with the number of documents of the group.
+            type: string
+          until:
+            description: Raw field whose latest value becomes the until of the edge.
+            type: string
+          sum:
+            description: Properties of the edge with the sum of a numeric raw field (property name to raw field).
+            type: object
+            additionalProperties: {type: string}

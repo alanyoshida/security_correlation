@@ -1,0 +1,60 @@
+source: vpc_flow
+index: raw-vpc_flow
+description: >-
+  Registros de fluxo de rede de uma VPC (origem, destino, porta, protocolo, bytes, início e fim). Cada registro
+  vira um fato NetworkFlow, e os fluxos de cada origem, destino, porta e protocolo viram uma aresta CONNECTS_TO
+  resumida. Um IP só identifica um recurso numa rede e num instante: a origem e o destino são resolvidos pelo
+  endereço no início do fluxo (openspec/changes/adapter-time-resolution).
+entities:
+  source:
+    field: src_ip
+    type: Resource
+    address:
+      network: network
+      at: start
+    proposal: null
+  destination:
+    # A destination outside the internal space that no known resource holds becomes an ExternalEndpoint.
+    field: dst_ip
+    type: Resource
+    address:
+      network: network
+      at: start
+      external: ExternalEndpoint
+    proposal: null
+fact:
+  type: NetworkFlow
+  id: flow_id
+  target: source
+  links:
+    destination: destination
+  title: '{src_ip} → {dst_ip}:{dst_port}/{protocol}'
+  fields:
+    '@timestamp': start
+    flow.network: network
+    flow.src_ip: src_ip
+    flow.src_port: src_port
+    flow.dst_ip: dst_ip
+    flow.dst_port: dst_port
+    flow.protocol: protocol
+    flow.bytes: bytes
+    flow.packets: packets
+    flow.start: start
+    flow.end: end
+    flow.action: action
+    context.synthetic: synthetic
+relationships:
+  - id: flow_connection
+    from: source
+    relationship: CONNECTS_TO
+    to: destination
+    since: start
+    summary:
+      until: end
+      by:
+        port: dst_port
+        protocol: protocol
+      count: flows
+      sum:
+        bytes: bytes
+    proposal: null

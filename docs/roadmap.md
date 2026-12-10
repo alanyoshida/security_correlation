@@ -35,7 +35,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R14 | Busca de entidade com índice de texto | concluído | P | [entity-search-index](../openspec/changes/archive/2026-12-09-entity-search-index/proposal.md) |
 | R15 | Servidor de linguagem com as gramáticas do projeto | concluído | M | [lsp-registered-grammars](../openspec/changes/archive/2026-12-09-lsp-registered-grammars/proposal.md) |
 | R17 | Movimento lateral nos caminhos de ataque | concluído | M | [lateral-movement](../openspec/changes/archive/2026-12-01-lateral-movement/proposal.md) |
-| R18 | Resolução por endereço e instante nos adaptadores da COGL | ideia | M | `adapter-time-resolution` |
+| R18 | Resolução por endereço e instante nos adaptadores da COGL | concluído | M | [adapter-time-resolution](../openspec/changes/archive/2026-12-09-adapter-time-resolution/proposal.md) |
 | R19 | Agentes guiados pela ontologia | concluído | M | [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) |
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
 | R21 | Padrões das técnicas cobertas do ATT&CK | concluído (dois lotes) | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md) |
@@ -253,13 +253,15 @@ As sugestões passam pela mesma revisão da edição.
 **De onde veio:** ficou fora do escopo do R8.
 
 ### R18. Resolução por endereço e instante nos adaptadores da COGL
-**Estado:** ideia · **Change sugerida:** `adapter-time-resolution` · **Tamanho:** M
+**Estado:** concluído em 2026-12-09 · **Change:** [adapter-time-resolution](../openspec/changes/archive/2026-12-09-adapter-time-resolution/proposal.md) · **Tamanho:** M
 
 **O problema:** os adaptadores da COGL resolvem a entidade de um documento por um campo e uma chave, sem tempo. Por isso os fluxos de rede do R8 entram por uma etapa própria (`context/flows.py`), e não por um adaptador declarado.
 
 **A ideia:** uma normalização ou chave do tipo "endereço nesta rede neste instante" na linguagem, para que uma fonte de fluxos ou de logs com IP seja só um adaptador.
 
 **De onde veio:** a decisão de design do R8.
+
+**Feito:** a COGL ganhou `address` na entidade, com `network`, `at` e `external`; `summary` na regra; e `links` e `title` no fato. Uma entidade com `address` resolve para o recurso que tinha o IP naquele instante. Um endereço interno sem dono fica pendente como `no_holder`. Os fluxos entram pelo adaptador `vpc_flow`, e `context/flows.py` saiu. A carga nova deu os mesmos fatos, nós externos e arestas `CONNECTS_TO` da carga anterior, e os fatos de fluxo agora também levam o dono e a BU do alvo. A descoberta ainda não propõe entidades por endereço.
 
 ### R19. Agentes guiados pela ontologia
 **Estado:** concluído em 2026-12-01 · **Change:** [ontology-grounded-agents](../openspec/changes/archive/2026-12-01-ontology-grounded-agents/proposal.md) · **Tamanho:** M

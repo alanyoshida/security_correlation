@@ -56,7 +56,7 @@ class Mistakes(unittest.TestCase):
         self.adapter["entities"]["machine"]["normalizaton"] = self.adapter["entities"]["machine"].pop("normalization")
         found = language.check_shape(self.adapter, "adapter")
         self.assertIn("adapter: entities.machine.normalizaton: unknown key; did you mean 'normalization'?", found)
-        self.assertIn("adapter: entities.machine.normalization: missing", found)
+        # normalization is optional in the grammar (an entity declares it or address): the validator asks for one
 
     def test_required_key_missing(self):
         del self.pattern["hops"][0]["relationship"]

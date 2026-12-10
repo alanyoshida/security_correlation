@@ -218,3 +218,43 @@ class Scope(unittest.TestCase):
         self.assertIsNone(target)
         self.assertEqual(pending, {"t:vm:out_of_scope": ["only-a (scope b)"]})
         self.assertEqual(self.run_on({"vm": "only-a", "project": "a"})[0], self.NODES[4]["id"])
+
+
+class Address(unittest.TestCase):
+    """Entities resolved by address and instant (openspec/changes/adapter-time-resolution)."""
+
+    def setUp(self):
+        from ontology import validate
+        self.model = validate.load_model()
+        self.index = EntityIndex([{"id": "vm", "type": "VirtualMachine"}, {"id": "u", "type": "HumanIdentity"}],
+                                 self.model, addresses=[("n/10.0.0.1", "vm", "2026-01-01T00:00:00Z", None),
+                                                        ("n/10.0.0.2", "u", "2026-01-01T00:00:00Z", None)])
+        self.ad = {"source": "firewall", "entities": {"host": {
+            "field": "ip", "type": "Resource", "address": {"network": "net", "at": "@timestamp"}}},
+            "fact": {"type": "Finding", "id": "id", "target": "host", "title": "{ip} em {rule.name}"},
+            "relationships": []}
+
+    def run_doc(self, **doc):
+        return adapt.apply(self.ad, [{"id": "e1", "net": "n", "@timestamp": "2026-02-01T00:00:00Z", **doc}],
+                           self.index, "0.1.0")
+
+    def test_holder_before_its_time_and_of_another_type(self):
+        facts, _, pending = self.run_doc(ip="10.0.0.1", **{"@timestamp": "2025-12-31T00:00:00Z"})
+        self.assertNotIn("target", facts[0]["context"])
+        self.assertEqual(pending, {"firewall:ip:no_holder": ["10.0.0.1"]})
+        facts, _, _ = self.run_doc(ip="10.0.0.1")
+        self.assertEqual(facts[0]["context"]["target"]["id"], "vm")
+        _, _, pending = self.run_doc(ip="10.0.0.2")  # held by an identity, not a Resource
+        self.assertEqual(pending, {"firewall:ip:no_holder": ["10.0.0.2"]})
+
+    def test_outside_address_without_external_is_unmatched(self):
+        facts, _, pending = self.run_doc(ip="203.0.113.9")
+        self.assertEqual((pending, self.index.external), ({"firewall:ip:unmatched": ["203.0.113.9"]}, {}))
+        _, _, pending = self.run_doc(ip="not-an-ip")
+        self.assertEqual(pending, {"firewall:ip:unmatched": ["not-an-ip"]})
+
+    def test_title_with_missing_field(self):
+        facts, _, _ = self.run_doc(ip="10.0.0.1", rule={"name": "allow-web"})
+        self.assertEqual(facts[0]["title"], "10.0.0.1 em allow-web")
+        facts, _, _ = self.run_doc(ip="10.0.0.1")
+        self.assertEqual(facts[0]["title"], "10.0.0.1 em ")

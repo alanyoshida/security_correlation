@@ -241,14 +241,16 @@ class Screens(unittest.TestCase):
         for expected in ("exploit público", "ACH-SYNT-00001", "sg-0a1b-checkout-443", "acesso write"):
             self.assertIn(expected, detail)
         self.assertIn("Dados de cartão", page.inner_text("[data-testid=jewel]"))
+        # The detail re-renders after the click: wait for the new path before reading it.
         rows.nth(4).click()
-        self.assertIn("potencial", page.inner_text("[data-testid=path-detail]"))
+        page.locator("[data-testid=path-detail]", has_text="potencial").wait_for(timeout=10000)
         # lateral-movement 3.2: the lateral path, with its badge, the connection and the fifth factor.
         lateral = rows.nth(3)
         self.assertEqual(lateral.locator("[data-testid=lateral-badge]").count(), 1)
         self.assertIn("api-checkout → api-antifraude", lateral.inner_text())
         self.assertEqual(page.locator("[data-testid=paths] [data-testid=lateral-badge]").count(), 1)
         lateral.click()
+        page.locator("[data-testid=path-detail]", has_text="Prioridade 24").wait_for(timeout=10000)
         detail = page.inner_text("[data-testid=path-detail]")
         for expected in ("Prioridade 24", "salto lateral 0.4", "CONNECTS_TO porta 8080/tcp", "1 fluxo(s), 3120 bytes",
                          "visto de 2026-11-20T03:10:00Z a 2026-11-20T03:10:05Z", "Segundo recurso (salto lateral)"):

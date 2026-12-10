@@ -131,6 +131,29 @@ def is_event_log(adapter):
     return bool(((adapter or {}).get("fact") or {}).get("actor"))
 
 
+def address_errors(model, ent, where, at):
+    """Errors of an entity resolved by address and instant: a type that can hold an address (an origin of
+    HAS_ADDRESS), no scope (the network already tells the holders apart) and an external type kept in the graph."""
+    errors, type_ = [], ent["type"]
+    has_address = model.relationships.get("HAS_ADDRESS")
+    if has_address is None:
+        errors.append(Problem(f"{where}: address needs the relationship HAS_ADDRESS in the ontology", at + ("address",)))
+    elif type_ in model.types and not model.compatible(type_, has_address.sources):
+        errors.append(Problem(f"{where}: {type_} does not hold addresses, so it cannot declare address "
+                              f"(allowed: {', '.join(has_address.sources)})", at + ("type",)))
+    if ent.get("scope"):
+        errors.append(Problem(f"{where}: address and scope cannot go together; the network tells the holders apart",
+                              at + ("scope",)))
+    external = ent["address"].get("external")
+    if external is not None:
+        if external not in model.types:
+            errors.append(Problem(f"{where}: unknown external type {external}", at + ("address", "external")))
+        elif not model.is_graph_entity(external):
+            errors.append(Problem(f"{where}: external type {external} is not a graph entity",
+                                  at + ("address", "external")))
+    return errors
+
+
 def validate_adapter(model, ad, file_name):
     """Grammar errors of the adapter or, when there are none, its meaning errors:
     types, relationships, normalizations and local names."""
@@ -146,11 +169,17 @@ def validate_adapter(model, ad, file_name):
             errors.append(Problem(f"{where}: unknown type {type_}", at + ("type",)))
         elif not model.is_graph_entity(type_):
             errors.append(Problem(f"{where}: {type_} is not a graph entity", at + ("type",)))
-        norm = ent["normalization"]
-        if norm["value"] not in normalizations.VALUE:
-            errors.append(Problem(f"{where}: unknown value normalization {norm['value']}", at + ("normalization", "value")))
-        if norm["key"] not in normalizations.KEY:
-            errors.append(Problem(f"{where}: unknown key normalization {norm['key']}", at + ("normalization", "key")))
+        norm, address = ent.get("normalization"), ent.get("address")
+        if (norm is None) == (address is None):
+            errors.append(Problem(f"{where}: declare normalization or address, one of them", at))
+        if norm:
+            if norm["value"] not in normalizations.VALUE:
+                errors.append(Problem(f"{where}: unknown value normalization {norm['value']}",
+                                      at + ("normalization", "value")))
+            if norm["key"] not in normalizations.KEY:
+                errors.append(Problem(f"{where}: unknown key normalization {norm['key']}", at + ("normalization", "key")))
+        if address:
+            errors += address_errors(model, ent, where, at)
         scope = ent.get("scope")
         if scope:
             if scope["value"] not in normalizations.VALUE:
@@ -177,6 +206,10 @@ def validate_adapter(model, ad, file_name):
             if local not in entities:
                 errors.append(Problem(f"{file_name}: fact.target names a nonexistent entity {local}",
                                       ("fact", "target") + ((j,) if isinstance(targets, list) else ())))
+        for field, local in (fact.get("links") or {}).items():
+            if local not in entities:
+                errors.append(Problem(f"{file_name}: fact.links.{field} names a nonexistent entity {local}",
+                                      ("fact", "links", field)))
         actor = fact.get("actor")
         if actor is not None and actor not in entities:
             errors.append(Problem(f"{file_name}: fact.actor names a nonexistent entity {actor}", ("fact", "actor")))

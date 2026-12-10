@@ -345,7 +345,7 @@ relationships:
       flows: {range: integer, description: How many flows the edge summarises.}
     description: >
       The source talked to the destination. One edge sums the flows of a source, destination, port and
-      protocol: since is the first flow, until the last. Built by the flow load (context/flows.py).
+      protocol: since is the first flow, until the last. Built by the adapter vpc_flow (summary rule).
   - name: DESIGNATES
     from: [CrownJewel]
     to: [Resource]

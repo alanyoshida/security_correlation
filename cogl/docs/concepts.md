@@ -263,7 +263,7 @@ relationships:
 
 Os outros dois tipos de arquivo usam a ontologia:
 
-- um **adaptador de fonte** diz qual campo bruto de uma fonte traz o ID de qual tipo, com qual normalização, que fato cada documento vira e quais pares de entidades viram arestas. Ver [Escrever um adaptador](guides/adapter.md);
+- um **adaptador de fonte** diz qual campo bruto de uma fonte traz o ID de qual tipo, com qual normalização (ou, para um IP, por qual rede e instante), que fato cada documento vira e quais pares de entidades viram arestas. Ver [Escrever um adaptador](guides/adapter.md);
 - um **padrão de investigação** diz de qual tipo uma investigação parte e quais saltos ela percorre no grafo, cada um por uma relação da ontologia. Ver [Escrever um padrão](guides/pattern.md).
 
 A validação de uma pasta (`cogl validate`) confere os três juntos: um adaptador que cita um tipo que não existe, ou um salto por uma relação que não aceita aquele tipo, é erro.

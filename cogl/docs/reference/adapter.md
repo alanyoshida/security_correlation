@@ -4,7 +4,7 @@
 
 Palavras do arquivo `adapters/<fonte>.yaml`. A descrição de cada uma vem da gramática (`adapter.schema.yaml`), em inglês, como aparece no editor. Os caminhos usam `[]` para "cada item da lista" e `<...>` para um nome escolhido por quem escreve.
 
-[`actor`](#actor) · [`description`](#description) · [`entities`](#entities) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`scope`](#scope) · [`since`](#since) · [`source`](#source) · [`target`](#target) · [`to`](#to) · [`type`](#type) · [`value`](#value) · [`values`](#values)
+[`actor`](#actor) · [`address`](#address) · [`at`](#at) · [`by`](#by) · [`count`](#count) · [`description`](#description) · [`entities`](#entities) · [`external`](#external) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`links`](#links) · [`network`](#network) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`scope`](#scope) · [`since`](#since) · [`source`](#source) · [`sum`](#sum) · [`summary`](#summary) · [`target`](#target) · [`title`](#title) · [`to`](#to) · [`type`](#type) · [`until`](#until) · [`value`](#value) · [`values`](#values)
 
 ## `actor` { #actor }
 
@@ -21,6 +21,102 @@ Palavras do arquivo `adapters/<fonte>.yaml`. A descrição de cada uma vem da gr
 
 ```yaml
 fact: {type: DataAccess, id: event_id, target: [bucket], actor: identity}
+```
+
+## `address` { #address }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.address`
+
+- **Descrição:** The raw value is an IP address: the entity is the resource that held <network>/<ip> at the instant of the document (HAS_ADDRESS in force), never who held it before or after. Used instead of normalization. An address nobody held then is pending as no_holder (known or internal address) or unmatched.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+entities:
+  source:
+    field: src_ip
+    type: Resource
+    address: {network: network, at: start}
+```
+
+## `at` { #at }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.address.at`
+
+- **Descrição:** Raw field with the instant the address is resolved at.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** sim
+
+**Exemplo:**
+
+```yaml
+entities:
+  source:
+    field: src_ip
+    type: Resource
+    address: {network: network, at: start}
+```
+
+## `by` { #by }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `relationships[].summary.by`
+
+- **Descrição:** Properties of the edge that separate the groups (property name to raw field), kept as text.
+- **Valor:** mapa
+- **Valores aceitos:** não pode ser vazio
+- **Obrigatória:** sim
+
+**Exemplo:**
+
+```yaml
+relationships:
+  - id: flow_connection
+    from: source
+    relationship: CONNECTS_TO
+    to: destination
+    since: start
+    summary:
+      until: end
+      by: {port: dst_port, protocol: protocol}
+      count: flows
+      sum: {bytes: bytes}
+```
+
+## `count` { #count }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `relationships[].summary.count`
+
+- **Descrição:** Property of the edge with the number of documents of the group.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** sim
+
+**Exemplo:**
+
+```yaml
+relationships:
+  - id: flow_connection
+    from: source
+    relationship: CONNECTS_TO
+    to: destination
+    since: start
+    summary:
+      until: end
+      by: {port: dst_port, protocol: protocol}
+      count: flows
+      sum: {bytes: bytes}
 ```
 
 ## `description` { #description }
@@ -59,6 +155,27 @@ entities:
     field: asset.cloud.instance_id
     type: VirtualMachine
     normalization: {value: identity, key: last_segment}
+```
+
+## `external` { #external }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.address.external`
+
+- **Descrição:** Graph type of the node created for an address outside the internal space that no known resource holds (ID external:<ip>). The node stays in the graph only while some edge reaches it.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+entities:
+  destination:
+    field: dst_ip
+    type: Resource
+    address: {network: network, at: start, external: ExternalEndpoint}
 ```
 
 ## `fact` { #fact }
@@ -236,16 +353,58 @@ index: raw-tenable_vm
 normalization: {value: lowercase, key: lowercase_id}
 ```
 
+## `links` { #links }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `fact.links`
+
+- **Descrição:** Fields of the fact that receive an entity resolved in the document, with its ID and type (field of the fact: local name). Nothing is written when the entity did not resolve.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+fact:
+  type: NetworkFlow
+  id: flow_id
+  target: source
+  links: {destination: destination}
+```
+
+## `network` { #network }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.address.network`
+
+- **Descrição:** Raw field with the network of the address.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** sim
+
+**Exemplo:**
+
+```yaml
+entities:
+  source:
+    field: src_ip
+    type: Resource
+    address: {network: network, at: start}
+```
+
 ## `normalization` { #normalization }
 
 **Origem:** COGL (própria)
 
 **Onde aparece:** `entities.<local_name>.normalization`
 
-- **Descrição:** How the raw value and the entity are turned into comparable keys.
+- **Descrição:** How the raw value and the entity are turned into comparable keys. Each entity declares normalization or address.
 - **Valor:** mapa
 - **Valores aceitos:** —
-- **Obrigatória:** sim
+- **Obrigatória:** não
 
 **Exemplo:**
 
@@ -379,6 +538,60 @@ relationships:
 source: tenable_vm
 ```
 
+## `sum` { #sum }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `relationships[].summary.sum`
+
+- **Descrição:** Properties of the edge with the sum of a numeric raw field (property name to raw field).
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+relationships:
+  - id: flow_connection
+    from: source
+    relationship: CONNECTS_TO
+    to: destination
+    since: start
+    summary:
+      until: end
+      by: {port: dst_port, protocol: protocol}
+      count: flows
+      sum: {bytes: bytes}
+```
+
+## `summary` { #summary }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `relationships[].summary`
+
+- **Descrição:** One edge per group of origin, target and values of by, instead of one per document. The edge keeps the earliest since, the latest until, the count of documents and the sums.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+relationships:
+  - id: flow_connection
+    from: source
+    relationship: CONNECTS_TO
+    to: destination
+    since: start
+    summary:
+      until: end
+      by: {port: dst_port, protocol: protocol}
+      count: flows
+      sum: {bytes: bytes}
+```
+
 ## `target` { #target }
 
 **Origem:** COGL (própria)
@@ -394,6 +607,27 @@ source: tenable_vm
 
 ```yaml
 fact: {type: InfraVulnerability, id: finding_id, target: [machine, image]}
+```
+
+## `title` { #title }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `fact.title`
+
+- **Descrição:** Title of the fact built from raw fields between braces, with dots for nesting, such as "{src_ip} → {dst_ip}". A missing field becomes empty text.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+fact:
+  type: NetworkFlow
+  id: flow_id
+  target: source
+  title: "{src_ip} → {dst_ip}:{dst_port}/{protocol}"
 ```
 
 ## `to` { #to }
@@ -437,6 +671,33 @@ relationships:
 ```yaml
 entities:
   machine: {field: instance_id, type: VirtualMachine, normalization: {value: identity, key: last_segment}}
+```
+
+## `until` { #until }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `relationships[].summary.until`
+
+- **Descrição:** Raw field whose latest value becomes the until of the edge.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+relationships:
+  - id: flow_connection
+    from: source
+    relationship: CONNECTS_TO
+    to: destination
+    since: start
+    summary:
+      until: end
+      by: {port: dst_port, protocol: protocol}
+      count: flows
+      sum: {bytes: bytes}
 ```
 
 ## `value` { #value }
