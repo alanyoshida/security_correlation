@@ -100,6 +100,60 @@ class Located(unittest.TestCase):
         self.assertTrue(any("fact.actor names a nonexistent entity usuario" in str(p) for p in found), found)
         self.assert_located(adapter, found)
 
+    def test_adapter_address(self):
+        """An entity resolved by address and instant: declared instead of normalization, on a type that holds
+        addresses, without scope, with an external type kept in the graph."""
+        m = model.load(EXAMPLE)
+        adapter = yaml.safe_load((EXAMPLE / "adapters" / "tenable_vm.yaml").read_text(encoding="utf-8"))
+        machine = adapter["entities"]["machine"]
+        del machine["normalization"]
+        machine.update(field="host.ip", address={"network": "network", "at": "@timestamp", "external": "Image"})
+        self.assertEqual(checks.validate_adapter(m, adapter, "tenable_vm.yaml"), [])
+        cases = {
+            "declare normalization or address, one of them": lambda e: e.update(
+                normalization={"value": "identity", "key": "id"}),
+            "Identity does not hold addresses": lambda e: e.update(type="Identity"),
+            "address and scope cannot go together": lambda e: e.update(
+                scope={"field": "cloud.account.id", "value": "identity", "key": "last_segment"}),
+            "external type InfraVulnerability is not a graph entity": lambda e: e["address"].update(
+                external="InfraVulnerability"),
+            "unknown external type Nowhere": lambda e: e["address"].update(external="Nowhere"),
+        }
+        for message, change in cases.items():
+            with self.subTest(message):
+                bad = copy.deepcopy(adapter)
+                change(bad["entities"]["machine"])
+                found = checks.validate_adapter(m, bad, "tenable_vm.yaml")
+                self.assertTrue(any(message in str(p) for p in found), found)
+                self.assert_located(bad, found)
+        neither = copy.deepcopy(adapter)
+        del neither["entities"]["machine"]["address"]
+        self.assertTrue(any("declare normalization or address" in str(p)
+                            for p in checks.validate_adapter(m, neither, "tenable_vm.yaml")))
+        missing = copy.deepcopy(adapter)
+        del missing["entities"]["machine"]["address"]["at"]
+        self.assertTrue(checks.validate_adapter(m, missing, "tenable_vm.yaml"))
+
+    def test_adapter_links_title_and_summary(self):
+        m = model.load(EXAMPLE)
+        adapter = yaml.safe_load((EXAMPLE / "adapters" / "tenable_vm.yaml").read_text(encoding="utf-8"))
+        adapter["fact"].update(links={"image": "image"}, title="{plugin.name} em {asset.name}")
+        adapter["relationships"] = [{
+            "id": "machine_runs_image", "from": "machine", "relationship": "RUNS_IMAGE", "to": "image",
+            "since": "@timestamp", "summary": {"until": "@timestamp", "by": {"port": "port"}, "count": "scans",
+                                               "sum": {"bytes": "bytes"}}}]
+        self.assertEqual(checks.validate_adapter(m, adapter, "tenable_vm.yaml"), [])
+        bad = copy.deepcopy(adapter)
+        bad["fact"]["links"]["peer"] = "usuario"
+        found = checks.validate_adapter(m, bad, "tenable_vm.yaml")
+        self.assertTrue(any("fact.links.peer names a nonexistent entity usuario" in str(p) for p in found), found)
+        self.assert_located(bad, found)
+        for key in ("by", "count"):
+            with self.subTest(key):
+                bad = copy.deepcopy(adapter)
+                del bad["relationships"][0]["summary"][key]
+                self.assertTrue(checks.validate_adapter(m, bad, "tenable_vm.yaml"))
+
     def test_event_log_without_graph_edges(self):
         """A log of events (fact with actor) keeps the pair in the fact; other adapters may create edges."""
         m = model.load(EXAMPLE)

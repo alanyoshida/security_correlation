@@ -417,6 +417,124 @@ adapter:
     example: |
       fields:
         context.state: {field: state, values: {open: open, fixed: fixed}}
+  address:
+    origin: cogl
+    example: |
+      entities:
+        source:
+          field: src_ip
+          type: Resource
+          address: {network: network, at: start}
+  network:
+    origin: cogl
+    example: |
+      entities:
+        source:
+          field: src_ip
+          type: Resource
+          address: {network: network, at: start}
+  at:
+    origin: cogl
+    example: |
+      entities:
+        source:
+          field: src_ip
+          type: Resource
+          address: {network: network, at: start}
+  external:
+    origin: cogl
+    example: |
+      entities:
+        destination:
+          field: dst_ip
+          type: Resource
+          address: {network: network, at: start, external: ExternalEndpoint}
+  summary:
+    origin: cogl
+    example: |
+      relationships:
+        - id: flow_connection
+          from: source
+          relationship: CONNECTS_TO
+          to: destination
+          since: start
+          summary:
+            until: end
+            by: {port: dst_port, protocol: protocol}
+            count: flows
+            sum: {bytes: bytes}
+  by:
+    origin: cogl
+    example: |
+      relationships:
+        - id: flow_connection
+          from: source
+          relationship: CONNECTS_TO
+          to: destination
+          since: start
+          summary:
+            until: end
+            by: {port: dst_port, protocol: protocol}
+            count: flows
+            sum: {bytes: bytes}
+  count:
+    origin: cogl
+    example: |
+      relationships:
+        - id: flow_connection
+          from: source
+          relationship: CONNECTS_TO
+          to: destination
+          since: start
+          summary:
+            until: end
+            by: {port: dst_port, protocol: protocol}
+            count: flows
+            sum: {bytes: bytes}
+  until:
+    origin: cogl
+    example: |
+      relationships:
+        - id: flow_connection
+          from: source
+          relationship: CONNECTS_TO
+          to: destination
+          since: start
+          summary:
+            until: end
+            by: {port: dst_port, protocol: protocol}
+            count: flows
+            sum: {bytes: bytes}
+  sum:
+    origin: cogl
+    example: |
+      relationships:
+        - id: flow_connection
+          from: source
+          relationship: CONNECTS_TO
+          to: destination
+          since: start
+          summary:
+            until: end
+            by: {port: dst_port, protocol: protocol}
+            count: flows
+            sum: {bytes: bytes}
+  links:
+    origin: cogl
+    example: |
+      fact:
+        type: NetworkFlow
+        id: flow_id
+        target: source
+        links: {destination: destination}
+  title:
+    origin: cogl
+    example: |
+      fact:
+        type: NetworkFlow
+        id: flow_id
+        target: source
+        title: "{src_ip} → {dst_ip}:{dst_port}/{protocol}"
 pattern:
   accepted_observables:
     origin: cogl

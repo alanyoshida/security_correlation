@@ -7,8 +7,8 @@ import copy
 
 from context import adapt, computations
 from context.adapt import EntityIndex
-from context.load import (bu_and_owner_from_graph, create_edges, enrich, fact_id, fact_index, fact_indices,
-                          raw_index, read_index)
+from context.load import (bu_and_owner_from_graph, create_edges, enrich, external_nodes, fact_id, fact_index, fact_indices,
+                          raw_index, read_index, write_external)
 from discovery import proposals
 from discovery.workspace import Workspace, write_yaml
 from ontology import validate
@@ -89,6 +89,7 @@ def prepare(id_, workspace=None, graph=None, facts=None, relationship_name=None)
     only_new["relationships"] = [r for r in new_ad.get("relationships") or [] if r.get("proposal") in deps]
     only_new.pop("fact", None)
     _, edges, _ = adapt.apply(only_new, docs, index, new_model.version, mark)
+    write_external(graph, new_model, external_nodes(index, edges))
     create_edges(graph, edges)
 
     # Facts: trial copies of the ones whose target changes with the proposal.

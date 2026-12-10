@@ -5,8 +5,9 @@ risks and the raw sources. Each raw source goes to the raw-<source> index;
 the ones with an adapter in ontology/adapters/ become facts and edges through
 the adapter. The raw sources are read one document at a time and written in batches of RAW_BATCH: raw
 documents, facts of the adapter, owner and business unit, so that memory does not grow with the size of a
-source (openspec/changes/archive/2026-12-09-streaming-load). The network flows are the exception: flows.build needs all the
-records of the source at once. The owner and business unit cascade is applied and written to
+source (openspec/changes/archive/2026-12-09-streaming-load). The network flows are a source like the others: the
+adapter vpc_flow resolves each address at the instant of the flow (openspec/changes/adapter-time-resolution).
+The owner and business unit cascade is applied and written to
 both stores. The full load replaces whatever was there before. At the end the
 graph verifier (context/verify.py) runs on what was loaded and its count per
 defect class goes into the summary; a defect does not undo the load. The check of
@@ -25,8 +26,8 @@ import json
 import sys
 from pathlib import Path
 
-from context import cascade, computations, crown_jewels, flows, search_index, storage_check, verify
-from context.adapt import EntityIndex, apply
+from context import cascade, computations, crown_jewels, search_index, storage_check, verify
+from context.adapt import EntityIndex, apply, merge_edge
 from context.stores import Facts, Graph
 from ontology import validate
 
@@ -68,7 +69,7 @@ FACTS_MAPPING = {
                                     "resource": {"type": "keyword"}}},
         "source": {"properties": {"ip": {"type": "keyword"}}},
         "user_agent": {"properties": {"original": {"type": "keyword"}}},
-        # Network flows (context/flows.py): keywords and numbers, so that they can be filtered and aggregated.
+        # Network flows (adapter vpc_flow): keywords and numbers, so that they can be filtered and aggregated.
         "flow": {"properties": {
             "network": {"type": "keyword"}, "src_ip": {"type": "keyword"}, "dst_ip": {"type": "keyword"},
             "src_port": {"type": "integer"}, "dst_port": {"type": "integer"}, "protocol": {"type": "keyword"},
@@ -308,13 +309,34 @@ def fact_indices(model):
 
 
 def merge_edges(edges, new):
-    """Adds the edges of one batch to edges ({key: edge}), keeping the earliest since of each, as the adapter
-    does inside a batch."""
+    """Adds the edges of one batch to edges ({key: edge}) as the adapter does inside a batch: the earliest since
+    of each edge, and the counts and sums of a summary edge added up."""
     for e in new:
-        key = (e["from"], e["relationship"], e["to"])
-        current = edges.get(key)
-        if current is None or (e["props"]["since"] and (current["props"]["since"] or "") > e["props"]["since"]):
-            edges[key] = e
+        merge_edge(edges, e)
+
+
+def external_nodes(index, edges):
+    """The nodes the adapters created for external addresses that some edge reaches; a node only for a
+    document without edges (a flow without source) is left out."""
+    ends = {e["from"] for e in edges} | {e["to"] for e in edges}
+    return [n for i, n in index.external.items() if i in ends]
+
+
+def write_external(graph, model, nodes):
+    """Creates (MERGE) the external nodes, with the labels of their type and its ancestors."""
+    by_type = {}
+    for n in nodes:
+        by_type.setdefault(n["type"], []).append({"id": n["id"], "props": {**n["props"], "type": n["type"]}})
+    for type_, rows in by_type.items():
+        labels = ":".join(f"`{t}`" for t in model.ancestors(type_))
+        graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels} "
+                     f"{search_index.SEARCH_SET}", rows=rows)
+
+
+def drop_orphan_external(graph, source):
+    """Deletes the external nodes of a source that no edge reaches any more."""
+    graph.cypher("MATCH (n:Entity) WHERE n.source = $source AND n.kind = 'ip' AND n.id STARTS WITH 'external:' "
+                 "AND NOT (n)--() DELETE n", source=source)
 
 
 def merge_pending(pending, new):
@@ -359,18 +381,15 @@ def load_facts(facts, by_index, model):
 
 def load_sources(facts, model, adapters, source_dir, index, enrichment, batch_size):
     """Reads each raw source in a stream and writes it in batches: raw documents, then the facts of the
-    adapter with owner and business unit. Returns the counts, the adapter edges, the pending items and the
-    records of the network flows (read whole: flows.build needs them all)."""
+    adapter with owner and business unit. Returns the counts, the adapter edges and the pending items."""
     facts_count, raw_count = reset_fact_indices(facts, model), {}
-    edges, pending, flow_records = {}, {}, []
+    edges, pending = {}, {}
     for path in raw_files(source_dir):
         source, ad = path.stem, adapters.get(path.stem)
         raw = reset_raw_index(facts, source)
         raw_count[raw] = 0
         for batch in batches_of(iter_json_array(path), batch_size):
             raw_count[raw] += write_raw(facts, raw, batch, raw_count[raw])
-            if source == flows.SOURCE:
-                flow_records += batch
             if not ad:
                 continue
             new, new_edges, new_pending = apply(ad, batch, index, model.version)
@@ -379,7 +398,7 @@ def load_sources(facts, model, adapters, source_dir, index, enrichment, batch_si
             if ad.get("fact") and new:
                 target = fact_index(model, ad["fact"]["type"])
                 facts_count[target] += facts.bulk_write(target, enrich(new, enrichment), fact_id)
-    return facts_count, raw_count, list(edges.values()), pending, flow_records
+    return facts_count, raw_count, list(edges.values()), pending
 
 
 def verify_loaded(graph, model):
@@ -398,21 +417,17 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None, bat
     nodes = data["graph"]["nodes"] + extra_nodes
     index = EntityIndex.from_file(nodes, model, data["graph"]["edges"] + extra_edges)
     enrichment = {**resolved, **derived}
-    facts_count, raw_count, adapter_edges, adapter_pending, flow_records = load_sources(
+    facts_count, raw_count, adapter_edges, adapter_pending = load_sources(
         facts, model, adapters, source_dir, index, enrichment, batch_size)
+    external = external_nodes(index, adapter_edges)
     pending.update(adapter_pending)
     for type_, docs in (("Incident", data["incidents"]), ("Risk", data["risks"])):
         if docs:
             facts_count[model.index_of(type_)] += facts.bulk_write(
                 model.index_of(type_), enrich(docs, enrichment), fact_id)
 
-    load_graph(graph, nodes, data["graph"]["edges"] + extra_edges + adapter_edges, model)
+    load_graph(graph, nodes + external, data["graph"]["edges"] + extra_edges + adapter_edges, model)
     jewels = load_crown_jewels(graph, ontology, model)
-    flow_docs, flow_nodes, flow_edges, flow_summary = flows.build(graph, flow_records, model.version)
-    flows.write_graph(graph, model, flow_nodes, flow_edges)
-    if flow_docs:
-        flow_index = model.index_of("NetworkFlow")
-        facts_count[flow_index] += facts.bulk_write(flow_index, flow_docs, fact_id)
     Path(source_dir, "pending.json").write_text(
         json.dumps(pending, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
@@ -426,7 +441,7 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None, bat
         "derived_from_spreadsheet": {"nodes": len(extra_nodes), "edges": len(extra_edges)},
         "adapter_edges": len(adapter_edges),
         "crown_jewels": {"nodes": jewels["nodes"], "edges": jewels["edges"]},
-        "flows": {k: v for k, v in flow_summary.items() if k != "orphan_ids"},
+        "external_nodes": len(external),
         "neo4j": {"nodes": in_database["nodes"], "edges": in_database["edges"]},
         "elasticsearch": {i: facts.call("GET", f"{i}/_count")["count"]
                           for i in {**facts_count, **raw_count}},
@@ -445,9 +460,8 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None, bat
     summary["storage"] = {"graph": {"nodes": split["graph"]["nodes"], "edges": split["graph"]["edges"]},
                           "facts": split["facts"], "external_endpoints": split["external_endpoints"],
                           "warnings": [w["message"] for w in split["warnings"]]}
-    expected = {"nodes": len(nodes) + jewels["nodes"] + len(flow_nodes),
-                "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges) + jewels["edges"]
-                + len(flow_edges)}
+    expected = {"nodes": len(nodes) + jewels["nodes"] + len(external),
+                "edges": len(data["graph"]["edges"]) + len(extra_edges) + len(adapter_edges) + jewels["edges"]}
     summary["consistent"] = summary["neo4j"] == expected and summary["elasticsearch"] == {**facts_count, **raw_count}
     computations.mark(facts, "load", ontology, detail=source_dir, version=model.version)
     return summary
@@ -486,14 +500,6 @@ def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
     for index in fact_indices(model):
         facts.call("POST", f"{index}/_delete_by_query?refresh=true&ignore_unavailable=true",
                    {"query": condition})
-    if source == flows.SOURCE:  # flows resolve by address and time, not through an adapter
-        records = read_index(facts, raw_index(source))
-        docs, nodes, edges, summary = flows.build(graph, records, model.version)
-        flows.write_graph(graph, model, nodes, edges)
-        if docs:
-            facts.bulk_write(fact_index(model, "NetworkFlow"), docs, fact_id)
-        computations.mark(facts, "source", ontology, detail=source, version=model.version)
-        return {"source": source, "edges": len(edges), "facts": len(docs), "flows": summary}
     if not ad:
         computations.mark(facts, "source", ontology, detail=source, version=model.version)
         return {"source": source, "edges": 0, "facts": 0}
@@ -508,7 +514,9 @@ def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
             targets = {f["context"]["target"]["id"] for f in new if f["context"].get("target")}
             enrich(new, bu_and_owner_from_graph(graph, targets))
             count += facts.bulk_write(fact_index(model, ad["fact"]["type"]), new, fact_id)
+    write_external(graph, model, external_nodes(index, list(edges.values())))
     create_edges(graph, list(edges.values()))
+    drop_orphan_external(graph, source)
     computations.mark(facts, "source", ontology, detail=source, version=model.version)
     return {"source": source, "edges": len(edges), "facts": count,
             "pending": {k: len(v) for k, v in pending.items()}}

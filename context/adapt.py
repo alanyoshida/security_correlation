@@ -1,11 +1,32 @@
 """Applies a declarative adapter (ontology/adapters/*.yaml) to raw documents.
 
 There is no per-source code: the adapter says which field carries each entity,
-with which normalization, how to build the canonical fact and which entity
-pairs become edges.
+with which normalization (or, for an IP, by which network and instant), how to
+build the canonical fact and which entity pairs become edges, one per document
+or one per group (summary).
 """
+import ipaddress
+import re
+
 from cogl import normalizations
 from ontology import validate
+
+# Internal address space (RFC 1918, carrier-grade NAT, loopback, link-local, unique local). Not
+# ipaddress.is_private, which also counts the documentation ranges (203.0.113.0/24 and others).
+INTERNAL = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+                                              "127.0.0.0/8", "169.254.0.0/16", "fc00::/7", "fe80::/10")]
+
+
+def ip(value):
+    try:
+        return ipaddress.ip_address(str(value).strip())
+    except ValueError:
+        return None
+
+
+def internal(value):
+    address = ip(value)
+    return address is not None and any(address in n for n in INTERNAL if n.version == address.version)
 
 
 def get_path(doc, path):
@@ -32,14 +53,21 @@ class EntityIndex:
 
     nodes: [{"id", "type", "name"}]; model: the resolved ontology (ontology.model)."""
 
-    def __init__(self, nodes, model, located_in=None):
-        """located_in: [(entity id, scope id)] of the LOCATED_IN edges, for the adapters that declare a scope."""
+    def __init__(self, nodes, model, located_in=None, addresses=None):
+        """located_in: [(entity id, scope id)] of the LOCATED_IN edges, for the adapters that declare a scope.
+        addresses: [(address id, resource id, since, until)] of the HAS_ADDRESS edges, closed ones included,
+        for the entities resolved by address and instant."""
         self.model = model
         self.scope_of = {}
         for entity, scope in located_in or ():
             self.scope_of.setdefault(entity, set()).add(scope)
+        self.holders = {}
+        for address, resource, since, until in addresses or ():
+            self.holders.setdefault(address, []).append((resource, since, until))
         self.nodes = {n["id"]: n for n in nodes}
         self.lineage = {n["id"]: set(model.ancestors(n["type"])) for n in nodes if n["type"] in model.types}
+        self.known_addresses = {i for i, lineage in self.lineage.items() if "NetworkAddress" in lineage}
+        self.external = {}  # nodes created for addresses outside the internal space: {id: {id, type, props}}
         self.by_key = {c: {} for c in normalizations.KEY}
         for n in nodes:
             for name, function in normalizations.KEY.items():
@@ -51,15 +79,54 @@ class EntityIndex:
     def from_file(cls, nodes, model, edges=None):
         """From nodes and edges in the graph.json format (`{id, type, props}`, `{from, relationship, to}`)."""
         located = [(e["from"], e["to"]) for e in edges or () if e["relationship"] == "LOCATED_IN"]
+        addresses = [(e["to"], e["from"], (e.get("props") or {}).get("since"), (e.get("props") or {}).get("until"))
+                     for e in edges or () if e["relationship"] == "HAS_ADDRESS"]
         return cls([{"id": n["id"], "type": n["type"], "name": (n.get("props") or {}).get("name")}
-                    for n in nodes], model, located)
+                    for n in nodes], model, located, addresses)
 
     @classmethod
     def from_graph(cls, graph, model):
         rows = graph.cypher("MATCH (n:Entity) RETURN n.id AS id, n.type AS type, n.name AS name")
         located = graph.cypher("MATCH (a:Entity)-[r:LOCATED_IN]->(s:Entity) WHERE r.load_state IS NULL "
                                "RETURN a.id AS entity, s.id AS scope")
-        return cls(rows, model, [(r["entity"], r["scope"]) for r in located])
+        held = graph.cypher("MATCH (res:Entity)-[h:HAS_ADDRESS]->(a:Entity) WHERE h.load_state IS NULL "
+                            "RETURN a.id AS address, res.id AS resource, h.since AS since, h.until AS until")
+        return cls(rows, model, [(r["entity"], r["scope"]) for r in located],
+                   [(r["address"], r["resource"], r["since"], r["until"]) for r in held])
+
+    def holder(self, address, instant, type_=None):
+        """ID of the resource that held the address at the instant (since <= instant < until), or None."""
+        for resource, since, until in self.holders.get(address, ()):
+            if since and since <= instant and (until is None or until > instant) and (
+                    not type_ or type_ in self.lineage.get(resource, ())):
+                return resource
+        return None
+
+    def add_external(self, type_, value, source):
+        """The node of an address outside the internal space (external:<ip>), created once."""
+        node_id = f"external:{value}"
+        if node_id not in self.nodes:
+            self.nodes[node_id] = {"id": node_id, "type": type_, "name": value}
+            self.lineage[node_id] = set(self.model.ancestors(type_)) if type_ in self.model.types else {type_}
+            self.external[node_id] = {"id": node_id, "type": type_,
+                                      "props": {"name": value, "value": value, "kind": "ip", "source": source}}
+        return node_id
+
+    def by_address(self, raw, network, instant, type_, external=None, source=None):
+        """(entity id, None) or (None, reason): the holder of <network>/<ip> at the instant; else no_holder for
+        a known or internal address, a node of the external type for an address outside, or unmatched."""
+        value = str(raw).strip()
+        if network is None or instant is None or ip(value) is None:
+            return None, "unmatched"
+        address = f"{network}/{value}"
+        found = self.holder(address, str(instant), type_)
+        if found:
+            return found, None
+        if address in self.known_addresses or address in self.holders or internal(value):
+            return None, "no_holder"
+        if external:
+            return self.add_external(external, value, source), None
+        return None, "unmatched"
 
     def scopes_matching(self, raw, value, key):
         """IDs of the Scope entities whose key equals the normalized raw value."""
@@ -83,6 +150,15 @@ def resolve_entities(ad, doc, index):
         raw = get_path(doc, ent["field"])
         if raw is None or isinstance(raw, (dict, list)):
             continue
+        address = ent.get("address")
+        if address:
+            found, reason = index.by_address(raw, get_path(doc, address["network"]), get_path(doc, address["at"]),
+                                             ent["type"], address.get("external"), ad.get("source"))
+            if found:
+                resolved[local] = found
+            else:
+                failures.append((ent["field"], reason, str(raw)))
+            continue
         norm = ent["normalization"]
         ids = index.candidates(raw, norm["value"], norm["key"], ent["type"])
         scope = ent.get("scope")
@@ -101,6 +177,17 @@ def resolve_entities(ad, doc, index):
         else:
             failures.append((ent["field"], "ambiguous" if ids else "unmatched", str(raw)))
     return resolved, failures
+
+
+TITLE_FIELD = re.compile(r"\{([^{}]+)\}")
+
+
+def title_of(template, doc):
+    """The title template with each {raw.field} replaced by its value in the document (empty when missing)."""
+    def value(m):
+        v = get_path(doc, m.group(1).strip())
+        return "" if v is None or isinstance(v, (dict, list)) else str(v)
+    return TITLE_FIELD.sub(value, template)
 
 
 def build_fact(ad, doc, resolved, index):
@@ -124,6 +211,12 @@ def build_fact(ad, doc, resolved, index):
             node = index.nodes[resolved[local]]
             set_path(out, "context.target", {"id": node["id"], "type": node["type"], "name": node.get("name")})
             break
+    if fact.get("title"):
+        set_path(out, "title", title_of(fact["title"], doc))
+    for destination, local in (fact.get("links") or {}).items():
+        if local in resolved:  # another entity of the document, such as the destination of a flow
+            node = index.nodes[resolved[local]]
+            set_path(out, destination, {"id": node["id"], "type": node["type"]})
     actor = fact.get("actor")
     if actor in resolved:  # the entity that acted, such as the identity of a data access
         node = index.nodes[resolved[actor]]
@@ -157,12 +250,52 @@ def apply(ad, docs, index, version, mark=None):
         for rule in ad.get("relationships") or []:
             if rule["from"] not in resolved or rule["to"] not in resolved:
                 continue
-            key = (resolved[rule["from"]], rule["relationship"], resolved[rule["to"]])
             since = get_path(doc, rule.get("since") or "@timestamp") or get_path(doc, "@timestamp")
             props = {"source": ad["source"], "since": since, "until": None, "rule": rule["id"],
                      "proposal": rule.get("proposal"), "ontology_version": version,
                      **{k: v for k, v in mark.items() if k in ("load_state", "proposal")}}
-            current = edges.get(key)
-            if current is None or (since and (current["props"]["since"] or "") > since):
-                edges[key] = {"from": key[0], "relationship": key[1], "to": key[2], "props": props}
+            edge = {"from": resolved[rule["from"]], "relationship": rule["relationship"], "to": resolved[rule["to"]],
+                    "props": props}
+            if rule.get("summary"):
+                edge.update(summary_of(rule["summary"], doc))
+            merge_edge(edges, edge)
     return facts, list(edges.values()), {k: sorted(v) for k, v in sorted(pending.items())}
+
+
+def summary_of(summary, doc):
+    """The group of a document under a summary rule ({group, summary}) and its share of the edge props."""
+    by = {name: (None if (v := get_path(doc, field)) is None else str(v)) for name, field in summary["by"].items()}
+    sums = {name: v if isinstance(v := get_path(doc, field), (int, float)) and not isinstance(v, bool) else 0
+            for name, field in (summary.get("sum") or {}).items()}
+    until = get_path(doc, summary["until"]) if summary.get("until") else None
+    return {"group": [by[name] for name in summary["by"]], "summary": summary,
+            "share": {**by, summary["count"]: 1, **sums, **({"until": until} if until is not None else {})}}
+
+
+def edge_key(edge):
+    """An edge per (from, relationship, to), or per group of a summary rule."""
+    return (edge["from"], edge["relationship"], edge["to"], *(edge.get("group") or ()))
+
+
+def merge_edge(edges, edge):
+    """Adds an edge to {key: edge}. A plain edge keeps the earliest since; a summary edge adds the count and the
+    sums of its group and keeps the earliest since and the latest until. Used inside a batch and between batches."""
+    if "share" in edge:  # first sight of a summary edge from a document: its share becomes props
+        edge = {**edge, "props": {**edge["props"], **edge["share"]}}
+        edge.pop("share")
+    key = edge_key(edge)
+    current = edges.get(key)
+    if current is None:
+        edges[key] = edge
+        return
+    a, b = current["props"], edge["props"]
+    if edge.get("summary"):
+        s = edge["summary"]
+        merged = {**a, s["count"]: a.get(s["count"], 0) + b.get(s["count"], 0)}
+        for name in s.get("sum") or {}:
+            merged[name] = a.get(name, 0) + b.get(name, 0)
+        merged["since"] = min((x for x in (a["since"], b["since"]) if x), default=None)
+        merged["until"] = max((x for x in (a.get("until"), b.get("until")) if x), default=None)
+        edges[key] = {**current, "props": merged}
+    elif b["since"] and (a["since"] or "") > b["since"]:
+        edges[key] = edge
