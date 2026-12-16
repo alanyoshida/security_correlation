@@ -1,0 +1,65 @@
+source: kubernetes_exposure
+index: raw-kubernetes_exposure
+description: >-
+  Exposição no Kubernetes: um documento por Service do tipo LoadBalancer ou por Ingress, com o workload para onde
+  manda o tráfego. O balanceador ou o Ingress vira um EntryPoint criado pela fonte
+  (openspec/changes/exposure-adapters).
+entities:
+  internet:
+    type: Internet
+    fixed: internet
+    proposal: null
+  entry_point:
+    field: load_balancer.arn
+    type: EntryPoint
+    create:
+      attributes:
+        name: load_balancer.name
+        kind:
+          field: kind
+          values:
+            Service: load_balancer
+            Ingress: ingress
+        cloud_provider: cloud
+        environment: environment
+        scope_name: account_name
+    proposal: null
+  workload:
+    field: workload.id
+    type: Workload
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  account:
+    field: account_id
+    type: Scope
+    normalization:
+      value: identity
+      key: last_segment
+    proposal: null
+relationships:
+  - id: internet_exposes_entry_point
+    from: internet
+    relationship: EXPOSES
+    to: entry_point
+    since: metadata.creationTimestamp
+    until: deleted_at
+    attributes:
+      port: spec.port
+      protocol: spec.protocol
+      opened_by: load_balancer.security_group
+    proposal: null
+  - id: entry_point_routes_to_workload
+    from: entry_point
+    relationship: ROUTES_TO
+    to: workload
+    since: metadata.creationTimestamp
+    until: deleted_at
+    proposal: null
+  - id: entry_point_located_in
+    from: entry_point
+    relationship: LOCATED_IN
+    to: account
+    since: metadata.creationTimestamp
+    proposal: null

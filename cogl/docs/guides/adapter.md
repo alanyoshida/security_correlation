@@ -99,6 +99,31 @@ entities:
 
 Uma fonte de fluxos de rede usa os dois lados assim (o adaptador `vpc_flow`). Um log de firewall ou de balanceador com IP de origem faria o mesmo, só com outros nomes de campo.
 
+**[`fixed`](../reference/adapter.md#fixed) e [`create`](../reference/adapter.md#create).** Duas formas para nós que não estão no inventário. Cada entidade declara exatamente uma das quatro formas: `normalization`, `address`, `fixed` ou `create`.
+
+- **`fixed`:** a entidade é sempre o mesmo nó, em todo documento, e não tem `field`. O tipo precisa ter a chave fixa (`key: fixed_id`), como `Internet`. A carga cria o nó se ele não existe, e ele não pertence a nenhuma fonte.
+- **`create`:** a entidade é um nó que só a fonte conhece, como um load balancer. O ID é o valor do campo, e [`attributes`](../reference/adapter.md#attributes) lê cada atributo de um campo bruto ou de um campo com mapa de valores. O nó leva a fonte em `source`.
+  - Um atributo obrigatório que falte, ou um valor fora do mapa, deixa a entidade pendente com o motivo `missing_attribute`.
+  - Se o grafo já tem um nó com esse ID, a entidade resolve para ele, e nada é sobrescrito.
+  - Ao reprocessar a fonte, os nós dela que nenhum documento trouxe são apagados, com as arestas.
+- **Validação:** `fixed` só num tipo com chave fixa; os atributos de `create` precisam existir no tipo, e os obrigatórios precisam estar declarados.
+
+A exposição à internet usa as duas formas assim (o adaptador `cloud_exposure`):
+
+```text
+entities:
+  internet:
+    type: Internet
+    fixed: internet
+  entry_point:
+    field: load_balancer.arn
+    type: EntryPoint
+    create:
+      attributes:
+        name: load_balancer.name
+        kind: {field: load_balancer.type, values: {application: load_balancer}}
+```
+
 **[`fact`](../reference/adapter.md#fact).** Opcional: o fato que cada documento vira. [`type`](../reference/adapter.md#type) é um tipo de fatos da ontologia; [`id`](../reference/adapter.md#id), o campo bruto com o ID do fato na fonte; [`target`](../reference/adapter.md#target), a entidade (ou lista de entidades, em ordem de preferência) de que o fato trata: o primeiro nome que resolver vai para `context.target`. [`actor`](../reference/adapter.md#actor), opcional, é a entidade que agiu, como a identidade de um acesso, e vai para `context.actor`; um ator sem correspondência entra nas pendências como um alvo. [`fields`](../reference/adapter.md#fields) copia campos brutos para o documento do fato, cada um direto (`title: vulnerability.title`) ou com um mapa de valores ([`field`](../reference/adapter.md#field) e [`values`](../reference/adapter.md#values)); um valor bruto fora do mapa passa como está. [`fixed`](../reference/adapter.md#fixed) grava o mesmo valor em todos os fatos da fonte. A carga acrescenta `context.id`, `context.type` e `context.source`. [`links`](../reference/adapter.md#links) grava uma entidade resolvida num campo do fato, com o ID e o tipo, como o destino de um fluxo (`links: {destination: destination}`). [`title`](../reference/adapter.md#title) monta o título com campos brutos entre chaves, como `"{src_ip} → {dst_ip}:{dst_port}/{protocol}"`; um campo ausente vira texto vazio.
 
 **[`relationships`](../reference/adapter.md#relationships).** Cada regra liga duas entidades do mesmo documento por uma relação do grafo: [`id`](../reference/adapter.md#id) é o nome da regra, único no arquivo; [`from`](../reference/adapter.md#from) e [`to`](../reference/adapter.md#to) são nomes locais; [`relationship`](../reference/adapter.md#relationship) é uma relação da ontologia que aceita aqueles tipos e que não é de fatos. [`since`](../reference/adapter.md#since) é o campo bruto com o início da validade; com `null`, vale o `@timestamp` do documento. A aresta guarda `source`, `since`, a regra e a versão da ontologia. A lista pode ser vazia (`relationships: []`), mas é obrigatória. Um adaptador com `actor` é um log de eventos, e a lista dele fica vazia: o par ator e alvo de cada evento já está no fato, e uma aresta por evento faria o grafo crescer com o volume do log em vez do número de entidades. O validador recusa um log de eventos com relações.
@@ -117,6 +142,22 @@ relationships:
       by: {port: dst_port, protocol: protocol}
       count: flows
       sum: {bytes: bytes}
+```
+
+**[`until`](../reference/adapter.md#until) e [`attributes`](../reference/adapter.md#attributes) numa regra.** Opcionais.
+
+- **`until`:** o campo bruto com o fim da validade da aresta. Um documento sem ele, ou com ele vazio, cria uma aresta em vigor. Com `until`, a mesma ligação com dois inícios diferentes vira duas arestas, como uma regra de firewall aberta, fechada e aberta de novo. Não vale junto com `summary`, que tem o seu próprio `until`.
+- **`attributes`:** os atributos da aresta lidos de campos brutos, como a porta e a regra que abre uma exposição. Cada um precisa ser atributo da relação na ontologia. `source`, `since`, `until`, `rule`, `proposal` e `ontology_version` são reservados.
+
+```text
+relationships:
+  - id: internet_exposes_entry_point
+    from: internet
+    relationship: EXPOSES
+    to: entry_point
+    since: rule_added_at
+    until: rule_removed_at
+    attributes: {port: rule.from_port, protocol: rule.protocol, opened_by: security_group.id}
 ```
 
 **[`proposal`](../reference/adapter.md#proposal).** A proposta da descoberta que acrescentou a entidade ou a regra, ou `null` para o que foi escrito à mão.

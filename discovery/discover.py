@@ -55,7 +55,7 @@ def discover(workspace=None, graph=None, facts=None, write=True):
     for source in raw_sources(facts):
         ad = adapters.get(source)
         profiles, dates = profile.profile_index(facts, raw_index(source), thresholds)
-        already = {e["field"] for e in ((ad or {}).get("entities") or {}).values()}
+        already = {e["field"] for e in ((ad or {}).get("entities") or {}).values() if e.get("field")}
         fields, maps = [], []
         for field, pf in profiles.items():
             r = mappings.classify(pf, index, model, thresholds, already)

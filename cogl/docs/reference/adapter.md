@@ -4,7 +4,7 @@
 
 Palavras do arquivo `adapters/<fonte>.yaml`. A descrição de cada uma vem da gramática (`adapter.schema.yaml`), em inglês, como aparece no editor. Os caminhos usam `[]` para "cada item da lista" e `<...>` para um nome escolhido por quem escreve.
 
-[`actor`](#actor) · [`address`](#address) · [`at`](#at) · [`by`](#by) · [`count`](#count) · [`description`](#description) · [`entities`](#entities) · [`external`](#external) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`links`](#links) · [`network`](#network) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`scope`](#scope) · [`since`](#since) · [`source`](#source) · [`sum`](#sum) · [`summary`](#summary) · [`target`](#target) · [`title`](#title) · [`to`](#to) · [`type`](#type) · [`until`](#until) · [`value`](#value) · [`values`](#values)
+[`actor`](#actor) · [`address`](#address) · [`at`](#at) · [`attributes`](#attributes) · [`by`](#by) · [`count`](#count) · [`create`](#create) · [`description`](#description) · [`entities`](#entities) · [`external`](#external) · [`fact`](#fact) · [`field`](#field) · [`fields`](#fields) · [`fixed`](#fixed) · [`from`](#from) · [`id`](#id) · [`index`](#index) · [`key`](#key) · [`links`](#links) · [`network`](#network) · [`normalization`](#normalization) · [`proposal`](#proposal) · [`relationship`](#relationship) · [`relationships`](#relationships) · [`scope`](#scope) · [`since`](#since) · [`source`](#source) · [`sum`](#sum) · [`summary`](#summary) · [`target`](#target) · [`title`](#title) · [`to`](#to) · [`type`](#type) · [`until`](#until) · [`value`](#value) · [`values`](#values)
 
 ## `actor` { #actor }
 
@@ -65,6 +65,39 @@ entities:
     address: {network: network, at: start}
 ```
 
+## `attributes` { #attributes }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.create.attributes`
+
+- **Descrição:** Each attribute of the node, from a raw field or from a raw field with a value map. A required attribute that is missing, or a value outside the map, leaves the entity pending as missing_attribute.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** sim
+
+**Onde aparece:** `relationships[].attributes`
+
+- **Descrição:** Attributes of the edge from raw fields (attribute name to raw field). Each must be an attribute of the relationship in the ontology; source, since, until, rule, proposal and ontology_version are reserved.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+create:
+  attributes:
+    name: load_balancer.name
+    kind: {field: load_balancer.type, values: {application: load_balancer}}
+relationships:
+  - id: internet_exposes
+    from: internet
+    relationship: EXPOSES
+    to: entry_point
+    attributes: {port: from_port, protocol: ip_protocol, opened_by: group_id}
+```
+
 ## `by` { #by }
 
 **Origem:** COGL (própria)
@@ -117,6 +150,30 @@ relationships:
       by: {port: dst_port, protocol: protocol}
       count: flows
       sum: {bytes: bytes}
+```
+
+## `create` { #create }
+
+**Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.create`
+
+- **Descrição:** The entity is a node only the source knows (such as a load balancer): its ID is the value of the field, and the load creates it with the source and the attributes read from the document. A node that already exists with that ID is used as it is. When the source is loaded again, its nodes that no document brought are deleted.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
+**Exemplo:**
+
+```yaml
+entities:
+  entry_point:
+    field: load_balancer.arn
+    type: EntryPoint
+    create:
+      attributes:
+        name: load_balancer.name
+        kind: {field: load_balancer.type, values: {application: load_balancer}}
 ```
 
 ## `description` { #description }
@@ -204,10 +261,10 @@ fact:
 
 **Onde aparece:** `entities.<local_name>.field`
 
-- **Descrição:** Raw field that holds the value, with dots for nesting.
+- **Descrição:** Raw field that holds the value, with dots for nesting. Required except with fixed.
 - **Valor:** texto
 - **Valores aceitos:** —
-- **Obrigatória:** sim
+- **Obrigatória:** não
 
 **Onde aparece:** `entities.<local_name>.scope.field`
 
@@ -216,7 +273,7 @@ fact:
 - **Valores aceitos:** —
 - **Obrigatória:** sim
 
-**Onde aparece:** `fact.fields.<field>.field`
+**Onde aparece:** `entities.<local_name>.create.attributes.<property>.field`, `fact.fields.<field>.field`
 
 - **Descrição:** Raw field.
 - **Valor:** texto
@@ -256,6 +313,13 @@ fields:
 
 **Origem:** COGL (própria)
 
+**Onde aparece:** `entities.<local_name>.fixed`
+
+- **Descrição:** ID of the node the entity always is, in every document, instead of a raw field (such as internet). The type must have the fixed key (fixed_id); the load creates the node when it does not exist.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
 **Onde aparece:** `fact.fixed`
 
 - **Descrição:** Fields with the same value in every fact of the source.
@@ -266,8 +330,11 @@ fields:
 **Exemplo:**
 
 ```yaml
-fixed:
-  context.synthetic: true
+entities:
+  internet: {type: Internet, fixed: internet}
+fact:
+  fixed:
+    context.synthetic: true
 ```
 
 ## `from` { #from }
@@ -401,7 +468,7 @@ entities:
 
 **Onde aparece:** `entities.<local_name>.normalization`
 
-- **Descrição:** How the raw value and the entity are turned into comparable keys. Each entity declares normalization or address.
+- **Descrição:** How the raw value and the entity are turned into comparable keys. Each entity declares exactly one of normalization, address, fixed or create.
 - **Valor:** mapa
 - **Valores aceitos:** —
 - **Obrigatória:** não
@@ -677,6 +744,13 @@ entities:
 
 **Origem:** COGL (própria)
 
+**Onde aparece:** `relationships[].until`
+
+- **Descrição:** Raw field with the end of validity. A document without it, or with it empty, makes an edge in force. Not with summary, whose until rules.
+- **Valor:** texto
+- **Valores aceitos:** —
+- **Obrigatória:** não
+
 **Onde aparece:** `relationships[].summary.until`
 
 - **Descrição:** Raw field whose latest value becomes the until of the edge.
@@ -688,6 +762,12 @@ entities:
 
 ```yaml
 relationships:
+  - id: internet_exposes
+    from: internet
+    relationship: EXPOSES
+    to: entry_point
+    since: rule_added_at
+    until: rule_removed_at
   - id: flow_connection
     from: source
     relationship: CONNECTS_TO
@@ -720,6 +800,13 @@ normalization: {value: strip_digest_prefix, key: id}
 ## `values` { #values }
 
 **Origem:** COGL (própria)
+
+**Onde aparece:** `entities.<local_name>.create.attributes.<property>.values`
+
+- **Descrição:** Raw value to the value stored in the node.
+- **Valor:** mapa
+- **Valores aceitos:** —
+- **Obrigatória:** sim
 
 **Onde aparece:** `fact.fields.<field>.values`
 

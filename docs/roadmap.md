@@ -25,7 +25,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R4 | Limites e totais ("N de M") em todo resultado cortado | concluído | M | [bounded-lists](../openspec/changes/archive/2026-12-01-bounded-lists/proposal.md) |
 | R5 | Cálculos pesados em segundo plano | concluído | M | [background-computations](../openspec/changes/archive/2026-12-01-background-computations/proposal.md) |
 | R6 | Integração contínua (CI) | concluído | M | [ci](../openspec/changes/archive/2026-12-01-ci/proposal.md) |
-| R7 | Exposição a partir de fontes reais | ideia | G | `exposure-adapters` |
+| R7 | Exposição a partir de fontes reais | concluído em 2026-12-16 | G | [exposure-adapters](../openspec/changes/archive/2026-12-16-exposure-adapters/proposal.md) |
 | R8 | Fluxos de rede: fatos, destinos externos e conexões | concluído | G | [network-flows](../openspec/changes/archive/2026-12-01-network-flows/proposal.md) |
 | R9 | Eventos do SecOps na investigação | fase 1 concluída; fase 2 depende do aval da segurança | G | [secops-events](../openspec/changes/archive/2026-12-09-secops-events/proposal.md) (fase 1 de 2) |
 | R10 | Padrões de triagem para outros observáveis | concluído | M | [more-triage-patterns](../openspec/changes/archive/2026-12-01-more-triage-patterns/proposal.md) |
@@ -155,7 +155,7 @@ Isso é arrumação, não precisa de change.
 ## Depois
 
 ### R7. Exposição a partir de fontes reais
-**Estado:** ideia · **Change sugerida:** `exposure-adapters` · **Tamanho:** G · **Depende de:** R1
+**Estado:** concluído em 2026-12-16 · **Change:** [exposure-adapters](../openspec/changes/archive/2026-12-16-exposure-adapters/proposal.md) · **Tamanho:** G · Dados reais dependem do aval da segurança; o fim da exposição pelo histórico de configuração ficou para o R23
 
 **A ideia:** um adaptador por fonte, gerando as mesmas arestas `EXPOSES` e `ROUTES_TO` dos dados sintéticos:
 - **Cartography:** load balancers, listeners e security groups com regras `0.0.0.0/0`;

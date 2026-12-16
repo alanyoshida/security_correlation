@@ -1,0 +1,29 @@
+source: cspm_exposure
+index: raw-cspm_exposure
+description: >-
+  Acesso público apontado pelo CSPM: um documento por achado de bucket ou banco aberto para a internet, com a
+  configuração que abre o acesso e, quando o achado foi resolvido, a data (openspec/changes/exposure-adapters).
+entities:
+  internet:
+    type: Internet
+    fixed: internet
+    proposal: null
+  resource:
+    field: resource.id
+    type: Resource
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+relationships:
+  - id: internet_exposes_resource
+    from: internet
+    relationship: EXPOSES
+    to: resource
+    since: detected_at
+    until: resolved_at
+    attributes:
+      port: exposure.port
+      protocol: exposure.protocol
+      opened_by: finding.setting
+    proposal: null

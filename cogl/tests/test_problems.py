@@ -110,7 +110,7 @@ class Located(unittest.TestCase):
         machine.update(field="host.ip", address={"network": "network", "at": "@timestamp", "external": "Image"})
         self.assertEqual(checks.validate_adapter(m, adapter, "tenable_vm.yaml"), [])
         cases = {
-            "declare normalization or address, one of them": lambda e: e.update(
+            "declare exactly one of normalization, address, fixed, create": lambda e: e.update(
                 normalization={"value": "identity", "key": "id"}),
             "Identity does not hold addresses": lambda e: e.update(type="Identity"),
             "address and scope cannot go together": lambda e: e.update(
@@ -128,11 +128,65 @@ class Located(unittest.TestCase):
                 self.assert_located(bad, found)
         neither = copy.deepcopy(adapter)
         del neither["entities"]["machine"]["address"]
-        self.assertTrue(any("declare normalization or address" in str(p)
+        self.assertTrue(any("declare exactly one of" in str(p)
                             for p in checks.validate_adapter(m, neither, "tenable_vm.yaml")))
         missing = copy.deepcopy(adapter)
         del missing["entities"]["machine"]["address"]["at"]
         self.assertTrue(checks.validate_adapter(m, missing, "tenable_vm.yaml"))
+
+    def exposure_model(self):
+        """The example with an Internet type (fixed key) and EXPOSES, as the project's ontology has them."""
+        import tempfile
+        folder = Path(tempfile.mkdtemp())
+        text = (EXAMPLE / "ontology.yaml").read_text(encoding="utf-8")
+        text = text.replace("types:\n", "types:\n  Internet:\n    storage: graph\n    key: fixed_id\n"
+                            "    attributes:\n      name: {required: true}\n", 1)
+        text = text.replace("  - name: HAS_ADDRESS\n", "  - name: EXPOSES\n    from: [Internet]\n    to: [Resource]\n"
+                            "    attributes:\n      port: {}\n      protocol: {}\n  - name: HAS_ADDRESS\n", 1)
+        (folder / "ontology.yaml").write_text(text, encoding="utf-8")
+        return model.load(folder)
+
+    def test_adapter_fixed_create_until_and_properties(self):
+        """openspec/changes/exposure-adapters: a fixed entity, an entity created from the document, and until and
+        attributes on a rule."""
+        m = self.exposure_model()
+        adapter = {
+            "source": "cloud_exposure", "index": "raw-cloud_exposure", "description": "Exposure.",
+            "entities": {
+                "internet": {"type": "Internet", "fixed": "internet"},
+                "machine": {"field": "instance.arn", "type": "VirtualMachine",
+                            "create": {"attributes": {"name": "instance.name",
+                                                      "environment": {"field": "env", "values": {"p": "prod"}}}}},
+            },
+            "relationships": [{"id": "internet_exposes", "from": "internet", "relationship": "EXPOSES",
+                               "to": "machine", "since": "added_at", "until": "removed_at",
+                               "attributes": {"port": "from_port", "protocol": "ip_protocol"}}],
+        }
+        self.assertEqual(checks.validate_adapter(m, adapter, "cloud_exposure.yaml"), [])
+        entity = lambda name: lambda a: a["entities"][name]
+        rule = lambda a: a["relationships"][0]
+        cases = {
+            "declare exactly one of normalization, address, fixed, create (found normalization, create)":
+                lambda a: entity("machine")(a).update(normalization={"value": "identity", "key": "id"}),
+            "VirtualMachine has no fixed key, so it cannot be fixed (allowed: Internet)":
+                lambda a: a["entities"].update(other={"type": "VirtualMachine", "fixed": "x"}),
+            "a fixed entity has no field": lambda a: entity("internet")(a).update(field="x"),
+            "field is required unless the entity is fixed": lambda a: entity("machine")(a).pop("field"),
+            "VirtualMachine has no attribute region":
+                lambda a: entity("machine")(a)["create"]["attributes"].update(region="r"),
+            "create must read the required attribute name of VirtualMachine":
+                lambda a: entity("machine")(a)["create"]["attributes"].pop("name"),
+            "until and summary cannot go together": lambda a: rule(a).update(
+                summary={"by": {"port": "from_port"}, "count": "n"}),
+            "attribute source is reserved": lambda a: rule(a)["attributes"].update(source="x"),
+            "EXPOSES has no attribute opened": lambda a: rule(a)["attributes"].update(opened="x"),
+        }
+        for message, change in cases.items():
+            with self.subTest(message):
+                bad = copy.deepcopy(adapter)
+                change(bad)
+                found = checks.validate_adapter(m, bad, "cloud_exposure.yaml")
+                self.assertTrue(any(message in str(p) for p in found), found)
 
     def test_adapter_links_title_and_summary(self):
         m = model.load(EXAMPLE)

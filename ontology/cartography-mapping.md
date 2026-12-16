@@ -67,6 +67,20 @@ Relações auxiliares úteis para a travessia: `(:AWSEKSCluster)-[:MAPS_TO]->(:K
 
 **HAS_ADDRESS não é temporal, e o IP de pod não existe.** O Cartography guarda o IP atual da instância como propriedade (`privateipaddress`, e no `AWSNetworkInterface` ligado por `NETWORK_INTERFACE`), sem `since` e `until`. **Do pod, não guarda IP nenhum**, nem o atual (confirmado no ensaio com `kind`). Para o cenário do IP, o vínculo entre IP de pod, horário e workload tem que vir de outra fonte (SecOps, flow logs ou um coletor da API do Kubernetes). No ensaio, os nós `AWSEC2PrivateIp` não se ligaram à instância. O nome da VPC só vem com a sincronização de tags (`resourcegroupstaggingapi`). Para um IP em um horário passado, a resolução precisa vir dos logs do SecOps.
 
+**Exposição: o Cartography traz o estado de agora** (ensaio de 16/12/2026, `experiments/aws-rehearsal/export_exposure.py`). Rótulos conferidos na versão 0.144.0:
+
+- `LoadBalancerV2` (`scheme: internet-facing`), com `ELBV2_LISTENER` até `ELBV2Listener`, `MEMBER_OF_EC2_SECURITY_GROUP` até `EC2SecurityGroup` e `EXPOSE` até a `EC2Instance` de destino. O `EXPOSE` só aparece com a sincronização `ec2:load_balancer_v2:expose`, que não vem nas padrão;
+- a regra aberta é `IpPermissionInbound` (`fromport`, `toport`, `protocol`), ligada ao security group por `MEMBER_OF_EC2_SECURITY_GROUP` (da regra para o grupo) e ao `IpRange` `0.0.0.0/0` por `MEMBER_OF_IP_RULE` (do range para a regra);
+- a instância com IP público tem `publicipaddress`, e o security group vem pelo `NetworkInterface`. As propriedades `exposed_internet` vieram vazias;
+- no Kubernetes, `KubernetesService` (`type: LoadBalancer`) e `KubernetesIngress`, ligados por `TARGETS` (do ingress para o service e do service para os pods).
+
+Lacunas:
+
+- **Sem fim de exposição.** Uma regra fechada some na sincronização seguinte, sem data. O adaptador aceita `rule_removed_at`, mas do Cartography ela vem sempre vazia. O histórico viria da configuração da conta (R23).
+- **O `Service` não guarda porta nem anotações.** A exposição pelo `Service` fica sem porta e sem o security group; a do `Ingress` tem a porta do backend.
+- **Bucket público não vem do Cartography.** É um achado de CSPM, pela fonte `cspm_exposure`.
+- **O kind não tem load balancer.** O `Service` fica sem IP externo; a exposição vale pelo tipo.
+
 **BusinessUnit, Owner, BELONGS_TO e OWNED_BY** vêm da planilha, pela carga da tarefa 3.3.
 
 ## Cobertura do cenário T1078.004

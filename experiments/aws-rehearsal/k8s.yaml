@@ -52,3 +52,35 @@ spec:
           image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/worker-conciliacao:2.0.0
           imagePullPolicy: IfNotPresent
           command: ["sleep", "infinity"]
+---
+# Exposure (openspec/changes/exposure-adapters): a Service of type LoadBalancer and an Ingress in front of the
+# api-checkout. kind has no load balancer provider, so the Service stays without an external IP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-checkout
+  namespace: apps
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-security-groups: sg-checkout-443
+spec:
+  type: LoadBalancer
+  selector: {app: api-checkout}
+  ports:
+    - {name: https, port: 443, targetPort: 8443, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api-checkout
+  namespace: apps
+spec:
+  rules:
+    - host: checkout.exemplo.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api-checkout
+                port: {number: 443}

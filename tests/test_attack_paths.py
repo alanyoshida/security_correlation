@@ -125,7 +125,7 @@ class OnTheData(unittest.TestCase):
         lb = g.cypher("MATCH (:Entity:Internet)-[r:EXPOSES]->(e:Entity:EntryPoint {name: 'lb-api-checkout'}) "
                       "RETURN properties(r) AS r, e.kind AS kind")[0]
         self.assertEqual((lb["kind"], lb["r"]["port"], lb["r"]["protocol"], lb["r"]["opened_by"], lb["r"]["source"]),
-                         ("load_balancer", "443", "tcp", "sg-0a1b-checkout-443", "synthetic"))
+                         ("load_balancer", "443", "tcp", "sg-0a1b-checkout-443", "kubernetes_exposure"))
         closed = g.cypher("MATCH (:Entity:Internet)-[r:EXPOSES]->(e:Entity {id: $id}) RETURN r.until AS until",
                           id=self.c["traps"]["closed_exposure"]["entry"])[0]
         self.assertLess(closed["until"], self.c["at"])

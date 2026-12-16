@@ -330,8 +330,35 @@ adapter:
   fixed:
     origin: cogl
     example: |
-      fixed:
-        context.synthetic: true
+      entities:
+        internet: {type: Internet, fixed: internet}
+      fact:
+        fixed:
+          context.synthetic: true
+  create:
+    origin: cogl
+    example: |
+      entities:
+        entry_point:
+          field: load_balancer.arn
+          type: EntryPoint
+          create:
+            attributes:
+              name: load_balancer.name
+              kind: {field: load_balancer.type, values: {application: load_balancer}}
+  attributes:
+    origin: cogl
+    example: |
+      create:
+        attributes:
+          name: load_balancer.name
+          kind: {field: load_balancer.type, values: {application: load_balancer}}
+      relationships:
+        - id: internet_exposes
+          from: internet
+          relationship: EXPOSES
+          to: entry_point
+          attributes: {port: from_port, protocol: ip_protocol, opened_by: group_id}
   from:
     origin: cogl
     example: |
@@ -495,6 +522,12 @@ adapter:
     origin: cogl
     example: |
       relationships:
+        - id: internet_exposes
+          from: internet
+          relationship: EXPOSES
+          to: entry_point
+          since: rule_added_at
+          until: rule_removed_at
         - id: flow_connection
           from: source
           relationship: CONNECTS_TO

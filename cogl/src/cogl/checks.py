@@ -154,6 +154,41 @@ def address_errors(model, ent, where, at):
     return errors
 
 
+FORMS = ("normalization", "address", "fixed", "create")
+RESERVED_EDGE_PROPERTIES = ("source", "since", "until", "rule", "proposal", "ontology_version")
+
+
+def form_errors(model, ent, where, at):
+    """Errors of the form of an entity: exactly one of FORMS, a field unless fixed, fixed only on a type with the
+    fixed key, and create with attributes the type has, the required ones declared."""
+    errors, type_ = [], ent["type"]
+    forms = [f for f in FORMS if ent.get(f) is not None]
+    if len(forms) != 1:
+        errors.append(Problem(f"{where}: declare exactly one of {', '.join(FORMS)}"
+                              + (f" (found {', '.join(forms)})" if forms else ""), at))
+    if ent.get("fixed") is None and not ent.get("field"):
+        errors.append(Problem(f"{where}: field is required unless the entity is fixed", at))
+    known = type_ in model.types
+    if ent.get("fixed") is not None:
+        if ent.get("field"):
+            errors.append(Problem(f"{where}: a fixed entity has no field", at + ("field",)))
+        if known and model.types[type_].key != "fixed_id":
+            allowed = sorted(t.name for t in model.types.values() if t.key == "fixed_id" and not t.abstract)
+            errors.append(Problem(f"{where}: {type_} has no fixed key, so it cannot be fixed "
+                                  f"(allowed: {', '.join(allowed)})", at + ("fixed",)))
+    create = ent.get("create")
+    if create is not None and known:
+        attributes = model.types[type_].attributes
+        for name in create["attributes"]:
+            if name not in attributes:
+                errors.append(Problem(f"{where}: {type_} has no attribute {name}", at + ("create", "attributes", name)))
+        for name, spec in attributes.items():
+            if spec.get("required") and name not in create["attributes"]:
+                errors.append(Problem(f"{where}: create must read the required attribute {name} of {type_}",
+                                      at + ("create", "attributes")))
+    return errors
+
+
 def validate_adapter(model, ad, file_name):
     """Grammar errors of the adapter or, when there are none, its meaning errors:
     types, relationships, normalizations and local names."""
@@ -163,15 +198,15 @@ def validate_adapter(model, ad, file_name):
     errors = []
     entities = ad["entities"]
     for local, ent in entities.items():
-        where, at = f"{file_name}: entities.{local} (field {ent['field']})", ("entities", local)
+        where, at = (f"{file_name}: entities.{local} "
+                     + (f"(field {ent['field']})" if ent.get("field") else f"(fixed {ent.get('fixed')})")), ("entities", local)
         type_ = ent["type"]
         if type_ not in model.types:
             errors.append(Problem(f"{where}: unknown type {type_}", at + ("type",)))
         elif not model.is_graph_entity(type_):
             errors.append(Problem(f"{where}: {type_} is not a graph entity", at + ("type",)))
         norm, address = ent.get("normalization"), ent.get("address")
-        if (norm is None) == (address is None):
-            errors.append(Problem(f"{where}: declare normalization or address, one of them", at))
+        errors += form_errors(model, ent, where, at)
         if norm:
             if norm["value"] not in normalizations.VALUE:
                 errors.append(Problem(f"{where}: unknown value normalization {norm['value']}",
@@ -238,6 +273,13 @@ def validate_adapter(model, ad, file_name):
             if type_ in model.types and not model.compatible(type_, allowed):
                 errors.append(Problem(f"{where}: {type_} is not allowed in '{side}' of {rel.name} "
                                       f"(allowed: {', '.join(allowed)})", at + (side,)))
+        if rule.get("until") and rule.get("summary"):
+            errors.append(Problem(f"{where}: until and summary cannot go together; summary.until rules", at + ("until",)))
+        for name in rule.get("attributes") or {}:
+            if name in RESERVED_EDGE_PROPERTIES:
+                errors.append(Problem(f"{where}: attribute {name} is reserved", at + ("attributes", name)))
+            elif name not in rel.attributes:
+                errors.append(Problem(f"{where}: {rel.name} has no attribute {name}", at + ("attributes", name)))
     return errors
 
 
