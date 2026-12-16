@@ -176,6 +176,35 @@ KUBECONFIG=data/kubeconfig kubectl apply -f k8s.yaml
 KUBECONFIG=data/kubeconfig kubectl get pods -A -o json > data/pods.json
 ```
 
+## Exposição à internet (16/12/2026)
+
+Parte da change `exposure-adapters` (R7, fase 2). O `seed.py` cria um ALB `lb-api-checkout` com listener 443, um security group aberto em 443 para `0.0.0.0/0` e a instância do `api-checkout` como alvo; um bastion com IP público e a porta 22 aberta; e o bucket `comprovantes-pagamentos` com ACL pública. O `k8s.yaml` acrescenta um `Service` `LoadBalancer` e um `Ingress` na frente do `api-checkout`.
+
+O Cartography roda como antes, mais `ec2:security_group` e `ec2:load_balancer_v2`, e depois a sincronização `ec2:load_balancer_v2:expose`, que cria a aresta do load balancer até a instância:
+
+```bash
+AWS_ENDPOINT_URL=http://127.0.0.1:5000 AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing AWS_DEFAULT_REGION=us-east-1 .venv/bin/python run_cartography.py --neo4j-uri bolt://127.0.0.1:7688 --selected-modules aws --aws-regions us-east-1 --aws-best-effort-mode --aws-requested-syncs "ec2:load_balancer_v2:expose"
+```
+
+Com o grafo traduzido (`translate.py`), o `export_exposure.py` lê o Neo4j do ensaio, escreve `data/cloud_exposure.json` e `data/kubernetes_exposure.json` e carrega os dois com os mesmos adaptadores dos dados sintéticos:
+
+```bash
+.venv/bin/python experiments/aws-rehearsal/export_exposure.py
+```
+
+Resultado: 2 documentos de `cloud_exposure` e 2 de `kubernetes_exposure`, sem pendências.
+
+| Fonte | Exposto | Porta | Aberto por | Leva a |
+|---|---|---|---|---|
+| `cloud_exposure` | `lb-api-checkout` (EntryPoint) | 443 | security group do ALB | instância do `api-checkout` |
+| `cloud_exposure` | bastion (VirtualMachine) | 22 | security group do bastion | — |
+| `kubernetes_exposure` | `Service` `api-checkout` (EntryPoint) | — | — | workload `api-checkout` |
+| `kubernetes_exposure` | `Ingress` `api-checkout` (EntryPoint) | 443 | — | workload `api-checkout` |
+
+O `CAMINHO-ATAQUE` a partir da internet chega às duas portas de entrada, ao bastion, ao workload e à instância, segue para a imagem, a `api-checkout-role`, a `conciliacao-cross-role` e os três alvos de acesso: o bucket `comprovantes-pagamentos`, o `db-pagamentos` e o `logs-centralizados`.
+
+O que ficou de fora e por quê está em `ontology/cartography-mapping.md`: o fim da exposição (o Cartography só tem o estado atual), a porta e as anotações do `Service`, o bucket público (vem de CSPM, fonte `cspm_exposure`) e o IP externo, que o kind não tem.
+
 ## O que o simulador não cobre
 
 O `run_cartography.py` contorna três lacunas do Moto, todas fora do formato do grafo:

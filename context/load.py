@@ -203,6 +203,20 @@ def apply_cascade(graph_data, spreadsheet, model):
     return resolved, derived, pending, list(nodes.values()), edges
 
 
+def cascade_for_created(graph_data, spreadsheet, model, created, adapter_edges):
+    """Business unit and owner of the resources the adapters created (an entry point), by the same cascade as
+    the inventory, through the LOCATED_IN the adapter gave them. Returns (nodes, edges) for those resources."""
+    ids = {i for i, n in created.items() if n["type"] in model.types and "Resource" in model.ancestors(n["type"])}
+    located = [e for e in adapter_edges if e["relationship"] == "LOCATED_IN" and e["from"] in ids]
+    if not located:
+        return [], []
+    placed = {e["from"] for e in located}
+    data = {"nodes": [n for n in graph_data["nodes"] if n["type"] == "Scope"] + [created[i] for i in sorted(placed)],
+            "edges": [e for e in graph_data["edges"] if e["relationship"] == "CHILD_OF"] + located}
+    _, _, _, nodes, edges = apply_cascade(data, spreadsheet, model)
+    return nodes, edges
+
+
 def create_edges(graph, edges):
     by_rel = {}
     for a in edges:
@@ -316,10 +330,11 @@ def merge_edges(edges, new):
 
 
 def external_nodes(index, edges):
-    """The nodes the adapters created for external addresses that some edge reaches; a node only for a
-    document without edges (a flow without source) is left out."""
+    """The nodes the adapters made: the ones for external addresses that some edge reaches (a node only for a
+    document without edges, such as a flow without source, is left out), the ones created from documents and
+    the fixed ones the graph did not have."""
     ends = {e["from"] for e in edges} | {e["to"] for e in edges}
-    return [n for i, n in index.external.items() if i in ends]
+    return [n for i, n in index.external.items() if i in ends] + list(index.created.values())
 
 
 def write_external(graph, model, nodes):
@@ -331,6 +346,12 @@ def write_external(graph, model, nodes):
         labels = ":".join(f"`{t}`" for t in model.ancestors(type_))
         graph.cypher(f"UNWIND $rows AS l MERGE (n:Entity {{id: l.id}}) SET n += l.props SET n:{labels} "
                      f"{search_index.SEARCH_SET}", rows=rows)
+
+
+def drop_missing_created(graph, source, kept):
+    """Deletes, with their edges, the nodes a source created that no document of the new load brought."""
+    graph.cypher("MATCH (n:Entity) WHERE n.source = $source AND NOT n.id STARTS WITH 'external:' "
+                 "AND NOT n.id IN $kept DETACH DELETE n", source=source, kept=sorted(kept))
 
 
 def drop_orphan_external(graph, source):
@@ -421,6 +442,11 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None, bat
         facts, model, adapters, source_dir, index, enrichment, batch_size)
     external = external_nodes(index, adapter_edges)
     pending.update(adapter_pending)
+    owners_nodes, owners_edges = cascade_for_created(data["graph"], data["spreadsheet"], model, index.created,
+                                                     adapter_edges)
+    known = {n["id"] for n in nodes + external}
+    nodes += [n for n in owners_nodes if n["id"] not in known]
+    extra_edges += owners_edges
     for type_, docs in (("Incident", data["incidents"]), ("Risk", data["risks"])):
         if docs:
             facts_count[model.index_of(type_)] += facts.bulk_write(
@@ -441,7 +467,8 @@ def load(source_dir="data/synthetic", graph=None, facts=None, ontology=None, bat
         "derived_from_spreadsheet": {"nodes": len(extra_nodes), "edges": len(extra_edges)},
         "adapter_edges": len(adapter_edges),
         "crown_jewels": {"nodes": jewels["nodes"], "edges": jewels["edges"]},
-        "external_nodes": len(external),
+        "external_nodes": len(external) - len(index.created),
+        "created_nodes": len(index.created),
         "neo4j": {"nodes": in_database["nodes"], "edges": in_database["edges"]},
         "elasticsearch": {i: facts.call("GET", f"{i}/_count")["count"]
                           for i in {**facts_count, **raw_count}},
@@ -517,6 +544,8 @@ def reload_source(source, graph=None, facts=None, ontology=None, proposal=None):
     write_external(graph, model, external_nodes(index, list(edges.values())))
     create_edges(graph, list(edges.values()))
     drop_orphan_external(graph, source)
+    if any(e.get("create") for e in ad["entities"].values()):
+        drop_missing_created(graph, source, index.touched.get(source, ()))
     computations.mark(facts, "source", ontology, detail=source, version=model.version)
     return {"source": source, "edges": len(edges), "facts": count,
             "pending": {k: len(v) for k, v in pending.items()}}

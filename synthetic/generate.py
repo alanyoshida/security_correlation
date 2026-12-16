@@ -354,19 +354,22 @@ def build_graph(rng):
 
 
 # Exposure to the internet (attack paths). Each entry: (entry point or None, kind, scope, target name,
-# port, protocol, rule that opens it, since, until). Without an entry point, the internet reaches the
+# port, protocol, rule that opens it, since, until, source). Without an entry point, the internet reaches the
 # target directly (public IP, public bucket). The dev load balancer was closed before the alert: a trap
-# for the time filter.
+# for the time filter. The exposure reaches the graph through the raw documents of its source and the
+# adapters (openspec/changes/exposure-adapters); the graph built here only feeds the answer key.
 EXPOSURES = [
     ("lb-api-checkout", "load_balancer", "pagamentos-prod", "api-checkout", "443", "tcp", "sg-0a1b-checkout-443",
-     "2026-03-01T00:00:00Z", None),
+     "2026-03-01T00:00:00Z", None, "kubernetes_exposure"),
     (None, "public_ip", "pagamentos-prod", "bastion-pagamentos", "22", "tcp", "sg-0c2d-bastion-22",
-     "2026-05-10T00:00:00Z", None),
+     "2026-05-10T00:00:00Z", None, "cloud_exposure"),
     (None, None, "pagamentos-prod", "comprovantes-pagamentos", "443", "tcp", "s3-public-access-block-disabled",
-     "2026-10-02T00:00:00Z", None),
+     "2026-10-02T00:00:00Z", None, "cspm_exposure"),
     ("lb-api-checkout-dev", "load_balancer", "pagamentos-dev", "api-checkout", "443", "tcp", "sg-0e3f-checkout-dev-443",
-     "2026-06-01T00:00:00Z", "2026-11-15T00:00:00Z"),
+     "2026-06-01T00:00:00Z", "2026-11-15T00:00:00Z", "cloud_exposure"),
 ]
+EXPOSURE_TYPES = {"Internet", "EntryPoint"}
+EXPOSURE_RELATIONSHIPS = {"EXPOSES", "ROUTES_TO"}
 
 
 def entry_point_id(account, name):
@@ -375,7 +378,7 @@ def entry_point_id(account, name):
 
 def add_exposure(g, scopes, resources):
     g.node("Internet", "internet", name="internet")
-    for entry, kind, scope, target, port, protocol, rule, since, until in EXPOSURES:
+    for entry, kind, scope, target, port, protocol, rule, since, until, _ in EXPOSURES:
         e = scopes[scope]
         reached = resources[(scope, target)]
         if entry:
@@ -385,6 +388,41 @@ def add_exposure(g, scopes, resources):
             g.edge(eid, "ROUTES_TO", reached, since=since, until=until)
             reached = eid
         g.edge("internet", "EXPOSES", reached, port=port, protocol=protocol, opened_by=rule, since=since, until=until)
+
+
+def exposure_records(g, scopes, resources):
+    """The exposure of the scenario as each source writes it: cloud_exposure (load balancers and public IPs with
+    the open security group rule, in the shape Cartography gives), cspm_exposure (public access findings) and
+    kubernetes_exposure (Services of type LoadBalancer and Ingresses)."""
+    raw = {"cloud_exposure": [], "cspm_exposure": [], "kubernetes_exposure": []}
+    for n, (entry, kind, scope, target, port, protocol, rule, since, until, source) in enumerate(EXPOSURES, 1):
+        e = scopes[scope]
+        reached = resources[(scope, target)]
+        account = {"account_id": e["ref"], "account_name": scope, "cloud": e["cloud"], "environment": e["environment"]}
+        lb = {"arn": entry_point_id(e["ref"], entry), "name": entry, "type": "application"} if entry else None
+        if source == "cloud_exposure":
+            doc = {"id": f"EXP-CLOUD-{n:03d}", **account,
+                   "security_group": {"id": rule},
+                   "rule": {"from_port": int(port), "to_port": int(port), "protocol": protocol, "range": "0.0.0.0/0"},
+                   "rule_added_at": since, "rule_removed_at": until, "synthetic": True}
+            if lb:
+                doc["load_balancer"] = {**lb, "target_arn": reached}
+            else:
+                doc["instance"] = {"arn": reached, "name": target, "public_ip": "198.51.100.10"}
+        elif source == "cspm_exposure":
+            doc = {"finding": {"id": f"EXP-CSPM-{n:03d}", "type": "PublicAccess", "setting": rule},
+                   "resource": {"id": reached, "name": target, "type": g.nodes[reached]["type"]}, **account,
+                   "exposure": {"port": port, "protocol": protocol},
+                   "detected_at": since, "resolved_at": until, "synthetic": True}
+        else:
+            doc = {"kind": "Service", **account,
+                   "metadata": {"name": target, "namespace": "apps", "creationTimestamp": since,
+                                "annotations": {"service.beta.kubernetes.io/aws-load-balancer-security-groups": rule}},
+                   "spec": {"type": "LoadBalancer", "port": int(port), "protocol": protocol},
+                   "workload": {"id": reached}, "load_balancer": {**lb, "security_group": rule},
+                   "deleted_at": until, "synthetic": True}
+        raw[source].append(doc)
+    return raw
 
 
 def build_facts(rng, g, scopes, resources, images, repos):
@@ -1322,6 +1360,7 @@ def generate(dest):
     answer_key = build_answer_key(g, scopes, resources, identities, images, repos, findings, incidents, risks)
     raw = raw_sources(rng, g, identities, resources, findings)
     raw["vpc_flow"] = flow_records(g, resources)
+    raw.update(exposure_records(g, scopes, resources))
     answer_key["flows"] = expected_flows(g, resources, raw["vpc_flow"])
     raw.update(data_access_records(scopes, resources, identities))
     answer_key["data_access"] = expected_data_access(scopes, resources, raw)
@@ -1344,7 +1383,11 @@ def generate(dest):
         (dest / name).write_text(
             json.dumps(content, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
-    write("graph.json", {"nodes": sorted(g.nodes.values(), key=lambda n: n["id"]), "edges": g.edges})
+    # The exposure comes through its sources (exposure_records) and the adapters, not through the graph file.
+    exposure = {i for i, n in g.nodes.items() if n["type"] in EXPOSURE_TYPES}
+    write("graph.json", {"nodes": sorted((n for i, n in g.nodes.items() if i not in exposure), key=lambda n: n["id"]),
+                         "edges": [e for e in g.edges if e["relationship"] not in EXPOSURE_RELATIONSHIPS
+                                   and e["from"] not in exposure and e["to"] not in exposure]})
     # The findings arrive through the raw sources and the adapters. The canonical format
     # stays only as an answer key, to check that the adapters rebuild it.
     write("findings_answer_key.json", findings)

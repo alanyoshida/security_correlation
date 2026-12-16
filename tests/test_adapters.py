@@ -258,3 +258,57 @@ class Address(unittest.TestCase):
         self.assertEqual(facts[0]["title"], "10.0.0.1 em allow-web")
         facts, _, _ = self.run_doc(ip="10.0.0.1")
         self.assertEqual(facts[0]["title"], "10.0.0.1 em ")
+
+
+class CreatedAndFixed(unittest.TestCase):
+    """Fixed entities, entities created from the document, and until and attributes on a rule
+    (openspec/changes/exposure-adapters)."""
+
+    def setUp(self):
+        self.model = validate.load_model()
+        self.index = EntityIndex([{"id": "vm", "type": "VirtualMachine", "name": "vm"}], self.model)
+        self.ad = {"source": "cloud_exposure", "entities": {
+            "internet": {"type": "Internet", "fixed": "internet"},
+            "entry": {"field": "lb.arn", "type": "EntryPoint", "create": {"attributes": {
+                "name": "lb.name", "kind": {"field": "lb.type", "values": {"application": "load_balancer"}}}}},
+            "target": {"field": "target", "type": "Compute", "normalization": {"value": "identity", "key": "id"}}},
+            "relationships": [
+                {"id": "exposes", "from": "internet", "relationship": "EXPOSES", "to": "entry", "since": "added",
+                 "until": "removed", "attributes": {"port": "from_port", "protocol": "proto", "opened_by": "sg"}},
+                {"id": "routes", "from": "entry", "relationship": "ROUTES_TO", "to": "target", "since": "added"}]}
+
+    def doc(self, **extra):
+        return {"lb": {"arn": "arn:lb/1", "name": "lb-1", "type": "application"}, "target": "vm",
+                "added": "2026-01-01T00:00:00Z", "from_port": 443, "proto": "tcp", "sg": "sg-1", **extra}
+
+    def test_fixed_and_created_nodes_with_until_and_attributes(self):
+        _, edges, pending = adapt.apply(self.ad, [self.doc(), self.doc(removed="")], self.index, "0.1.0")
+        self.assertEqual(pending, {})
+        self.assertEqual(self.index.created["internet"], {"id": "internet", "type": "Internet",
+                                                          "props": {"name": "internet"}})
+        self.assertEqual(self.index.created["arn:lb/1"]["props"],
+                         {"name": "lb-1", "kind": "load_balancer", "source": "cloud_exposure"})
+        exposes = [e for e in edges if e["relationship"] == "EXPOSES"]
+        self.assertEqual(len(exposes), 1)  # the two documents are the same exposure
+        props = exposes[0]["props"]
+        self.assertEqual((exposes[0]["from"], exposes[0]["to"]), ("internet", "arn:lb/1"))
+        self.assertEqual((props["port"], props["protocol"], props["opened_by"], props["until"], props["rule"]),
+                         ("443", "tcp", "sg-1", None, "exposes"))
+        self.assertIn(("arn:lb/1", "ROUTES_TO", "vm"), [(e["from"], e["relationship"], e["to"]) for e in edges])
+
+    def test_closed_and_reopened_exposure(self):
+        docs = [self.doc(removed="2026-02-01T00:00:00Z"), self.doc(added="2026-03-01T00:00:00Z")]
+        _, edges, _ = adapt.apply(self.ad, docs, self.index, "0.1.0")
+        exposes = sorted((e["props"]["since"], e["props"]["until"]) for e in edges if e["relationship"] == "EXPOSES")
+        self.assertEqual(exposes, [("2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"), ("2026-03-01T00:00:00Z", None)])
+
+    def test_missing_attribute_and_existing_node(self):
+        _, edges, pending = adapt.apply(self.ad, [self.doc(lb={"arn": "arn:lb/2", "name": "x", "type": "network"})],
+                                        self.index, "0.1.0")
+        self.assertEqual(pending, {"cloud_exposure:lb.arn:missing_attribute": ["arn:lb/2 (kind)"]})
+        self.assertNotIn("arn:lb/2", self.index.created)
+        self.assertEqual(edges, [])
+        _, edges, _ = adapt.apply(self.ad, [self.doc(lb={"arn": "vm", "name": "other", "type": "application"})],
+                                  self.index, "0.1.0")
+        self.assertNotIn("vm", self.index.created)  # the inventory node is used as it is
+        self.assertEqual(self.index.touched["cloud_exposure"], {"vm"})

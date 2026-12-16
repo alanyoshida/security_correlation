@@ -8,7 +8,11 @@ What it builds, in us-east-1 of the default Moto account:
   - role "conciliacao-cross-role", which reads and writes the bucket "logs-centralizados";
   - an EC2 instance "api-checkout" with that instance profile and a private IP;
   - RDS instance "db-pagamentos", Lambda "etl-vendas", EKS cluster "eks-pagamentos",
-    ECR repository "api-checkout" with one image.
+    ECR repository "api-checkout" with one image;
+  - the exposure to the internet (openspec/changes/exposure-adapters): an application load balancer
+    "lb-api-checkout" with a listener on 443 and a security group open to 0.0.0.0/0, sending to the
+    api-checkout instance; an instance "bastion-pagamentos" with a public IP and port 22 open; and the
+    bucket "comprovantes-pagamentos" without the public access block.
 
 Usage (Moto on 127.0.0.1:5000):
   .venv/bin/python seed.py
@@ -87,6 +91,31 @@ def main():
                                                      "Tags": [{"Key": "Name", "Value": "api-checkout"}]}])
     instance_id = instance["Instances"][0]["InstanceId"]
 
+    # Exposure: a second subnet (an ALB needs two zones), the open security groups, the load balancer and the bastion.
+    subnet_b = ec2.create_subnet(VpcId=vpc, CidrBlock="10.20.4.0/24", AvailabilityZone=f"{REGION}b")["Subnet"]["SubnetId"]
+    open_443 = ec2.create_security_group(GroupName="sg-checkout-443", Description="checkout 443 from the internet",
+                                         VpcId=vpc)["GroupId"]
+    ec2.authorize_security_group_ingress(GroupId=open_443, IpPermissions=[{
+        "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}])
+    open_22 = ec2.create_security_group(GroupName="sg-bastion-22", Description="ssh from the internet",
+                                        VpcId=vpc)["GroupId"]
+    ec2.authorize_security_group_ingress(GroupId=open_22, IpPermissions=[{
+        "IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}])
+    elb = client("elbv2")
+    lb = elb.create_load_balancer(Name="lb-api-checkout", Subnets=[subnet, subnet_b], SecurityGroups=[open_443],
+                                  Scheme="internet-facing", Type="application")["LoadBalancers"][0]["LoadBalancerArn"]
+    group = elb.create_target_group(Name="tg-api-checkout", Protocol="HTTPS", Port=443, VpcId=vpc,
+                                    TargetType="instance")["TargetGroups"][0]["TargetGroupArn"]
+    elb.register_targets(TargetGroupArn=group, Targets=[{"Id": instance_id}])
+    elb.create_listener(LoadBalancerArn=lb, Protocol="HTTPS", Port=443,
+                        DefaultActions=[{"Type": "forward", "TargetGroupArn": group}])
+    bastion = ec2.run_instances(ImageId=image, MinCount=1, MaxCount=1, NetworkInterfaces=[{
+        "DeviceIndex": 0, "SubnetId": subnet, "AssociatePublicIpAddress": True, "Groups": [open_22]}],
+        TagSpecifications=[{"ResourceType": "instance", "Tags": [{"Key": "Name", "Value": "bastion-pagamentos"}]}])
+    bastion_id = bastion["Instances"][0]["InstanceId"]
+    s3.delete_public_access_block(Bucket="comprovantes-pagamentos")
+    s3.put_bucket_acl(Bucket="comprovantes-pagamentos", ACL="public-read")
+
     client("rds").create_db_instance(DBInstanceIdentifier="db-pagamentos", DBInstanceClass="db.t3.micro",
                                      Engine="postgres", MasterUsername="app", MasterUserPassword="not-a-secret-123",
                                      AllocatedStorage=20, StorageEncrypted=False)
@@ -107,7 +136,8 @@ def main():
     ecr.put_image(repositoryName="api-checkout", imageManifest=manifest, imageTag="1.8.2")
 
     print(json.dumps({"account": account, "ou": ou, "access_key": key, "instance": instance_id,
-                      "vpc": vpc, "subnet": subnet}, indent=1))
+                      "vpc": vpc, "subnet": subnet, "load_balancer": lb, "bastion": bastion_id,
+                      "security_groups": {"443": open_443, "22": open_22}}, indent=1))
 
 
 if __name__ == "__main__":

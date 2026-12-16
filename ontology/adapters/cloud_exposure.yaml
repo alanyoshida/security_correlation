@@ -1,0 +1,84 @@
+source: cloud_exposure
+index: raw-cloud_exposure
+description: >-
+  Exposição na nuvem, no formato que sai do Cartography: um documento por regra de entrada de security group
+  aberta para a internet (0.0.0.0/0) num load balancer ou numa instância com IP público. O load balancer vira um
+  EntryPoint criado pela fonte, que manda o tráfego aos destinos dele (openspec/changes/exposure-adapters).
+entities:
+  internet:
+    type: Internet
+    fixed: internet
+    proposal: null
+  entry_point:
+    field: load_balancer.arn
+    type: EntryPoint
+    create:
+      attributes:
+        name: load_balancer.name
+        kind:
+          field: load_balancer.type
+          values:
+            application: load_balancer
+            network: load_balancer
+            gateway: load_balancer
+        cloud_provider: cloud
+        environment: environment
+        scope_name: account_name
+    proposal: null
+  lb_target:
+    field: load_balancer.target_arn
+    type: Compute
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  instance:
+    field: instance.arn
+    type: Compute
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  account:
+    field: account_id
+    type: Scope
+    normalization:
+      value: identity
+      key: last_segment
+    proposal: null
+relationships:
+  - id: internet_exposes_entry_point
+    from: internet
+    relationship: EXPOSES
+    to: entry_point
+    since: rule_added_at
+    until: rule_removed_at
+    attributes:
+      port: rule.from_port
+      protocol: rule.protocol
+      opened_by: security_group.id
+    proposal: null
+  - id: internet_exposes_instance
+    from: internet
+    relationship: EXPOSES
+    to: instance
+    since: rule_added_at
+    until: rule_removed_at
+    attributes:
+      port: rule.from_port
+      protocol: rule.protocol
+      opened_by: security_group.id
+    proposal: null
+  - id: entry_point_routes_to
+    from: entry_point
+    relationship: ROUTES_TO
+    to: lb_target
+    since: rule_added_at
+    until: rule_removed_at
+    proposal: null
+  - id: entry_point_located_in
+    from: entry_point
+    relationship: LOCATED_IN
+    to: account
+    since: rule_added_at
+    proposal: null

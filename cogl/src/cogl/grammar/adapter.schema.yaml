@@ -41,18 +41,18 @@ $defs:
   entity:
     type: object
     additionalProperties: false
-    required: [field, type]
+    required: [type]
     properties:
       field:
-        description: Raw field that holds the value, with dots for nesting.
+        description: Raw field that holds the value, with dots for nesting. Required except with fixed.
         type: string
       type:
         description: Ontology type of the entity. Must be stored in the graph.
         type: string
       normalization:
         description: >-
-          How the raw value and the entity are turned into comparable keys. Each entity declares normalization
-          or address.
+          How the raw value and the entity are turned into comparable keys. Each entity declares exactly one of
+          normalization, address, fixed or create.
         type: object
         additionalProperties: false
         required: [value, key]
@@ -102,6 +102,41 @@ $defs:
               Graph type of the node created for an address outside the internal space that no known resource
               holds (ID external:<ip>). The node stays in the graph only while some edge reaches it.
             type: string
+      fixed:
+        description: >-
+          ID of the node the entity always is, in every document, instead of a raw field (such as internet). The
+          type must have the fixed key (fixed_id); the load creates the node when it does not exist.
+        type: string
+      create:
+        description: >-
+          The entity is a node only the source knows (such as a load balancer): its ID is the value of the field,
+          and the load creates it with the source and the attributes read from the document. A node that already
+          exists with that ID is used as it is. When the source is loaded again, its nodes that no document
+          brought are deleted.
+        type: object
+        additionalProperties: false
+        required: [attributes]
+        properties:
+          attributes:
+            description: >-
+              Each attribute of the node, from a raw field or from a raw field with a value map. A required
+              attribute that is missing, or a value outside the map, leaves the entity pending as
+              missing_attribute.
+            type: object
+            additionalProperties:
+              oneOf:
+                - type: string
+                - type: object
+                  additionalProperties: false
+                  required: [field, values]
+                  properties:
+                    field:
+                      description: Raw field.
+                      type: string
+                    values:
+                      description: Raw value to the value stored in the node.
+                      type: object
+                      additionalProperties: {type: string}
       proposal:
         description: Discovery proposal that added this entity, or null.
         type: [string, 'null']
@@ -179,6 +214,17 @@ $defs:
       since:
         description: Raw field with the start of validity, or null for the load time.
         type: [string, 'null']
+      until:
+        description: >-
+          Raw field with the end of validity. A document without it, or with it empty, makes an edge in force.
+          Not with summary, whose until rules.
+        type: string
+      attributes:
+        description: >-
+          Attributes of the edge from raw fields (attribute name to raw field). Each must be an attribute of the
+          relationship in the ontology; source, since, until, rule, proposal and ontology_version are reserved.
+        type: object
+        additionalProperties: {type: string}
       proposal:
         description: Discovery proposal that added this rule, or null.
         type: [string, 'null']

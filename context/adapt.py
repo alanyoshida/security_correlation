@@ -68,12 +68,40 @@ class EntityIndex:
         self.lineage = {n["id"]: set(model.ancestors(n["type"])) for n in nodes if n["type"] in model.types}
         self.known_addresses = {i for i, lineage in self.lineage.items() if "NetworkAddress" in lineage}
         self.external = {}  # nodes created for addresses outside the internal space: {id: {id, type, props}}
+        # nodes the adapters created (create) or that a fixed entity needed (fixed): {id: {id, type, props}}
+        self.created = {}
+        self.touched = {}  # source: IDs its create entities resolved to (new or existing), for the reload
         self.by_key = {c: {} for c in normalizations.KEY}
         for n in nodes:
-            for name, function in normalizations.KEY.items():
-                key = function(n)
-                if key:
-                    self.by_key[name].setdefault(key, set()).add(n["id"])
+            self.index_keys(n)
+
+    def index_keys(self, n):
+        for name, function in normalizations.KEY.items():
+            key = function(n)
+            if key:
+                self.by_key[name].setdefault(key, set()).add(n["id"])
+
+    def add_node(self, node_id, type_, props):
+        """Registers a node made by the load, so that later documents and adapters resolve to it."""
+        self.nodes[node_id] = {"id": node_id, "type": type_, "name": props.get("name")}
+        self.lineage[node_id] = set(self.model.ancestors(type_)) if type_ in self.model.types else {type_}
+        self.index_keys(self.nodes[node_id])
+        self.created[node_id] = {"id": node_id, "type": type_, "props": props}
+
+    def fixed(self, type_, node_id):
+        """The node of a fixed entity (such as internet), created once when the graph does not have it. It has
+        no source: it belongs to no adapter and is never deleted with one."""
+        if node_id not in self.nodes:
+            self.add_node(node_id, type_, {"name": node_id})
+        return node_id
+
+    def create(self, type_, node_id, props, source):
+        """The node of an entity created from a document. A node that already exists with that ID (from the
+        inventory, or from an earlier document) is used as it is."""
+        if node_id not in self.nodes:
+            self.add_node(node_id, type_, {**props, "source": source})
+        self.touched.setdefault(source, set()).add(node_id)
+        return node_id
 
     @classmethod
     def from_file(cls, nodes, model, edges=None):
@@ -143,12 +171,39 @@ class EntityIndex:
         return sorted(ids)
 
 
+def read_value(doc, origin):
+    """A raw field, or a raw field through a value map (a value outside the map is None)."""
+    if isinstance(origin, dict):
+        raw = get_path(doc, origin["field"])
+        return None if raw is None else (origin.get("values") or {}).get(str(raw))
+    value = get_path(doc, origin)
+    return None if isinstance(value, (dict, list)) else value
+
+
+def created_props(ent, doc, model):
+    """(attributes, missing required attributes) of an entity created from the document."""
+    props = {name: v for name, origin in ent["create"]["attributes"].items()
+             if (v := read_value(doc, origin)) is not None and v != ""}
+    spec = model.types[ent["type"]].attributes if ent["type"] in model.types else {}
+    return props, [n for n, s in spec.items() if (s or {}).get("required") and n not in props]
+
+
 def resolve_entities(ad, doc, index):
     """{local name: id} of the entities that match exactly one entity, and the failures."""
     resolved, failures = {}, []
     for local, ent in (ad.get("entities") or {}).items():
+        if ent.get("fixed") is not None:
+            resolved[local] = index.fixed(ent["type"], ent["fixed"])
+            continue
         raw = get_path(doc, ent["field"])
-        if raw is None or isinstance(raw, (dict, list)):
+        if raw is None or isinstance(raw, (dict, list)) or raw == "":
+            continue
+        if ent.get("create"):
+            props, missing = created_props(ent, doc, index.model)
+            if missing:
+                failures.append((ent["field"], "missing_attribute", f"{raw} ({', '.join(missing)})"))
+            else:
+                resolved[local] = index.create(ent["type"], str(raw), props, ad.get("source"))
             continue
         address = ent.get("address")
         if address:
@@ -238,7 +293,7 @@ def apply(ad, docs, index, version, mark=None):
         resolved, failures = resolve_entities(ad, doc, index)
         # Two entities may read the same field with different types (the target of a management call is an
         # identity or a resource): when one of them matched, the other's miss is not pending.
-        matched = {(ad["entities"][local]["field"]) for local in resolved}
+        matched = {ad["entities"][local].get("field") for local in resolved}
         failures = [f for f in failures if f[0] not in matched]
         for field, reason, value in failures:
             pending.setdefault(f"{ad['source']}:{field}:{reason}", set()).add(value)
@@ -256,10 +311,28 @@ def apply(ad, docs, index, version, mark=None):
                      **{k: v for k, v in mark.items() if k in ("load_state", "proposal")}}
             edge = {"from": resolved[rule["from"]], "relationship": rule["relationship"], "to": resolved[rule["to"]],
                     "props": props}
+            if rule.get("until"):
+                until = get_path(doc, rule["until"])
+                props["until"] = until if until not in ("", None) else None
+                edge["group"] = [since]  # the same exposure opened twice is two edges
+            props.update(edge_attributes(rule, doc, index.model))
             if rule.get("summary"):
                 edge.update(summary_of(rule["summary"], doc))
             merge_edge(edges, edge)
     return facts, list(edges.values()), {k: sorted(v) for k, v in sorted(pending.items())}
+
+
+def edge_attributes(rule, doc, model):
+    """The attributes of the edge read from raw fields: numbers for numeric ranges, text otherwise."""
+    rel = model.relationships.get(rule["relationship"])
+    out = {}
+    for name, field in (rule.get("attributes") or {}).items():
+        value = read_value(doc, field)
+        if value is None or value == "":
+            continue
+        range_ = ((rel.attributes.get(name) if rel else None) or {}).get("range")
+        out[name] = value if range_ in ("integer", "float") else str(value)
+    return out
 
 
 def summary_of(summary, doc):
