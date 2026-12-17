@@ -161,10 +161,32 @@ types:
     attributes:
       name: {required: true}
       cloud_provider: {}
+      email: {description: "E-mail of a person in an identity provider. The same person in two providers is two identities with the same e-mail."}
+      mfa: {description: "Registered MFA methods in order, e.g. otp,webauthn. Missing when there is none."}
+      admin: {range: boolean, description: Administrator in its identity provider.}
+      default_account: {range: boolean, description: "Default account: the root of an AWS account, a factory admin."}
   HumanIdentity: {is_a: Identity}
   WorkloadIdentity:
     is_a: Identity
     description: Role, service account, service principal, managed identity.
+  IdentityProvider:
+    storage: graph
+    key: provider_id
+    description: Where people log in (Keycloak, Workspace, Entra ID, a SAML or OIDC provider of an account).
+    attributes:
+      name: {required: true}
+      kind: {description: "keycloak, google_workspace, entra_id; saml or oidc for a provider known only by an account."}
+      password_policy: {}
+      mfa_required: {range: boolean, description: The provider requires MFA of everyone.}
+  AccessPolicy:
+    storage: graph
+    key: policy_id
+    description: Conditional access policy of a provider; requires MFA or limits where logins come from.
+    attributes:
+      name: {required: true}
+      state: {description: "enabled, report_only or disabled."}
+      requires_mfa: {range: boolean}
+      conditions: {description: "Origins and applications, as text."}
   Credential:
     storage: graph
     key: credential_id
@@ -275,11 +297,9 @@ types:
     index: config_changes
     key: change_id
     description: >
-      One change of one setting of a resource, from its configuration history (AWS Config, Asset
-      Inventory). Only in Elasticsearch, never in the graph: the target is the resource, and there is no
-      actor (who changed it is in the API calls). change.setting names the setting; change.before and
-      change.after are its values. The first item of a resource, or the first after the retention cut,
-      has an empty change.before.
+      One change of one setting of a resource, person, account, identity provider or policy, from a
+      configuration history. Only in Elasticsearch, with no actor (who changed it is in the API calls).
+      change.before and change.after are the values; before is empty in the first item.
   Risk: {storage: facts, index: risks, key: risk_id}
 
 relationships:
@@ -364,6 +384,25 @@ relationships:
     from: [Backup]
     to: [Resource]
     description: The backup copies this resource. since is the creation, until the deletion.
+  - name: AUTHENTICATED_BY
+    from: [HumanIdentity]
+    to: [IdentityProvider]
+    description: The person logs in at this identity provider.
+  - name: TRUSTS
+    from: [Scope, IdentityProvider]
+    to: [IdentityProvider]
+    attributes:
+      protocol: {description: saml or oidc.}
+    description: Federation; the account, project or provider accepts logins from it.
+  - name: DEFINED_IN
+    from: [AccessPolicy]
+    to: [IdentityProvider]
+  - name: APPLIES_TO
+    from: [AccessPolicy]
+    to: [Identity]
+    attributes:
+      effect: {description: "include or exclude. An explicit exclusion beats the inclusion by a group."}
+    description: The policy covers or excludes the identity. Groups are expanded into people.
   - name: CONNECTS_TO
     from: [Resource, ExternalEndpoint]
     to: [Resource, ExternalEndpoint]
@@ -415,11 +454,11 @@ relationships:
     description: What the management call acted on, such as the role assumed or the bucket whose policy changed.
   - name: CHANGES
     from: [ConfigChange]
-    to: [Resource]
+    to: [Resource, Identity, Scope, IdentityProvider, AccessPolicy]
     storage: facts
     description: >
-      The resource whose configuration changed. A change of a security group goes to each resource that uses it;
-      a change of a snapshot or a backup, to the resource it copies.
+      What changed. A security group change goes to each resource that uses it; a snapshot or backup change, to
+      the resource it copies.
 
   # --- Approved by proposal ---
   # Relationships added by approving discovery proposals (discovery/decision.py).

@@ -1,0 +1,57 @@
+source: idp_config
+index: raw-idp_config
+description: >-
+  Mudanças da configuração de identidade (Keycloak, Google Workspace, Entra ID e IAM da AWS), derivadas pelo
+  coletor context/idp_history.py dos estados capturados de cada provedor: um documento por configuração que
+  mudou, com o valor de antes e o de depois. Viram fatos ConfigChange, sem ator. O alvo é a pessoa, a conta, o
+  provedor ou a política, conforme o tipo do objeto (openspec/changes/identity-provider-config).
+entities:
+  person:
+    field: target.identity
+    type: Identity
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  account:
+    field: target.account
+    type: Scope
+    normalization:
+      value: identity
+      key: last_segment
+    proposal: null
+  provider:
+    field: target.provider
+    type: IdentityProvider
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  policy:
+    field: target.policy
+    type: AccessPolicy
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+fact:
+  type: ConfigChange
+  id: change_id
+  target: [person, account, provider, policy]
+  fields:
+    '@timestamp': '@timestamp'
+    cloud.provider: cloud.provider
+    cloud.account.id: cloud.account.id
+    config.provider: idp.provider
+    config.provider_id: idp.id
+    config.object_type: object.type
+    config.object_id: object.id
+    config.resource_name: object.name
+    config.status: config.status
+    change.setting: change.setting
+    change.before: change.before
+    change.after: change.after
+  title: "{object.name}: {change.setting} ({config.status})"
+  fixed:
+    context.synthetic: true
+relationships: []

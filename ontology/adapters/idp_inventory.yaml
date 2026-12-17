@@ -1,0 +1,151 @@
+source: idp_inventory
+index: raw-idp_inventory
+description: >-
+  Provedores de identidade, pessoas, roles de SSO, políticas de acesso condicional e federações, com os períodos,
+  derivados pelo coletor context/idp_history.py do último estado capturado de cada objeto. Um documento por
+  objeto ou por ligação: o provedor, a pessoa, a política e a role de SSO viram nós criados pela fonte, e as
+  ligações vêm depois deles, na mesma fonte (openspec/changes/identity-provider-config).
+entities:
+  provider:
+    field: provider.id
+    type: IdentityProvider
+    create:
+      attributes:
+        name: provider.name
+        kind: provider.kind
+        password_policy: provider.password_policy
+        mfa_required: provider.mfa_required
+    proposal: null
+  person:
+    field: person.id
+    type: HumanIdentity
+    create:
+      attributes:
+        name: person.name
+        email: person.email
+        mfa: person.mfa
+        admin: person.admin
+        default_account: person.default_account
+        cloud_provider: person.cloud_provider
+    proposal: null
+  policy:
+    field: policy.id
+    type: AccessPolicy
+    create:
+      attributes:
+        name: policy.name
+        state: policy.state
+        requires_mfa: policy.requires_mfa
+        conditions: policy.conditions
+    proposal: null
+  role:
+    field: role.id
+    type: WorkloadIdentity
+    create:
+      attributes:
+        name: role.name
+        cloud_provider: role.cloud_provider
+    proposal: null
+  provider_ref:
+    field: provider_ref
+    type: IdentityProvider
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  trusted_ref:
+    field: trusted_ref
+    type: IdentityProvider
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  person_ref:
+    field: person_ref
+    type: Identity
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  role_ref:
+    field: role_ref
+    type: WorkloadIdentity
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  policy_ref:
+    field: policy_ref
+    type: AccessPolicy
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  account:
+    field: account_id
+    type: Scope
+    normalization:
+      value: identity
+      key: last_segment
+    proposal: null
+relationships:
+  - id: person_authenticated_by
+    from: person
+    relationship: AUTHENTICATED_BY
+    to: provider_ref
+    since: since
+    until: until
+    proposal: null
+  - id: person_located_in
+    from: person
+    relationship: LOCATED_IN
+    to: account
+    since: since
+    proposal: null
+  - id: policy_defined_in
+    from: policy
+    relationship: DEFINED_IN
+    to: provider_ref
+    since: since
+    until: until
+    proposal: null
+  - id: role_located_in
+    from: role
+    relationship: LOCATED_IN
+    to: account
+    since: since
+    proposal: null
+  - id: person_can_assume_role
+    from: person_ref
+    relationship: CAN_ASSUME
+    to: role_ref
+    since: since
+    until: until
+    proposal: null
+  - id: policy_applies_to
+    from: policy_ref
+    relationship: APPLIES_TO
+    to: person_ref
+    since: since
+    until: until
+    attributes:
+      effect: effect
+    proposal: null
+  - id: account_trusts
+    from: account
+    relationship: TRUSTS
+    to: trusted_ref
+    since: since
+    until: until
+    attributes:
+      protocol: protocol
+    proposal: null
+  - id: provider_trusts
+    from: provider_ref
+    relationship: TRUSTS
+    to: trusted_ref
+    since: since
+    until: until
+    attributes:
+      protocol: protocol
+    proposal: null

@@ -1,6 +1,6 @@
 # Roteiro: uma investigação completa no portal
 
-Este roteiro percorre o fluxo inteiro do portal sobre o cenário sintético, do alerta à resposta do agente. Leva cerca de 30 minutos. Os resultados esperados foram conferidos pela API em 30/11/2026, com a carga normal de `data/synthetic`: 168 achados e, na contagem atualizada em 16/12/2026, 140 nós (132 do inventário; a internet e as duas portas de entrada da exposição; os dois destinos externos dos fluxos; o snapshot e o backup do `db-pagamentos`; e o pote de ouro).
+Este roteiro percorre o fluxo inteiro do portal sobre o cenário sintético, do alerta à resposta do agente. Leva cerca de 30 minutos. Os resultados esperados foram conferidos pela API em 30/11/2026, com a carga normal de `data/synthetic`: 168 achados e, na contagem atualizada em 17/12/2026, 166 nós. São 132 do inventário; a internet e as duas portas de entrada da exposição; os dois destinos externos dos fluxos; o snapshot e o backup do `db-pagamentos`; o pote de ouro; e 26 da configuração de identidade (5 provedores, 12 pessoas, 3 políticas e 6 roles de SSO).
 
 ## O alerta
 
@@ -99,7 +99,20 @@ Um registro do Elasticsearch ligado a um nó da travessia. Os tipos são estes:
 - **fluxo** (`NetworkFlow`): uma conversa de rede, explicada abaixo;
 - **acesso a dados** (`DataAccess`): uma leitura, escrita, exclusão ou listagem num bucket ou banco, vinda dos eventos de dados do S3 (CloudTrail) ou da auditoria do banco. Ele tem dois IDs: o recurso acessado (o alvo) e a identidade que agiu (o ator). Por isso dá para buscar tanto "quem mexeu neste bucket" quanto "o que esta identidade fez";
 - **chamada de gerenciamento** (`ApiCall`, índice `api_calls`): uma chamada ao controle da cloud, como assumir uma role, criar uma chave de acesso ou mudar a política de um bucket, vinda dos eventos de gerenciamento do CloudTrail. O ator é a identidade que chamou. O alvo, quando o log traz em `resources`, é a identidade ou o recurso sobre o qual ela agiu. O fato guarda o resultado (`api_call.outcome`) e, numa chamada negada, o erro.
-- **mudança de configuração** (`ConfigChange`, índice `config_changes`): uma configuração de um recurso que mudou, com o valor de antes e o de depois, vinda do histórico do AWS Config. Exemplos do cenário: os logs do `logs-centralizados` desligados, uma regra de ciclo de vida que apaga tudo no `backup-2019`, a retenção de backup do `db-pagamentos` zerada e um snapshot dele compartilhado com outra conta. Não tem ator: quem mudou está nas chamadas de gerenciamento. A mudança de um security group vai para cada recurso que o usa, e a de um snapshot ou backup, para o recurso copiado. A triagem de recurso traz as mudanças dos 30 dias anteriores ao horário (`configuration_changes`).
+- **mudança de configuração** (`ConfigChange`, índice `config_changes`): uma configuração de um recurso que mudou, com o valor de antes e o de depois, vinda do histórico do AWS Config. Exemplos do cenário: os logs do `logs-centralizados` desligados, uma regra de ciclo de vida que apaga tudo no `backup-2019`, a retenção de backup do `db-pagamentos` zerada e um snapshot dele compartilhado com outra conta. Não tem ator: quem mudou está nas chamadas de gerenciamento. A mudança de um security group vai para cada recurso que o usa, e a de um snapshot ou backup, para o recurso copiado. A triagem de recurso traz as mudanças dos 30 dias anteriores ao horário (`configuration_changes`). As mudanças da configuração de identidade ficam no mesmo índice, com a pessoa, a conta, o provedor ou a política como alvo. Exemplos: o OTP da `carla.exemplo` trocado, a política de senha do Keycloak afrouxada e o `renato.exemplo` excluído da política de MFA do Entra.
+
+**Como a identidade se autentica.** A triagem de identidade (`TRIAGEM-IDENTIDADE`) mostra:
+- o provedor onde a pessoa faz login (`identity_provider`);
+- as contas e projetos que confiam nele (`provider_trusts`) e os provedores em que ele confia (`provider_federation`);
+- as políticas de acesso que cobrem ou excluem a identidade (`access_policies`, com o efeito na aresta);
+- as pessoas que chegam a uma role por SSO (`sso_people`).
+
+Os fatos trazem as mudanças de configuração da identidade, do provedor e das políticas nos 30 dias anteriores ao horário. Os provedores do cenário são três:
+- o Keycloak, federado nas contas AWS pelo Identity Center;
+- o Google Workspace, da organização do GCP;
+- o Entra ID, federado na `logistica-prod` e com o domínio federado num AD FS.
+
+A triagem do `renato.exemplo` mostra a exclusão dele da política de MFA e o certificado novo na federação do Entra. A da role `AWSReservedSSO_AdministratorAccess_*` da `pagamentos-prod` chega à `carla.exemplo` e ao Keycloak.
 
 Os padrões `T1078`, `T1078.004`, `T1199` e `TRIAGEM-IDENTIDADE` trazem as chamadas da identidade (`identity_api_calls`). Na triagem da `api-checkout-role`, vêm o `AssumeRole` e um `CreateAccessKey` negado (`AccessDenied`) sobre a `ana.exemplo`.
 
