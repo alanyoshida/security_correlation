@@ -53,8 +53,8 @@ techniques:
      patterns: [T1078, T1078.004, TRIAGEM-IDENTIDADE, TRIAGEM-CREDENCIAL],
      note: "Quem é a conta, suas credenciais e o que alcança vêm do grafo; o uso anômalo está nos logins e nas chamadas."}
   - {id: T1078.001, name: Default Accounts, tactics: [Initial Access, Persistence, Privilege Escalation, Stealth], matrix: iaas,
-     status: needs_data, missing: [identity_provider_config, auth_events], model_gaps: [atributo de conta padrão ou root na Identity],
-     note: "A ontologia não distingue contas padrão (root, admin de fábrica)."}
+     status: context_only, uses: [AUTHENTICATED_BY, LOCATED_IN, CHANGES], missing: [auth_events],
+     note: "A root de cada conta AWS e os administradores dos provedores são identidades com default_account e admin, e o MFA de cada uma está no grafo. O uso da conta está nos eventos de autenticação."}
   - {id: T1078.004, name: Cloud Accounts, tactics: [Initial Access, Persistence, Privilege Escalation, Stealth], matrix: iaas,
      status: context_only, uses: [AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, LOCATED_IN], missing: [auth_events, cloud_api_events],
      patterns: [T1078.004, TRIAGEM-CREDENCIAL],
@@ -100,13 +100,17 @@ techniques:
      uses: [RUNS_IMAGE, BUILT_FROM, AFFECTS], missing: [cloud_api_events], patterns: [TRIAGEM-IMAGEM],
      note: "Uma imagem que roda sem BUILT_FROM para um repositório conhecido é o sinal mais forte que temos; o push no registro está nos eventos."}
   - {id: T1556, name: Modify Authentication Process, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
-     status: needs_data, missing: [identity_provider_config, auth_events], note: "Depende da configuração do provedor de identidade."}
+     status: context_only, uses: [AUTHENTICATED_BY, TRUSTS, APPLIES_TO, CHANGES], missing: [auth_events],
+     note: "O provedor de cada pessoa, a federação, as políticas e o histórico da configuração de identidade estão nos dados; o uso do processo alterado está nos eventos de autenticação."}
   - {id: T1556.006, name: Multi-Factor Authentication, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
-     status: needs_data, missing: [identity_provider_config, auth_events], note: "MFA não está na ontologia."}
+     status: context_only, uses: [AUTHENTICATED_BY, APPLIES_TO, CHANGES], missing: [auth_events],
+     note: "Os métodos de MFA de cada pessoa e a troca deles estão no histórico de configuração, e as políticas que exigem MFA estão no grafo; se o login usou o método novo está nos eventos de autenticação."}
   - {id: T1556.007, name: Hybrid Identity, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
-     status: needs_data, missing: [identity_provider_config], note: "A federação com o diretório local não está na ontologia."}
+     status: context_only, uses: [TRUSTS, CHANGES], missing: [auth_events],
+     note: "A federação do provedor de nuvem com o diretório local (Entra com o AD FS) é uma aresta TRUSTS, e a mudança dela está no histórico de configuração. Quem mudou e os logins pela federação estão nos eventos do provedor."}
   - {id: T1556.009, name: Conditional Access Policies, tactics: [Persistence, Credential Access, Defense Impairment], matrix: iaas,
-     status: needs_data, missing: [identity_provider_config], note: "Políticas de acesso condicional não estão na ontologia."}
+     status: context_only, uses: [APPLIES_TO, DEFINED_IN, CHANGES], missing: [auth_events],
+     note: "As políticas de acesso condicional são nós, com quem cada uma cobre e exclui e o período; uma exclusão ou uma política desligada está no histórico de configuração. Quem mudou está nos eventos do provedor."}
   # --- Privilege Escalation ----------------------------------------------------------------------
   - {id: T1548, name: Abuse Elevation Control Mechanism, tactics: [Privilege Escalation], matrix: iaas, status: context_only,
      uses: [CAN_ASSUME, ACCESSES], missing: [cloud_api_events], note: "As cadeias de CAN_ASSUME mostram até onde uma identidade pode subir."}
@@ -161,12 +165,14 @@ techniques:
      note: "Cofres de segredo não são um tipo da ontologia; com o tipo, ACCESSES diria quem pode ler cada cofre."}
   - {id: T1555.006, name: Cloud Secrets Management Stores, tactics: [Credential Access], matrix: iaas, status: needs_data,
      missing: [cloud_api_events], model_gaps: [tipo SecretStore], note: "Como a técnica-mãe."}
-  - {id: T1606, name: Forge Web Credentials, tactics: [Credential Access], matrix: iaas, status: needs_data,
-     missing: [auth_events, identity_provider_config], note: "Credenciais forjadas aparecem nos eventos de autenticação."}
+  - {id: T1606, name: Forge Web Credentials, tactics: [Credential Access], matrix: iaas, status: context_only,
+     uses: [TRUSTS, CHANGES], missing: [auth_events],
+     note: "Quem confia em quem e as mudanças da federação estão nos dados; a credencial forjada aparece nos eventos de autenticação."}
   - {id: T1606.001, name: Web Cookies, tactics: [Credential Access], matrix: iaas, status: needs_data, missing: [auth_events],
      note: "Como a técnica-mãe."}
-  - {id: T1606.002, name: SAML Tokens, tactics: [Credential Access], matrix: iaas, status: needs_data,
-     missing: [auth_events, identity_provider_config], note: "Depende dos certificados e da federação do provedor de identidade."}
+  - {id: T1606.002, name: SAML Tokens, tactics: [Credential Access], matrix: iaas, status: context_only,
+     uses: [TRUSTS, CHANGES], missing: [auth_events],
+     note: "Um provedor SAML novo numa conta e um certificado novo na federação estão no grafo e no histórico de configuração; o token forjado está nos eventos de autenticação."}
   - {id: T1621, name: Multi-Factor Authentication Request Generation, tactics: [Credential Access], matrix: iaas, status: needs_data,
      missing: [auth_events], note: "Pedidos de MFA estão nos eventos de autenticação."}
   - {id: T1040, name: Network Sniffing, tactics: [Credential Access, Discovery], matrix: iaas, status: needs_data,
@@ -204,8 +210,9 @@ techniques:
   - {id: T1046, name: Network Service Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
      uses: [CONNECTS_TO, FLOWS_FROM], missing: [host_telemetry],
      note: "Varredura aparece nos fluxos como muitas portas ou destinos a partir de um recurso; tentativas recusadas e varredura local, não."}
-  - {id: T1201, name: Password Policy Discovery, tactics: [Discovery], matrix: iaas, status: needs_data,
-     missing: [cloud_api_events, identity_provider_config], note: "Leitura da política de senha está nos eventos."}
+  - {id: T1201, name: Password Policy Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
+     uses: [CHANGES], missing: [cloud_api_events],
+     note: "A política de senha de cada provedor e de cada conta está nos dados; a leitura dela, que é a técnica, está nos eventos de API."}
   - {id: T1069, name: Permission Groups Discovery, tactics: [Discovery], matrix: iaas, status: context_only,
      uses: [ACCESSES, CAN_ASSUME], missing: [cloud_api_events], note: "Como a T1087."}
   - {id: T1069.003, name: Cloud Groups, tactics: [Discovery], matrix: iaas, status: context_only,

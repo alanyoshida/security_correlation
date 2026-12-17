@@ -18,6 +18,8 @@ import argparse
 import json
 import sys
 
+from context.history import get, rederive_sources, text
+
 RAW_SOURCE = "aws_config_items"  # in context.load.COLLECTOR_ONLY_SOURCES
 DERIVED = ("aws_config", "config_inventory", "cloud_exposure")
 OPEN_RANGES = ("0.0.0.0/0", "::/0")
@@ -45,22 +47,6 @@ SETTINGS = {
     BACKUP: {"backup_status": "configuration.status"},
 }
 DELETED = "ResourceDeleted"
-
-
-def get(item, path):
-    value = item
-    for part in path.split("."):
-        if not isinstance(value, dict):
-            return None
-        value = value.get(part)
-    return value
-
-
-def text(value):
-    """A setting as text: strings as they are, the rest as sorted JSON; nothing is the empty text."""
-    if value in (None, "", [], {}):
-        return ""
-    return value if isinstance(value, str) else json.dumps(value, sort_keys=True, ensure_ascii=False)
 
 
 def when(item):
@@ -259,16 +245,8 @@ def account_names_from_graph(graph):
 
 def rederive(graph, facts):
     """Derives the sources again from the raw index of the items and reprocesses each one (data from outside)."""
-    from context.load import read_index, reload_source, reset_raw_index, write_raw
-
-    items = read_index(facts, f"raw-{RAW_SOURCE}")
-    summary = {}
-    for source, docs in derive(items, account_names_from_graph(graph)).items():
-        index = reset_raw_index(facts, source)
-        write_raw(facts, index, docs, 0)
-        facts.call("POST", f"{index}/_refresh")
-        summary[source] = {"documents": len(docs), **reload_source(source, graph, facts)}
-    return {"items": len(items), "sources": summary}
+    return rederive_sources(graph, facts, RAW_SOURCE,
+                            lambda items, g: derive(items, account_names_from_graph(g)))
 
 
 def main():

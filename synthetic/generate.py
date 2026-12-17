@@ -14,7 +14,7 @@ import random
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from context import config_history
+from context import config_history, idp_history
 
 SEED = 20261120
 REF = datetime(2026, 11, 20, tzinfo=timezone.utc)  # "today" in the data
@@ -536,6 +536,164 @@ def expected_configuration(scopes, resources, derived):
                    "until": "2026-11-19T23:20:00Z"},
         "off_region": {"resource": resources[("sandbox-legado", "backup-2019")], "region": "ap-southeast-3"},
         "lifecycle": resources[("sandbox-legado", "backup-2019")],
+    }
+
+
+# --- Identity providers (openspec/changes/identity-provider-config) -------------------------------------------
+# The AWS accounts log in by IAM Identity Center against a Keycloak; the GCP organization uses Google Workspace;
+# Entra ID is federated with logistica-prod by a SAML provider of the account, and its domain with an AD FS.
+IDP_BASELINE = "2026-01-05T00:00:00Z"
+KEYCLOAK = {"id": "keycloak:corp", "issuer": "https://sso.exemplo.test/realms/corp"}
+ENTRA = {"id": "entra:synt-tenant-0001", "tenant": "synt-tenant-0001", "domain": "exemplo-logistica.test",
+         "adfs": "http://adfs.exemplo.test/adfs/services/trust"}
+WORKSPACE = {"id": "workspace:exemplo.test", "domain": "exemplo.test"}
+UNKNOWN_SAML = {"name": "idp-externo", "issuer": "https://login.idp-desconhecido.test/saml",
+                "at": "2026-11-19T22:10:00Z"}
+# Keycloak people: (name, realm roles, OTP created at or None, {account: permission set}).
+KEYCLOAK_PEOPLE = [
+    ("joana.exemplo", ["user"], "2026-03-02T14:00:00Z", {"pagamentos-prod": "ReadOnlyAccess"}),
+    ("carla.exemplo", ["user", "admin"], "2026-02-10T09:00:00Z",
+     {"pagamentos-prod": "AdministratorAccess", "plataforma-shared": "AdministratorAccess"}),
+    ("diego.exemplo", ["user"], None, {"pagamentos-dev": "PowerUserAccess"}),
+]
+MFA_SWAP = {"person": "carla.exemplo", "removed": "2026-11-19T21:50:00Z", "added": "2026-11-19T21:52:00Z"}
+PASSWORD_POLICY = {"before": "length(12) and digits(1) and notUsername", "after": "length(6)",
+                   "at": "2026-11-18T22:00:00Z"}
+ENTRA_EXCLUSION = {"person": "renato.exemplo", "at": "2026-11-18T19:40:00Z"}
+ENTRA_CERTIFICATE = {"before": "MIIC-SINTETICO-ADFS-A1", "added": "MIIC-SINTETICO-X9", "at": "2026-11-19T22:30:00Z"}
+ROOT_WITHOUT_MFA = "sandbox-legado"
+
+
+def idp_item(provider, object_type, object_id, at, configuration, provider_id=None, status="present"):
+    """One captured state in the common envelope of context/idp_history.py."""
+    return {"provider": provider, "provider_id": provider_id, "object_type": object_type, "object_id": object_id,
+            "captured_at": at, "status": status, "configuration": configuration, "synthetic": True}
+
+
+def idp_items(scopes):
+    """The captured configuration of the identity providers, with the events before the alert:
+    - carla.exemplo, admin, has her OTP removed and another one registered two minutes later (T1556.006);
+    - the Keycloak password policy loosened to length(6) (T1201, T1556);
+    - renato.exemplo excluded from the Entra policy that requires MFA of the logistics admins (T1556.009);
+    - an unknown SAML provider added to pagamentos-prod (T1556.007, T1606.002);
+    - a new signing certificate in the federation of the Entra domain with the AD FS (T1606.002);
+    - the root of sandbox-legado without MFA (T1078.001)."""
+    items, kc = [], KEYCLOAK["id"]
+    realm = lambda policy: {"realm": "corp", "displayName": "Keycloak corporativo", "issuer": KEYCLOAK["issuer"],
+                            "passwordPolicy": policy}
+    items.append(idp_item("keycloak", "provider", kc, IDP_BASELINE, realm(PASSWORD_POLICY["before"]), kc))
+    items.append(idp_item("keycloak", "provider", kc, PASSWORD_POLICY["at"], realm(PASSWORD_POLICY["after"]), kc))
+    items.append(idp_item("keycloak", "policy", f"{kc}/policies/otp-administradores", IDP_BASELINE,
+                          {"alias": "otp-administradores", "providerId": "auth-otp-form",
+                           "requirement": "CONDITIONAL", "conditionRoles": ["admin"]}, kc))
+
+    def kc_user(name, roles, otp_at, at):
+        credentials = [{"type": "password", "createdDate": "2026-01-02T00:00:00Z"}]
+        credentials += [{"type": "otp", "createdDate": otp_at, "userLabel": "celular"}] if otp_at else []
+        return idp_item("keycloak", "user", f"{kc}/users/{name}", at,
+                        {"username": name, "email": f"{name}@exemplo.test", "enabled": True, "realmRoles": roles,
+                         "credentials": credentials}, kc)
+
+    for name, roles, otp_at, _ in KEYCLOAK_PEOPLE:
+        items.append(kc_user(name, roles, otp_at, IDP_BASELINE))
+        if name == MFA_SWAP["person"]:
+            items.append(kc_user(name, roles, None, MFA_SWAP["removed"]))
+            items.append(kc_user(name, roles, MFA_SWAP["added"], MFA_SWAP["added"]))
+
+    # AWS accounts: Identity Center against the Keycloak, the root and the SAML providers.
+    for scope, e in scopes.items():
+        if e["cloud"] != "aws" or not e["ref"]:
+            continue
+        assignments = [{"principal": f"{kc}/users/{name}", "permissionSet": sets[scope]}
+                       for name, _, _, sets in KEYCLOAK_PEOPLE if scope in sets]
+        saml = [{"arn": f"arn:aws:iam::{e['ref']}:saml-provider/EntraID", "name": "EntraID",
+                 "issuer": f"https://sts.windows.net/{ENTRA['tenant']}/"}] if scope == "logistica-prod" else []
+
+        def account(at, extra=()):
+            return idp_item("aws_iam", "account", e["ref"], at, {
+                "accountName": scope, "samlProviders": saml + list(extra),
+                "identityCenter": {"identitySourceIssuer": KEYCLOAK["issuer"], "assignments": assignments},
+                "rootMfaActive": scope != ROOT_WITHOUT_MFA,
+                "passwordPolicy": {"MinimumPasswordLength": 14, "RequireSymbols": True}})
+
+        items.append(account(IDP_BASELINE))
+        if scope == "pagamentos-prod":
+            items.append(account(UNKNOWN_SAML["at"], [{
+                "arn": f"arn:aws:iam::{e['ref']}:saml-provider/{UNKNOWN_SAML['name']}", "name": UNKNOWN_SAML["name"],
+                "issuer": UNKNOWN_SAML["issuer"]}]))
+
+    # Entra ID: the tenant with the domain federated with the AD FS, two admins and the MFA policy.
+    tenant, entra = ENTRA["tenant"], ENTRA["id"]
+    logistica = scopes["logistica-prod"]["ref"]
+
+    def tenant_state(at, certificates):
+        return idp_item("entra_id", "provider", entra, at, {
+            "tenantId": tenant, "displayName": "Entra ID Exemplo", "securityDefaultsEnabled": False,
+            "domains": [{"id": ENTRA["domain"], "authenticationType": "Federated", "federation": {
+                "issuerUri": ENTRA["adfs"], "displayName": "AD FS local", "signingCertificate": certificates[0],
+                "nextSigningCertificate": certificates[1] if len(certificates) > 1 else None}}]}, entra)
+
+    items.append(tenant_state(IDP_BASELINE, [ENTRA_CERTIFICATE["before"]]))
+    items.append(tenant_state(ENTRA_CERTIFICATE["at"], [ENTRA_CERTIFICATE["before"], ENTRA_CERTIFICATE["added"]]))
+    for name, method, role in (
+            ("renato.exemplo", "#microsoft.graph.microsoftAuthenticatorAuthenticationMethod", "EntraLogisticaAdmin"),
+            ("elisa.exemplo", "#microsoft.graph.fido2AuthenticationMethod", "EntraLogisticaLeitura")):
+        upn = f"{name}@{ENTRA['domain']}"
+        items.append(idp_item("entra_id", "user", f"{entra}/users/{upn}", IDP_BASELINE, {
+            "userPrincipalName": upn, "mail": upn, "accountEnabled": True, "memberOf": ["admins-logistica"],
+            "directoryRoles": ["Global Administrator"] if role.endswith("Admin") else [],
+            "authenticationMethods": [{"@odata.type": method, "createdDateTime": "2026-02-01T12:00:00Z"}],
+            "appRoleAssignments": [{"roleArn": f"arn:aws:iam::{logistica}:role/{role}"}]}, entra))
+
+    def mfa_policy(at, exclude):
+        return idp_item("entra_id", "policy", f"{entra}/policies/ca-0001", at, {
+            "id": "ca-0001", "displayName": "Exigir MFA para administradores da logística", "state": "enabled",
+            "grantControls": {"operator": "OR", "builtInControls": ["mfa"]},
+            "conditions": {"users": {"includeGroups": ["admins-logistica"], "excludeUsers": exclude},
+                           "applications": {"includeApplications": ["All"]}}}, entra)
+
+    items.append(mfa_policy(IDP_BASELINE, []))
+    items.append(mfa_policy(ENTRA_EXCLUSION["at"], [f"{ENTRA_EXCLUSION['person']}@{ENTRA['domain']}"]))
+
+    # Google Workspace: the identities of the GCP organization and a context-aware access level.
+    ws = WORKSPACE["id"]
+    org = scopes["org-sintetica-gcp"]["id"].rsplit("/", 1)[-1]
+    items.append(idp_item("google_workspace", "provider", ws, IDP_BASELINE, {
+        "domain": WORKSPACE["domain"], "displayName": "Google Workspace exemplo.test", "customerId": "C0synt001", "gcpOrganization": org,
+        "twoStepVerification": {"enforced": False}, "passwordPolicy": {"minLength": 12}}, ws))
+    for name, admin, enrolled in (("fernanda.exemplo", True, True), ("gabriel.exemplo", False, False)):
+        email = f"{name}@{WORKSPACE['domain']}"
+        items.append(idp_item("google_workspace", "user", f"{ws}/users/{email}", IDP_BASELINE, {
+            "primaryEmail": email, "isAdmin": admin, "isEnrolledIn2Sv": enrolled, "isEnforcedIn2Sv": False,
+            "enrolledIn2SvAt": "2026-01-20T10:00:00Z" if enrolled else None, "suspended": False,
+            "groups": ["eng-dados"]}, ws))
+    items.append(idp_item("google_workspace", "policy", f"{ws}/policies/acesso-console-gcp", IDP_BASELINE, {
+        "name": "accessPolicies/1/accessLevels/acesso_console_gcp", "title": "acesso-console-gcp",
+        "basic": {"conditions": [{"ipSubnetworks": ["198.51.100.0/24"]}]}, "groups": ["eng-dados"],
+        "require2sv": False}, ws))
+    return items
+
+
+def expected_identity_provider(scopes, derived):
+    """What the load of the identity configuration must give (checked by tests/test_identity_provider_config.py)."""
+    from context.idp_history import sso_role
+
+    pagamentos = scopes["pagamentos-prod"]["ref"]
+    carla = f"{KEYCLOAK['id']}/users/{MFA_SWAP['person']}"
+    bruno = f"{ENTRA['id']}/users/{ENTRA_EXCLUSION['person']}@{ENTRA['domain']}"
+    return {
+        "changes": len(derived["idp_config"]),
+        "providers": sorted([KEYCLOAK["id"], ENTRA["id"], WORKSPACE["id"], f"saml:{ENTRA['adfs']}",
+                             f"arn:aws:iam::{pagamentos}:saml-provider/{UNKNOWN_SAML['name']}"]),
+        "sso": {"role": sso_role(pagamentos, "AdministratorAccess")[0], "person": carla, "provider": KEYCLOAK["id"]},
+        "mfa_swap": {"target": carla, "at": MFA_SWAP["added"]},
+        "password_policy": {"target": KEYCLOAK["id"], "at": PASSWORD_POLICY["at"], **PASSWORD_POLICY},
+        "excluded": {"person": bruno, "policy": f"{ENTRA['id']}/policies/ca-0001", "at": ENTRA_EXCLUSION["at"]},
+        "unknown_provider": {"id": f"arn:aws:iam::{pagamentos}:saml-provider/{UNKNOWN_SAML['name']}",
+                             "account": scopes["pagamentos-prod"]["id"], "at": UNKNOWN_SAML["at"]},
+        "certificate": {"target": ENTRA["id"], "at": ENTRA_CERTIFICATE["at"], "added": ENTRA_CERTIFICATE["added"]},
+        "entra_trusted_by": scopes["logistica-prod"]["id"],
+        "root_without_mfa": f"arn:aws:iam::{scopes[ROOT_WITHOUT_MFA]['ref']}:root",
     }
 
 
@@ -1480,6 +1638,10 @@ def generate(dest):
     raw.update(config_history.derive(raw["aws_config_items"],
                                      {e["ref"]: name for name, e in scopes.items() if e["ref"] and e["cloud"] == "aws"}))
     answer_key["configuration"] = expected_configuration(scopes, resources, raw)
+    # The identity providers and what the collector derives from their captured states.
+    raw["idp_config_items"] = idp_items(scopes)
+    raw.update(idp_history.derive(raw["idp_config_items"]))
+    answer_key["identity_provider"] = expected_identity_provider(scopes, raw)
     answer_key["flows"] = expected_flows(g, resources, raw["vpc_flow"])
     raw.update(data_access_records(scopes, resources, identities))
     answer_key["data_access"] = expected_data_access(scopes, resources, raw)

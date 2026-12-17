@@ -34,7 +34,8 @@ class OnTheData(unittest.TestCase):
         return [h["_source"] for h in self.facts.search("config_changes", {"size": 50, "query": query})["hits"]["hits"]]
 
     def test_every_change_loaded_with_a_target(self):
-        self.assertEqual(self.facts.call("GET", "config_changes/_count")["count"], self.c["changes"])
+        by_source = {"query": {"term": {"context.source": "aws_config"}}}
+        self.assertEqual(self.facts.call("POST", "config_changes/_count", by_source)["count"], self.c["changes"])
         without = self.facts.search("config_changes", {"size": 0, "query": {"bool": {"must_not": {
             "exists": {"field": "context.target.id"}}}}})["hits"]["total"]["value"]
         self.assertEqual(without, 0)

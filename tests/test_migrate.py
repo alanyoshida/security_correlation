@@ -50,12 +50,14 @@ ADDED_AFTER_CONVERSION = {
               "ExternalEndpoint", "NetworkFlow",  # network-flows
               "DataAccess",  # data-access-logs
               "ApiCall",  # cloudtrail-management-events
-              "Snapshot", "Backup", "ConfigChange"},  # resource-config
+              "Snapshot", "Backup", "ConfigChange",  # resource-config
+              "IdentityProvider", "AccessPolicy"},  # identity-provider-config
     "relationships": {"EXPOSES", "ROUTES_TO", "DESIGNATES",  # attack-paths
                       "CONNECTS_TO", "FLOWS_FROM",  # network-flows
                       "TOUCHES", "PERFORMED_BY",  # data-access-logs
                       "ACTS_ON",  # cloudtrail-management-events
-                      "SNAPSHOT_OF", "BACKUP_OF", "CHANGES"},  # resource-config
+                      "SNAPSHOT_OF", "BACKUP_OF", "CHANGES",  # resource-config
+                      "AUTHENTICATED_BY", "TRUSTS", "DEFINED_IN", "APPLIES_TO"},  # identity-provider-config
 }
 
 

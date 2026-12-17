@@ -64,6 +64,46 @@ hops:
     to: Identity
     direction: reverse
     question: Que credenciais autenticam como esta identidade?
+  # --- How it logs in (openspec/changes/identity-provider-config) ----------
+  - id: identity_provider
+    starts_from: start
+    from: HumanIdentity
+    relationship: AUTHENTICATED_BY
+    to: IdentityProvider
+    question: Onde a pessoa faz login?
+  - id: provider_trusts
+    starts_from: identity_provider
+    from: Scope
+    relationship: TRUSTS
+    to: IdentityProvider
+    direction: reverse
+    question: Quem confia nesse provedor?
+  - id: provider_federation
+    starts_from: identity_provider
+    from: IdentityProvider
+    relationship: TRUSTS
+    to: IdentityProvider
+    question: Em quem o provedor confia?
+  - id: access_policies
+    starts_from: start
+    from: AccessPolicy
+    relationship: APPLIES_TO
+    to: Identity
+    direction: reverse
+    question: Quais políticas a cobrem ou excluem?
+  - id: sso_people
+    starts_from: start
+    from: HumanIdentity
+    relationship: CAN_ASSUME
+    to: Identity
+    direction: reverse
+    question: Quem chega a ela por SSO?
+  - id: sso_people_provider
+    starts_from: sso_people
+    from: HumanIdentity
+    relationship: AUTHENTICATED_BY
+    to: IdentityProvider
+    question: Onde essas pessoas fazem login?
   # --- What it can do -----------------------------------------------------
   - id: assumable_identities
     starts_from: start
@@ -119,6 +159,25 @@ facts:
     from: Risk
     relationship: REFERS_TO
     to: BusinessUnit
+  # Configuration changes: of the identity, of its provider and of the policies around it.
+  - id: identity_configuration_changes
+    target: start
+    from: ConfigChange
+    relationship: CHANGES
+    to: Identity
+    within: P30D
+  - id: provider_configuration_changes
+    target: identity_provider
+    from: ConfigChange
+    relationship: CHANGES
+    to: IdentityProvider
+    within: P30D
+  - id: policy_configuration_changes
+    target: access_policies
+    from: ConfigChange
+    relationship: CHANGES
+    to: AccessPolicy
+    within: P30D
   - id: identity_api_calls
     target: start
     from: ApiCall
@@ -129,9 +188,11 @@ activity:
   - Chamadas de API feitas com a identidade no período, de quais origens e em quais contas.
   - Uso de cada credencial fora dos recursos que usam a identidade.
   - Trocas de identidade (assume role, impersonation) a partir dela.
+  - Logins da pessoa no provedor e se o MFA foi pedido, nos eventos de autenticação.
   - Leituras ou escritas incomuns no que ela alcança.
 expected_output:
   - Onde a identidade está, de quem é e quem a usa.
   - As credenciais dela e em quais identidades ela se transforma.
   - O que ela alcança, em quais contas, e os achados e incidentes em volta.
+  - "Como ela se autentica: o provedor, quem confia nele, o MFA, as políticas que a cobrem ou excluem e o que mudou nisso nos últimos 30 dias."
   - Uma hipótese de técnica, para seguir com o padrão do ATT&CK correspondente (T1078.004 para contas de cloud).

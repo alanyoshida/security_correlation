@@ -35,7 +35,7 @@ BATCH = 500
 RAW_BATCH = 5000  # raw documents per batch of the load (openspec/changes/archive/2026-12-09-streaming-load)
 FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow", "DataAccess", "ApiCall", "ConfigChange")
 # Raw sources that only feed a collector: no adapter, and discovery does not propose mappings for them.
-COLLECTOR_ONLY_SOURCES = ("aws_config_items",)  # context/config_history.py, RAW_SOURCE
+COLLECTOR_ONLY_SOURCES = ("aws_config_items", "idp_config_items")  # RAW_SOURCE of context/config_history.py and context/idp_history.py
 
 FACTS_MAPPING = {
     "dynamic": True,
@@ -71,7 +71,10 @@ FACTS_MAPPING = {
                                     "resource": {"type": "keyword"}}},
         # Configuration changes (ConfigChange): the resource, the setting and the values, filtered and aggregated.
         "config": {"properties": {"resource_arn": {"type": "keyword"}, "resource_type": {"type": "keyword"},
-                                  "resource_name": {"type": "keyword"}, "status": {"type": "keyword"}}},
+                                  "resource_name": {"type": "keyword"}, "status": {"type": "keyword"},
+                                  # identity configuration (openspec/changes/identity-provider-config)
+                                  "provider": {"type": "keyword"}, "provider_id": {"type": "keyword"},
+                                  "object_type": {"type": "keyword"}, "object_id": {"type": "keyword"}}},
         "change": {"properties": {"setting": {"type": "keyword"}, "before": {"type": "keyword"},
                                   "after": {"type": "keyword"}}},
         "source": {"properties": {"ip": {"type": "keyword"}}},
@@ -281,7 +284,7 @@ def load_crown_jewels(graph, ontology=None, model=None):
 
 # Fields kept in the raw document but not indexed: free-form state whose shape changes with the resource type
 # (a list of IDs in one item, a list of objects in another), read back whole by the collector.
-RAW_OPAQUE = {"aws_config_items": ("configuration", "supplementaryConfiguration")}
+RAW_OPAQUE = {"aws_config_items": ("configuration", "supplementaryConfiguration"), "idp_config_items": ("configuration",)}
 
 
 def reset_raw_index(facts, source):

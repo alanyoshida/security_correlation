@@ -18,7 +18,7 @@ Os resultados mostrados abaixo são os desses dados. Os arquivos de trabalho fic
 <!-- run -->
 ```console
 $ .venv/bin/python -m context.export_graph --out data/graph.json
-140 nodes and 261 edges written to data/graph.json
+166 nodes and 303 edges written to data/graph.json
 ```
 
 O mesmo arquivo pode vir de qualquer outro lugar: o verificador não sabe de onde os nós e as arestas saíram.
@@ -139,8 +139,8 @@ A carga do projeto roda o mesmo verificador no fim, sobre o que acabou de gravar
 
 ```json
  "neo4j": {
-  "nodes": 140,
-  "edges": 261
+  "nodes": 166,
+  "edges": 303
  },
  "defects": {},
  "consistent": true

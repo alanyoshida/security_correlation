@@ -40,13 +40,14 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
 | R21 | Padrões das técnicas cobertas do ATT&CK | concluído (dois lotes) | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md) |
 | R22 | Logs de acesso a dados | concluído | M | [data-access-logs](../openspec/changes/archive/2026-12-09-data-access-logs/proposal.md) |
-| R23 | Configuração de recursos e do provedor de identidade | fase 1 concluída em 2026-12-16; fase 2 como ideia | G | [resource-config](../openspec/changes/archive/2026-12-16-resource-config/proposal.md) (fase 1 de 2) |
+| R23 | Configuração de recursos e do provedor de identidade | concluído em 2026-12-17 (duas fases) | G | [resource-config](../openspec/changes/archive/2026-12-16-resource-config/proposal.md), [identity-provider-config](../openspec/changes/archive/2026-12-17-identity-provider-config/proposal.md) |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | concluído | P | [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
 | R27 | Bases públicas de logs reais para testar o pipeline | concluído (segunda fatia) | M | [public-datasets](../openspec/changes/archive/2026-12-09-public-datasets/proposal.md) |
 | R28 | Assistente de Cypher em linguagem natural | concluído | M | [cypher-assistant](../openspec/changes/archive/2026-12-09-cypher-assistant/proposal.md) |
 | R29 | Chamadas negadas no adaptador de CloudTrail | concluído | P | [cloudtrail-denied-calls](../openspec/changes/archive/2026-12-09-cloudtrail-denied-calls/proposal.md) |
+| R30 | Uma pessoa em vários provedores de identidade | ideia | M | `person-identity-linking` |
 
 **Decisões que são suas, fora das changes:**
 - **As propostas pendentes da descoberta** (`proposals/pending/`) esperam revisão e aprovação ou rejeição. Ninguém aprova em nome do aprovador.
@@ -327,11 +328,11 @@ As sugestões passam pela mesma revisão da edição.
 Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acessos sem gravá-los no Neo4j (R26).
 
 ### R23. Configuração de recursos e do provedor de identidade
-**Estado:** fase 1 (recursos) concluída em 2026-12-16; fase 2 como ideia · **Change:** [resource-config](../openspec/changes/archive/2026-12-16-resource-config/proposal.md) · **Tamanho:** G
+**Estado:** concluído; fase 1 (recursos) em 2026-12-16 e fase 2 (provedor de identidade) em 2026-12-17 · **Change:** [resource-config](../openspec/changes/archive/2026-12-16-resource-config/proposal.md), [identity-provider-config](../openspec/changes/archive/2026-12-17-identity-provider-config/proposal.md) · **Tamanho:** G
 
 **Fases:**
 1. **Recursos** (`resource-config`): o histórico de configuração como fato `ConfigChange`, snapshots e backups no grafo, a região do recurso e o fim da exposição tirado do histórico.
-2. **Provedor de identidade:** MFA, acesso condicional e federação.
+2. **Provedor de identidade** (`identity-provider-config`): o Keycloak, o Google Workspace e o Entra ID do ambiente, mais o IAM da AWS. Entram no grafo os provedores, a federação com as contas, as pessoas com o MFA, as roles de SSO e as políticas de acesso condicional, e cada mudança dessa configuração vira um fato `ConfigChange`. O exportador do Keycloak foi provado no Keycloak local; os do Workspace, do Entra e do IAM dependem de acesso real.
 
 **A ideia:** trazer a configuração e o histórico de configuração dos recursos (AWS Config, Asset Inventory: logs ligados, gatilhos, snapshots, backups, região) e a do provedor de identidade (MFA, acesso condicional, federação). Pede tipos novos na ontologia, como cofre de segredos, snapshot e backup, que o mapa lista como lacunas de modelo.
 
@@ -470,3 +471,13 @@ Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acess
 **A ideia:** o fato guarda o resultado (`data_access.outcome`). Os acessos observados contam só os bem-sucedidos e mostram as tentativas negadas à parte, porque uma tentativa negada também é um sinal.
 
 **De onde veio:** a primeira fatia do R27 (2026-12-09).
+
+### R30. Uma pessoa em vários provedores de identidade
+**Estado:** ideia · **Change sugerida:** `person-identity-linking` · **Tamanho:** M
+
+**O problema:** a mesma pessoa aparece como uma identidade em cada provedor: no Keycloak, no Google Workspace, no Entra ID e como usuária do IAM da AWS. A triagem de uma dessas identidades não mostra as outras, e o alcance da pessoa fica dividido entre elas. Hoje o único elo é o `email` igual nos nós.
+
+**A ideia:** uma decisão de identidade, com regra e confiança, que ligue as identidades da mesma pessoa. Poderia ser um nó de pessoa com uma aresta para cada identidade, ou uma relação entre as identidades. A decisão precisa de uma fonte de verdade, como o RH ou o diretório principal, e de um caminho para revisar ligações erradas.
+
+**De onde veio:** a fase 2 do R23 (`identity-provider-config`, 2026-12-17).
+

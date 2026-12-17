@@ -93,7 +93,7 @@ A ontologia que está valendo, lida da COGL:
 - os **padrões de investigação**;
 - o **histórico de versões**, com quem aprovou e o commit.
 
-O quadro "Defeitos do grafo" roda o `cogl verify` sobre a carga: aqui, 140 nós e 261 arestas conferidos, nenhum defeito.
+O quadro "Defeitos do grafo" roda o `cogl verify` sobre a carga: aqui, 166 nós e 303 arestas conferidos, nenhum defeito.
 
 ## Editor: mudar a COGL com ajuda do servidor de linguagem
 
