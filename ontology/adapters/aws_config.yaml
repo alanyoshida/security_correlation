@@ -1,0 +1,36 @@
+source: aws_config
+index: raw-aws_config
+description: >-
+  Mudanças de configuração dos recursos, derivadas do histórico do AWS Config pelo coletor
+  context/config_history.py: um documento por configuração que mudou, com o valor de antes e o de depois. Viram
+  fatos ConfigChange, só no Elasticsearch, sem ator: quem mudou está nas chamadas de API. O alvo é o recurso; a
+  mudança de um security group vai para cada recurso que o usa, e a de um snapshot ou backup, para o recurso
+  copiado (openspec/changes/resource-config).
+entities:
+  target:
+    field: target.arn
+    type: Resource
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+fact:
+  type: ConfigChange
+  id: change_id
+  target: target
+  fields:
+    '@timestamp': '@timestamp'
+    cloud.provider: cloud.provider
+    cloud.account.id: cloud.account.id
+    cloud.region: cloud.region
+    config.resource_arn: resource.arn
+    config.resource_type: resource.type
+    config.resource_name: resource.name
+    config.status: config.status
+    change.setting: change.setting
+    change.before: change.before
+    change.after: change.after
+  title: "{resource.name}: {change.setting} ({config.status})"
+  fixed:
+    context.synthetic: true
+relationships: []

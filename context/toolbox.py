@@ -227,7 +227,7 @@ INVESTIGATION_SPECS = [
         "input_schema": {
             "type": "object", "additionalProperties": False, "required": ["index", "query", "aggs", "size"],
             "properties": {
-                "index": {"type": "string", "enum": ["findings", "incidents", "risks", "flows", "data_access", "api_calls"]},
+                "index": {"type": "string", "enum": ["findings", "incidents", "risks", "flows", "data_access", "api_calls", "config_changes"]},
                 "query": {"type": ["object", "null"], "description": "The query, or null for all documents."},
                 "aggs": {"type": ["object", "null"], "description": "Named aggregations, or null."},
                 "size": {"type": "integer", "description": "Documents to return, 0 to 50."},
@@ -694,4 +694,6 @@ def summary(d):
         "resolution": d.get("resolution"),
         **({"flow": {k: d["flow"].get(k) for k in ("network", "src_ip", "dst_ip", "dst_port", "protocol", "bytes",
                                                     "start", "end")},
-            "destination": (d.get("destination") or {}).get("id")} if d.get("flow") else {})}.items() if v is not None}
+            "destination": (d.get("destination") or {}).get("id")} if d.get("flow") else {}),
+        # A configuration change: what changed and when (openspec/changes/resource-config).
+        **({"at": d.get("@timestamp"), "change": d["change"]} if d.get("change") else {})}.items() if v is not None}

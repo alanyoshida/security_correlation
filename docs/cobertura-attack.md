@@ -15,8 +15,8 @@ Quanto da matriz **Enterprise, Cloud, IaaS** do MITRE ATT&CK (versão 20, lida e
 | Classificação | Técnicas da matriz |
 |---|---|
 | coberta | 7 |
-| só contexto | 50 |
-| precisa de dados | 44 |
+| só contexto | 55 |
+| precisa de dados | 39 |
 | **total** | **101** |
 
 Fora da matriz, com padrão: `T1071` (Application Layer Protocol).
@@ -32,13 +32,13 @@ Uma técnica que aparece em mais de uma tática conta em cada uma.
 | Persistence | 0 | 8 | 7 | 15 |
 | Privilege Escalation | 0 | 7 | 3 | 10 |
 | Stealth | 0 | 3 | 2 | 5 |
-| Defense Impairment | 0 | 4 | 10 | 14 |
+| Defense Impairment | 0 | 7 | 7 | 14 |
 | Credential Access | 1 | 2 | 16 | 19 |
 | Discovery | 0 | 9 | 9 | 18 |
 | Lateral Movement | 0 | 3 | 3 | 6 |
 | Collection | 2 | 3 | 1 | 6 |
 | Exfiltration | 1 | 1 | 0 | 2 |
-| Impact | 2 | 12 | 4 | 18 |
+| Impact | 2 | 14 | 2 | 18 |
 
 ## Dados que faltam
 
@@ -46,12 +46,12 @@ Quantas técnicas da matriz dependem de cada dado, e quantas ele destravaria soz
 
 | Dado | O que é | Dependem | Destravaria sozinho | Roadmap |
 |---|---|---|---|---|
-| `cloud_api_events` | Eventos de API do provedor (CloudTrail, Cloud Audit Logs, Activity Log) — quem chamou o quê, de onde e quando. | 59 | 33 | R9 |
+| `cloud_api_events` | Eventos de API do provedor (CloudTrail, Cloud Audit Logs, Activity Log) — quem chamou o quê, de onde e quando. | 59 | 40 | R9 |
 | `host_telemetry` | Processos, comandos, arquivos e conexões locais nos hosts e containers (EDR, auditd, runtime de container). | 20 | 10 | R9 |
 | `auth_events` | Logins, MFA, emissão de tokens e eventos do provedor de identidade. | 20 | 7 | R9 |
-| `resource_config` | Configuração e histórico de configuração dos recursos (AWS Config, Asset Inventory) — logs ligados, gatilhos, snapshots, backups, regiões. | 13 | 0 | R23 |
 | `metrics` | Métricas de uso (CPU, rede) e de custo dos recursos. | 10 | 7 | R24 |
 | `identity_provider_config` | Configuração do provedor de identidade — MFA, acesso condicional, federação, chaves SSH. | 8 | 2 | R23 |
+| `resource_config` | Configuração e histórico de configuração dos recursos (AWS Config, Asset Inventory) — logs ligados, gatilhos, snapshots, backups, regiões. | 6 | 0 | R23 |
 
 ## Lacunas de modelo
 
@@ -60,10 +60,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 - atributo de conta padrão ou root na Identity: `T1078.001`
 - gatilhos e regras de evento: `T1546`
 - grupos de identidade: `T1069.003`
-- região como atributo do recurso: `T1535`
 - tipo SecretStore: `T1555`, `T1555.006`
-- tipo Snapshot: `T1578.001`
-- tipos Snapshot e Backup: `T1490`
 
 ## Técnicas por tática
 
@@ -131,7 +128,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | `T1078.001` | Default Accounts | precisa de dados | — | — | `identity_provider_config`, `auth_events` | A ontologia não distingue contas padrão (root, admin de fábrica). |
 | `T1078.004` | Cloud Accounts | só contexto | `T1078.004`, `TRIAGEM-CREDENCIAL` | AUTHENTICATES_AS, CAN_ASSUME, ACCESSES, LOCATED_IN | `auth_events`, `cloud_api_events` | O padrão T1078.004 segue a credencial até o que ela alcança; confirmar o uso indevido exige os eventos. |
 | `T1211` | Exploitation for Stealth | precisa de dados | — | — | `host_telemetry`, `cloud_api_events` | Achados nas ferramentas de segurança ajudariam, mas elas não estão no inventário. |
-| `T1535` | Unused/Unsupported Cloud Regions | só contexto | — | LOCATED_IN | `resource_config`, `cloud_api_events` | A região está no ARN dos recursos, mas não é atributo; com ela, um recurso numa região não usada apareceria no inventário. |
+| `T1535` | Unused/Unsupported Cloud Regions | só contexto | — | LOCATED_IN, CHANGES | `cloud_api_events` | A região é atributo do recurso e vem no fato da criação; um recurso numa região que a organização não usa aparece no inventário. Quem criou está nos eventos. |
 
 ### Defense Impairment
 
@@ -142,13 +139,13 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | `T1556.007` | Hybrid Identity | precisa de dados | — | — | `identity_provider_config` | A federação com o diretório local não está na ontologia. |
 | `T1556.009` | Conditional Access Policies | precisa de dados | — | — | `identity_provider_config` | Políticas de acesso condicional não estão na ontologia. |
 | `T1685` | Disable or Modify Tools | precisa de dados | — | — | `resource_config`, `cloud_api_events` | As ferramentas de segurança e o estado delas não estão na ontologia. |
-| `T1685.002` | Disable or Modify Cloud Log | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Se os logs estão ligados é configuração; quem desligou está nos eventos. |
+| `T1685.002` | Disable or Modify Cloud Log | só contexto | — | CHANGES | `cloud_api_events` | O histórico de configuração mostra os logs desligados, com o valor de antes e o de depois; quem desligou está nos eventos. |
 | `T1687` | Exploitation for Defense Impairment | precisa de dados | — | — | `host_telemetry`, `cloud_api_events` | Como a T1211. |
-| `T1578` | Modify Cloud Compute Infrastructure | só contexto | — | LOCATED_IN, USES_IDENTITY, ACCESSES | `cloud_api_events`, `resource_config` | Mudanças no inventário de computação aparecem no grafo pelos períodos das arestas; o autor e o momento exato estão nos eventos. |
-| `T1578.001` | Create Snapshot | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Snapshots não estão na ontologia. |
+| `T1578` | Modify Cloud Compute Infrastructure | só contexto | — | LOCATED_IN, USES_IDENTITY, ACCESSES, CHANGES | `cloud_api_events` | Mudanças no inventário de computação aparecem no grafo pelos períodos das arestas e no histórico de configuração; o autor está nos eventos. |
+| `T1578.001` | Create Snapshot | só contexto | — | SNAPSHOT_OF, LOCATED_IN, CHANGES | `cloud_api_events` | O snapshot é um nó ligado ao recurso que copia, e o compartilhamento com outra conta está no histórico de configuração; quem criou está nos eventos. |
 | `T1578.002` | Create Cloud Instance | só contexto | — | LOCATED_IN, USES_IDENTITY, ACCESSES | `cloud_api_events` | Uma máquina nova aparece no inventário, com a identidade e o alcance dela. |
 | `T1578.003` | Delete Cloud Instance | só contexto | — | LOCATED_IN, HAS_ADDRESS | `cloud_api_events` | Uma máquina que some do inventário fecha as arestas (until); o grafo ainda responde o que ela era e o que alcançava. |
-| `T1578.004` | Revert Cloud Instance | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Depende do histórico de snapshots e de configuração. |
+| `T1578.004` | Revert Cloud Instance | só contexto | — | SNAPSHOT_OF, CHANGES | `cloud_api_events` | Os snapshots do recurso e o histórico de configuração mostram de onde ele pode ter voltado; a restauração em si está nos eventos. |
 | `T1578.005` | Modify Cloud Compute Configurations | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Cotas e configurações da conta não estão na ontologia. |
 | `T1666` | Modify Cloud Resource Hierarchy | só contexto | — | CHILD_OF, LOCATED_IN | `cloud_api_events` | CHILD_OF tem período: uma conta que muda de OU ou sai da organização aparece entre duas cargas; quem mudou está nos eventos. |
 
@@ -234,7 +231,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 |---|---|---|---|---|---|---|
 | `T1531` | Account Access Removal | só contexto | — | ACCESSES, CAN_ASSUME, AUTHENTICATES_AS | `cloud_api_events` | Credenciais que somem aparecem com until; quem as removeu está nos eventos. |
 | `T1485` | Data Destruction | só contexto | `T1485` | ACCESSES, DESIGNATES, TOUCHES, PERFORMED_BY | `cloud_api_events` | Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; as exclusões de objetos e de linhas, dos logs de acesso; apagar o bucket ou o banco inteiro, dos eventos de API. |
-| `T1485.001` | Lifecycle-Triggered Deletion | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Regras de ciclo de vida de bucket são configuração. |
+| `T1485.001` | Lifecycle-Triggered Deletion | só contexto | — | CHANGES | `cloud_api_events` | A regra de ciclo de vida que apaga os objetos está no histórico de configuração do bucket; quem a criou está nos eventos. |
 | `T1486` | Data Encrypted for Impact | só contexto | — | ACCESSES, DESIGNATES, TOUCHES, PERFORMED_BY | `cloud_api_events` | As regravações dos objetos estão nos logs de acesso; o uso das chaves de criptografia, nos eventos. |
 | `T1491` | Defacement | coberta | — | EXPOSES, ROUTES_TO, ACCESSES, TOUCHES, PERFORMED_BY | — | Como a T1491.002. |
 | `T1491.002` | External Defacement | coberta | — | EXPOSES, ROUTES_TO, ACCESSES, TOUCHES, PERFORMED_BY | — | O que está exposto e quem pode escrever no conteúdo publicado vêm do grafo; as escritas feitas, dos logs de acesso. |
@@ -242,7 +239,7 @@ Tipos ou relações que a ontologia não tem e que essas técnicas pediriam.
 | `T1499.002` | Service Exhaustion Flood | só contexto | — | EXPOSES, ROUTES_TO, FLOWS_FROM | `metrics` | Como a técnica-mãe. |
 | `T1499.003` | Application Exhaustion Flood | só contexto | — | EXPOSES, ROUTES_TO, FLOWS_FROM | `metrics` | Como a técnica-mãe. |
 | `T1499.004` | Application or System Exploitation | só contexto | — | EXPOSES, ROUTES_TO, AFFECTS | `metrics`, `host_telemetry` | Recurso exposto com achado que derruba o serviço vem dos dados; a queda, das métricas. |
-| `T1490` | Inhibit System Recovery | precisa de dados | — | — | `resource_config`, `cloud_api_events` | Backups e snapshots não estão na ontologia. |
+| `T1490` | Inhibit System Recovery | só contexto | — | BACKUP_OF, SNAPSHOT_OF, CHANGES | `cloud_api_events` | Os backups e snapshots são nós com o período de vida; um backup apagado ou a retenção zerada aparecem no histórico de configuração. Quem fez está nos eventos. |
 | `T1498` | Network Denial of Service | só contexto | — | EXPOSES, FLOWS_FROM, CONNECTS_TO | `metrics` | Como a T1499. |
 | `T1498.001` | Direct Network Flood | só contexto | — | EXPOSES, FLOWS_FROM, CONNECTS_TO | `metrics` | Como a técnica-mãe. |
 | `T1498.002` | Reflection Amplification | só contexto | — | EXPOSES, FLOWS_FROM, CONNECTS_TO | `metrics` | Como a técnica-mãe. |

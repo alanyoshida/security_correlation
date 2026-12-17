@@ -1,0 +1,70 @@
+source: config_inventory
+index: raw-config_inventory
+description: >-
+  Snapshots e backups com a criação e a remoção, derivados do histórico do AWS Config pelo coletor
+  context/config_history.py. Cada um vira um nó criado pela fonte, ligado ao recurso que copia e à conta
+  (openspec/changes/resource-config).
+entities:
+  snapshot:
+    field: snapshot.arn
+    type: Snapshot
+    create:
+      attributes:
+        name: snapshot.name
+        cloud_provider: cloud.provider
+        region: cloud.region
+        environment: environment
+        scope_name: account_name
+    proposal: null
+  backup:
+    field: backup.arn
+    type: Backup
+    create:
+      attributes:
+        name: backup.name
+        cloud_provider: cloud.provider
+        region: cloud.region
+        environment: environment
+        scope_name: account_name
+    proposal: null
+  copied:
+    field: source_arn
+    type: Resource
+    normalization:
+      value: identity
+      key: id
+    proposal: null
+  account:
+    field: account_id
+    type: Scope
+    normalization:
+      value: identity
+      key: last_segment
+    proposal: null
+relationships:
+  - id: snapshot_of
+    from: snapshot
+    relationship: SNAPSHOT_OF
+    to: copied
+    since: created_at
+    until: deleted_at
+    proposal: null
+  - id: backup_of
+    from: backup
+    relationship: BACKUP_OF
+    to: copied
+    since: created_at
+    until: deleted_at
+    proposal: null
+  - id: snapshot_located_in
+    from: snapshot
+    relationship: LOCATED_IN
+    to: account
+    since: created_at
+    proposal: null
+  - id: backup_located_in
+    from: backup
+    relationship: LOCATED_IN
+    to: account
+    since: created_at
+    proposal: null

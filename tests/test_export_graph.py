@@ -31,7 +31,7 @@ class ExportGraph(unittest.TestCase):
             # points (EXPOSES, ROUTES_TO, LOCATED_IN and the owner and business unit cascade: 12 edges) and the
             # crown jewel declaration (1 node, 2 DESIGNATES); and, from network-flows, two external endpoints and
             # three CONNECTS_TO edges summarising the flows.
-            self.assertEqual((n_nodes, n_edges), (138, 253))
+            self.assertEqual((n_nodes, n_edges), (140, 261))
             nodes, edges = cli.read_graph_file(path)
             self.assertEqual(verify.verify(validate.load_model(), nodes, edges), [])
 

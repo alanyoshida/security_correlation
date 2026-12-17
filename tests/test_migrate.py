@@ -49,11 +49,13 @@ ADDED_AFTER_CONVERSION = {
     "types": {"EntryPoint", "Internet", "CrownJewel",  # attack-paths
               "ExternalEndpoint", "NetworkFlow",  # network-flows
               "DataAccess",  # data-access-logs
-              "ApiCall"},  # cloudtrail-management-events
+              "ApiCall",  # cloudtrail-management-events
+              "Snapshot", "Backup", "ConfigChange"},  # resource-config
     "relationships": {"EXPOSES", "ROUTES_TO", "DESIGNATES",  # attack-paths
                       "CONNECTS_TO", "FLOWS_FROM",  # network-flows
                       "TOUCHES", "PERFORMED_BY",  # data-access-logs
-                      "ACTS_ON"},  # cloudtrail-management-events
+                      "ACTS_ON",  # cloudtrail-management-events
+                      "SNAPSHOT_OF", "BACKUP_OF", "CHANGES"},  # resource-config
 }
 
 

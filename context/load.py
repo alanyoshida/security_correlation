@@ -33,7 +33,9 @@ from ontology import validate
 
 BATCH = 500
 RAW_BATCH = 5000  # raw documents per batch of the load (openspec/changes/archive/2026-12-09-streaming-load)
-FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow", "DataAccess", "ApiCall")
+FACT_ROOTS = ("Finding", "Incident", "Risk", "NetworkFlow", "DataAccess", "ApiCall", "ConfigChange")
+# Raw sources that only feed a collector: no adapter, and discovery does not propose mappings for them.
+COLLECTOR_ONLY_SOURCES = ("aws_config_items",)  # context/config_history.py, RAW_SOURCE
 
 FACTS_MAPPING = {
     "dynamic": True,
@@ -46,7 +48,7 @@ FACTS_MAPPING = {
         "severity": {"type": "keyword"},
         "event": {"properties": {"dataset": {"type": "keyword"}}},
         "vulnerability": {"properties": {"id": {"type": "keyword"}, "severity": {"type": "keyword"}}},
-        "cloud": {"properties": {"provider": {"type": "keyword"},
+        "cloud": {"properties": {"provider": {"type": "keyword"}, "region": {"type": "keyword"},
                                  "account": {"properties": {"id": {"type": "keyword"}}}}},
         "context": {"properties": {
             "id": {"type": "keyword"}, "type": {"type": "keyword"}, "state": {"type": "keyword"},
@@ -67,6 +69,11 @@ FACTS_MAPPING = {
         "api_call": {"properties": {"action": {"type": "keyword"}, "service": {"type": "keyword"},
                                     "outcome": {"type": "keyword"}, "error": {"type": "keyword"},
                                     "resource": {"type": "keyword"}}},
+        # Configuration changes (ConfigChange): the resource, the setting and the values, filtered and aggregated.
+        "config": {"properties": {"resource_arn": {"type": "keyword"}, "resource_type": {"type": "keyword"},
+                                  "resource_name": {"type": "keyword"}, "status": {"type": "keyword"}}},
+        "change": {"properties": {"setting": {"type": "keyword"}, "before": {"type": "keyword"},
+                                  "after": {"type": "keyword"}}},
         "source": {"properties": {"ip": {"type": "keyword"}}},
         "user_agent": {"properties": {"original": {"type": "keyword"}}},
         # Network flows (adapter vpc_flow): keywords and numbers, so that they can be filtered and aggregated.
@@ -272,12 +279,18 @@ def load_crown_jewels(graph, ontology=None, model=None):
     return {"nodes": len(nodes), "edges": len(edges), "missing": missing}
 
 
+# Fields kept in the raw document but not indexed: free-form state whose shape changes with the resource type
+# (a list of IDs in one item, a list of objects in another), read back whole by the collector.
+RAW_OPAQUE = {"aws_config_items": ("configuration", "supplementaryConfiguration")}
+
+
 def reset_raw_index(facts, source):
     index = raw_index(source)
     facts.call("DELETE", f"{index}?ignore_unavailable=true")
     # load.order is load metadata (not a source field): it gives the reading order.
-    facts.call("PUT", index, {"mappings": {"dynamic": True, "properties": {
-        "load": {"properties": {"order": {"type": "long"}}}}}})
+    properties = {"load": {"properties": {"order": {"type": "long"}}},
+                  **{f: {"type": "object", "enabled": False} for f in RAW_OPAQUE.get(source, ())}}
+    facts.call("PUT", index, {"mappings": {"dynamic": True, "properties": properties}})
     return index
 
 
@@ -405,7 +418,10 @@ def load_sources(facts, model, adapters, source_dir, index, enrichment, batch_si
     adapter with owner and business unit. Returns the counts, the adapter edges and the pending items."""
     facts_count, raw_count = reset_fact_indices(facts, model), {}
     edges, pending = {}, {}
-    for path in raw_files(source_dir):
+    # The sources that create nodes go first, so the facts of the others can target what they created
+    # (a configuration change of a load balancer that cloud_exposure creates).
+    creates = lambda ad: any(e.get("create") for e in ((ad or {}).get("entities") or {}).values())
+    for path in sorted(raw_files(source_dir), key=lambda p: (not creates(adapters.get(p.stem)), p.stem)):
         source, ad = path.stem, adapters.get(path.stem)
         raw = reset_raw_index(facts, source)
         raw_count[raw] = 0
