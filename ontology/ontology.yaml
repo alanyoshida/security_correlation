@@ -89,6 +89,7 @@ types:
       environment: {range: Environment}
       cloud_provider: {}
       scope_name: {}
+      region: {description: "Provider region, e.g. us-east-1. From the inventory or the configuration history."}
   Compute: {is_a: Resource, abstract: true}
   VirtualMachine: {is_a: Compute}
   Workload:
@@ -99,6 +100,16 @@ types:
   DataStore: {is_a: Resource, abstract: true}
   Database: {is_a: DataStore}
   Bucket: {is_a: DataStore}
+  Snapshot:
+    is_a: DataStore
+    description: >
+      Point-in-time copy of a disk or database. It holds the data of the resource it copies (SNAPSHOT_OF),
+      so it is a data store of its own. Created from the configuration history (openspec/changes/resource-config).
+  Backup:
+    is_a: DataStore
+    description: >
+      Recovery point of a backup service. It holds the data of the resource it copies (BACKUP_OF).
+      Created from the configuration history.
   Network: {is_a: Resource}
   EntryPoint:
     is_a: Network
@@ -259,6 +270,16 @@ types:
       start an instance), from the audit log (CloudTrail management events). Only in Elasticsearch,
       never in the graph: the actor is the identity that called (context.actor) and the target, when the
       log names it, the identity or resource it acted on. api_call.outcome says whether it happened.
+  ConfigChange:
+    storage: facts
+    index: config_changes
+    key: change_id
+    description: >
+      One change of one setting of a resource, from its configuration history (AWS Config, Asset
+      Inventory). Only in Elasticsearch, never in the graph: the target is the resource, and there is no
+      actor (who changed it is in the API calls). change.setting names the setting; change.before and
+      change.after are its values. The first item of a resource, or the first after the retention cut,
+      has an empty change.before.
   Risk: {storage: facts, index: risks, key: risk_id}
 
 relationships:
@@ -335,6 +356,14 @@ relationships:
     from: [EntryPoint]
     to: [Compute]
     description: The entry point sends traffic to this compute.
+  - name: SNAPSHOT_OF
+    from: [Snapshot]
+    to: [Resource]
+    description: The snapshot copies this resource. since is the creation, until the deletion.
+  - name: BACKUP_OF
+    from: [Backup]
+    to: [Resource]
+    description: The backup copies this resource. since is the creation, until the deletion.
   - name: CONNECTS_TO
     from: [Resource, ExternalEndpoint]
     to: [Resource, ExternalEndpoint]
@@ -384,6 +413,13 @@ relationships:
     to: [Identity, Credential, Resource]
     storage: facts
     description: What the management call acted on, such as the role assumed or the bucket whose policy changed.
+  - name: CHANGES
+    from: [ConfigChange]
+    to: [Resource]
+    storage: facts
+    description: >
+      The resource whose configuration changed. A change of a security group goes to each resource that uses it;
+      a change of a snapshot or a backup, to the resource it copies.
 
   # --- Approved by proposal ---
   # Relationships added by approving discovery proposals (discovery/decision.py).

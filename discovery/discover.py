@@ -8,7 +8,7 @@ import tracemalloc
 
 from context import adapt
 from context.adapt import EntityIndex
-from context.load import bu_and_owner_from_graph, raw_index, read_index
+from context.load import COLLECTOR_ONLY_SOURCES, bu_and_owner_from_graph, raw_index, read_index
 from discovery import mappings, profile, proposals, relationships
 from discovery.workspace import Workspace, thresholds as read_thresholds, write_yaml
 from ontology import validate
@@ -16,7 +16,8 @@ from ontology import validate
 
 def raw_sources(facts):
     try:
-        return sorted(i.removeprefix("raw-") for i in facts.call("GET", "raw-*/_mapping"))
+        return sorted(s for s in (i.removeprefix("raw-") for i in facts.call("GET", "raw-*/_mapping"))
+                      if s not in COLLECTOR_ONLY_SOURCES)  # they only feed a collector
     except Exception:  # no raw index
         return []
 

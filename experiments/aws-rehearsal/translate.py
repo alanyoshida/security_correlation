@@ -89,6 +89,14 @@ RELATIONSHIPS = [
 ]
 
 
+RESOURCE_TYPES = {"Bucket", "Database", "VirtualMachine", "Function", "Cluster"}
+
+
+def model_resource(type_):
+    """region is an attribute of the resources only."""
+    return type_ in RESOURCE_TYPES
+
+
 def iso(millis):
     if millis is None:
         return None
@@ -99,8 +107,11 @@ def iso(millis):
 def read():
     nodes, edges = {}, []
     for label, type_, key, name in TYPES:
-        for row in REHEARSAL.cypher(f"MATCH (n:{label}) RETURN {key} AS id, {name} AS name, n.firstseen AS since"):
+        for row in REHEARSAL.cypher(f"MATCH (n:{label}) RETURN {key} AS id, {name} AS name, n.firstseen AS since, "
+                                    "n.region AS region"):
             props = {"name": row["name"], "cloud_provider": "aws", "source": SOURCE}
+            if row["region"] and model_resource(type_):
+                props["region"] = row["region"]  # the region Cartography keeps (openspec/changes/resource-config)
             if type_ == "Scope":
                 props["level"] = LEVELS[label]
             if type_ == "Credential":

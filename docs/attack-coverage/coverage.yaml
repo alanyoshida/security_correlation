@@ -117,28 +117,31 @@ techniques:
   - {id: T1211, name: Exploitation for Stealth, tactics: [Stealth], matrix: iaas, status: needs_data,
      missing: [host_telemetry, cloud_api_events], note: "Achados nas ferramentas de segurança ajudariam, mas elas não estão no inventário."}
   - {id: T1535, name: Unused/Unsupported Cloud Regions, tactics: [Stealth], matrix: iaas, status: context_only,
-     uses: [LOCATED_IN], missing: [resource_config, cloud_api_events], model_gaps: [região como atributo do recurso],
-     note: "A região está no ARN dos recursos, mas não é atributo; com ela, um recurso numa região não usada apareceria no inventário."}
+     uses: [LOCATED_IN, CHANGES], missing: [cloud_api_events],
+     note: "A região é atributo do recurso e vem no fato da criação; um recurso numa região que a organização não usa aparece no inventário. Quem criou está nos eventos."}
   # --- Defense Impairment ------------------------------------------------------------------------
   - {id: T1685, name: Disable or Modify Tools, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
      missing: [resource_config, cloud_api_events], note: "As ferramentas de segurança e o estado delas não estão na ontologia."}
-  - {id: T1685.002, name: Disable or Modify Cloud Log, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
-     missing: [resource_config, cloud_api_events], note: "Se os logs estão ligados é configuração; quem desligou está nos eventos."}
+  - {id: T1685.002, name: Disable or Modify Cloud Log, tactics: [Defense Impairment], matrix: iaas, status: context_only,
+     uses: [CHANGES], missing: [cloud_api_events],
+     note: "O histórico de configuração mostra os logs desligados, com o valor de antes e o de depois; quem desligou está nos eventos."}
   - {id: T1687, name: Exploitation for Defense Impairment, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
      missing: [host_telemetry, cloud_api_events], note: "Como a T1211."}
   - {id: T1578, name: Modify Cloud Compute Infrastructure, tactics: [Defense Impairment], matrix: iaas, status: context_only,
-     uses: [LOCATED_IN, USES_IDENTITY, ACCESSES], missing: [cloud_api_events, resource_config],
-     note: "Mudanças no inventário de computação aparecem no grafo pelos períodos das arestas; o autor e o momento exato estão nos eventos."}
-  - {id: T1578.001, name: Create Snapshot, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
-     missing: [resource_config, cloud_api_events], model_gaps: [tipo Snapshot], note: "Snapshots não estão na ontologia."}
+     uses: [LOCATED_IN, USES_IDENTITY, ACCESSES, CHANGES], missing: [cloud_api_events],
+     note: "Mudanças no inventário de computação aparecem no grafo pelos períodos das arestas e no histórico de configuração; o autor está nos eventos."}
+  - {id: T1578.001, name: Create Snapshot, tactics: [Defense Impairment], matrix: iaas, status: context_only,
+     uses: [SNAPSHOT_OF, LOCATED_IN, CHANGES], missing: [cloud_api_events],
+     note: "O snapshot é um nó ligado ao recurso que copia, e o compartilhamento com outra conta está no histórico de configuração; quem criou está nos eventos."}
   - {id: T1578.002, name: Create Cloud Instance, tactics: [Defense Impairment], matrix: iaas, status: context_only,
      uses: [LOCATED_IN, USES_IDENTITY, ACCESSES], missing: [cloud_api_events],
      note: "Uma máquina nova aparece no inventário, com a identidade e o alcance dela."}
   - {id: T1578.003, name: Delete Cloud Instance, tactics: [Defense Impairment], matrix: iaas, status: context_only,
      uses: [LOCATED_IN, HAS_ADDRESS], missing: [cloud_api_events],
      note: "Uma máquina que some do inventário fecha as arestas (until); o grafo ainda responde o que ela era e o que alcançava."}
-  - {id: T1578.004, name: Revert Cloud Instance, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
-     missing: [resource_config, cloud_api_events], note: "Depende do histórico de snapshots e de configuração."}
+  - {id: T1578.004, name: Revert Cloud Instance, tactics: [Defense Impairment], matrix: iaas, status: context_only,
+     uses: [SNAPSHOT_OF, CHANGES], missing: [cloud_api_events],
+     note: "Os snapshots do recurso e o histórico de configuração mostram de onde ele pode ter voltado; a restauração em si está nos eventos."}
   - {id: T1578.005, name: Modify Cloud Compute Configurations, tactics: [Defense Impairment], matrix: iaas, status: needs_data,
      missing: [resource_config, cloud_api_events], note: "Cotas e configurações da conta não estão na ontologia."}
   - {id: T1666, name: Modify Cloud Resource Hierarchy, tactics: [Defense Impairment], matrix: iaas, status: context_only,
@@ -268,8 +271,9 @@ techniques:
   - {id: T1485, name: Data Destruction, tactics: [Impact], matrix: iaas, status: context_only,
      uses: [ACCESSES, DESIGNATES, TOUCHES, PERFORMED_BY], missing: [cloud_api_events], patterns: [T1485],
      note: "Quem tem acesso de escrita ou admin aos dados, e aos potes de ouro, vem do grafo; as exclusões de objetos e de linhas, dos logs de acesso; apagar o bucket ou o banco inteiro, dos eventos de API."}
-  - {id: T1485.001, name: Lifecycle-Triggered Deletion, tactics: [Impact], matrix: iaas, status: needs_data,
-     missing: [resource_config, cloud_api_events], note: "Regras de ciclo de vida de bucket são configuração."}
+  - {id: T1485.001, name: Lifecycle-Triggered Deletion, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [CHANGES], missing: [cloud_api_events],
+     note: "A regra de ciclo de vida que apaga os objetos está no histórico de configuração do bucket; quem a criou está nos eventos."}
   - {id: T1486, name: Data Encrypted for Impact, tactics: [Impact], matrix: iaas, status: context_only,
      uses: [ACCESSES, DESIGNATES, TOUCHES, PERFORMED_BY], missing: [cloud_api_events],
      note: "As regravações dos objetos estão nos logs de acesso; o uso das chaves de criptografia, nos eventos."}
@@ -288,9 +292,9 @@ techniques:
   - {id: T1499.004, name: Application or System Exploitation, tactics: [Impact], matrix: iaas, status: context_only,
      uses: [EXPOSES, ROUTES_TO, AFFECTS], missing: [metrics, host_telemetry],
      note: "Recurso exposto com achado que derruba o serviço vem dos dados; a queda, das métricas."}
-  - {id: T1490, name: Inhibit System Recovery, tactics: [Impact], matrix: iaas, status: needs_data,
-     missing: [resource_config, cloud_api_events], model_gaps: [tipos Snapshot e Backup],
-     note: "Backups e snapshots não estão na ontologia."}
+  - {id: T1490, name: Inhibit System Recovery, tactics: [Impact], matrix: iaas, status: context_only,
+     uses: [BACKUP_OF, SNAPSHOT_OF, CHANGES], missing: [cloud_api_events],
+     note: "Os backups e snapshots são nós com o período de vida; um backup apagado ou a retenção zerada aparecem no histórico de configuração. Quem fez está nos eventos."}
   - {id: T1498, name: Network Denial of Service, tactics: [Impact], matrix: iaas, status: context_only,
      uses: [EXPOSES, FLOWS_FROM, CONNECTS_TO], missing: [metrics], note: "Como a T1499."}
   - {id: T1498.001, name: Direct Network Flood, tactics: [Impact], matrix: iaas, status: context_only,

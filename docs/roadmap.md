@@ -40,7 +40,7 @@ O que vem pela frente no grafo de contexto, em ordem de prioridade. Cada item na
 | R20 | Mapa de cobertura do ATT&CK | concluído | M | [attack-coverage](../openspec/changes/archive/2026-12-01-attack-coverage/proposal.md) |
 | R21 | Padrões das técnicas cobertas do ATT&CK | concluído (dois lotes) | M | [attack-covered-patterns](../openspec/changes/archive/2026-12-02-attack-covered-patterns/proposal.md), [more-technique-patterns](../openspec/changes/archive/2026-12-02-more-technique-patterns/proposal.md) |
 | R22 | Logs de acesso a dados | concluído | M | [data-access-logs](../openspec/changes/archive/2026-12-09-data-access-logs/proposal.md) |
-| R23 | Configuração de recursos e do provedor de identidade | ideia | G | `resource-config` |
+| R23 | Configuração de recursos e do provedor de identidade | fase 1 concluída em 2026-12-16; fase 2 como ideia | G | [resource-config](../openspec/changes/archive/2026-12-16-resource-config/proposal.md) (fase 1 de 2) |
 | R24 | Métricas de uso e de custo | ideia | M | `usage-metrics` |
 | R25 | Conferir o que fica no grafo e o que fica no Elasticsearch | concluído | P | [storage-split-check](../openspec/changes/archive/2026-12-09-storage-split-check/proposal.md) |
 | R26 | Acessos observados na tela, ao lado da permissão | concluído | M | [observed-access-view](../openspec/changes/archive/2026-12-09-observed-access-view/proposal.md) |
@@ -155,7 +155,7 @@ Isso é arrumação, não precisa de change.
 ## Depois
 
 ### R7. Exposição a partir de fontes reais
-**Estado:** concluído em 2026-12-16 · **Change:** [exposure-adapters](../openspec/changes/archive/2026-12-16-exposure-adapters/proposal.md) · **Tamanho:** G · Dados reais dependem do aval da segurança; o fim da exposição pelo histórico de configuração ficou para o R23
+**Estado:** concluído em 2026-12-16 · **Change:** [exposure-adapters](../openspec/changes/archive/2026-12-16-exposure-adapters/proposal.md) · **Tamanho:** G · Dados reais dependem do aval da segurança; o fim da exposição pelo histórico de configuração veio no R23, fase 1
 
 **A ideia:** um adaptador por fonte, gerando as mesmas arestas `EXPOSES` e `ROUTES_TO` dos dados sintéticos:
 - **Cartography:** load balancers, listeners e security groups com regras `0.0.0.0/0`;
@@ -327,7 +327,11 @@ As sugestões passam pela mesma revisão da edição.
 Quem acessou vem de uma busca no Elasticsearch. A tela pode desenhar esses acessos sem gravá-los no Neo4j (R26).
 
 ### R23. Configuração de recursos e do provedor de identidade
-**Estado:** ideia · **Change sugerida:** `resource-config` · **Tamanho:** G
+**Estado:** fase 1 (recursos) concluída em 2026-12-16; fase 2 como ideia · **Change:** [resource-config](../openspec/changes/archive/2026-12-16-resource-config/proposal.md) · **Tamanho:** G
+
+**Fases:**
+1. **Recursos** (`resource-config`): o histórico de configuração como fato `ConfigChange`, snapshots e backups no grafo, a região do recurso e o fim da exposição tirado do histórico.
+2. **Provedor de identidade:** MFA, acesso condicional e federação.
 
 **A ideia:** trazer a configuração e o histórico de configuração dos recursos (AWS Config, Asset Inventory: logs ligados, gatilhos, snapshots, backups, região) e a do provedor de identidade (MFA, acesso condicional, federação). Pede tipos novos na ontologia, como cofre de segredos, snapshot e backup, que o mapa lista como lacunas de modelo.
 

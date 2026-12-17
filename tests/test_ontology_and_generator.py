@@ -137,7 +137,7 @@ class Generator(unittest.TestCase):
         index = EntityIndex.from_file(self.graph["nodes"], self.model, self.graph["edges"])
         obtained = {}
         for source, ad in validate.load_adapters().items():
-            if (ad.get("fact") or {}).get("type") in ("DataAccess", "ApiCall", "NetworkFlow"):
+            if (ad.get("fact") or {}).get("type") in ("DataAccess", "ApiCall", "NetworkFlow", "ConfigChange"):
                 continue  # logs, not findings (checked in tests/test_scenario.py, test_api_calls.py, test_network_flows.py)
             raw = json.loads((self.a / "raw" / f"{source}.json").read_text(encoding="utf-8"))
             for fact in adapt.apply(ad, raw, index, self.model.version)[0]:

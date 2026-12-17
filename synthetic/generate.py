@@ -14,6 +14,8 @@ import random
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from context import config_history
+
 SEED = 20261120
 REF = datetime(2026, 11, 20, tzinfo=timezone.utc)  # "today" in the data
 START = "2026-01-01T00:00:00Z"
@@ -190,12 +192,23 @@ class Graph:
         self.edges.append({"from": from_id, "relationship": rel, "to": to_id, "props": {**base, **props}})
 
 
-def resource_id(cloud, ref, type_, name, cluster_id=None):
+# Region of each resource: the organization uses one region per cloud. A bucket forgotten in a region nobody
+# uses is the scenario of T1535 (openspec/changes/resource-config). A bucket ARN has no region, so the IDs, and
+# with them the draw of the findings, stay the same.
+REGIONS = {"aws": "sa-east-1", "gcp": "southamerica-east1"}
+OFF_REGION = {("sandbox-legado", "backup-2019"): "ap-southeast-3"}
+
+
+def region_of(cloud, scope, name):
+    return OFF_REGION.get((scope, name), REGIONS[cloud])
+
+
+def resource_id(cloud, ref, type_, name, cluster_id=None, region=None):
     """Native ID of the provider. A Kubernetes workload has none; it is composed with the cluster's."""
     if type_ == "Workload":
         return f"{cluster_id}/namespaces/apps/deployments/{name}"
     if cloud == "aws":
-        region = "sa-east-1"
+        region = region or REGIONS["aws"]
         if type_ == "Cluster":
             return f"arn:aws:eks:{region}:{ref}:cluster/{name}"
         if type_ == "Database":
@@ -249,9 +262,10 @@ def build_graph(rng):
         clusters = {}
         machine = 0
         for type_, name, cluster in entries:
-            rid = resource_id(e["cloud"], e["ref"], type_, name, clusters.get(cluster))
+            region = region_of(e["cloud"], scope, name)
+            rid = resource_id(e["cloud"], e["ref"], type_, name, clusters.get(cluster), region)
             g.node(type_, rid, name=name, cloud_provider=e["cloud"], environment=e["environment"], scope_name=scope,
-                   data_classification=CLASSIFICATION.get((scope, name)))
+                   region=region, data_classification=CLASSIFICATION.get((scope, name)))
             g.edge(rid, "LOCATED_IN", e["id"])
             resources[(scope, name)] = rid
             if type_ == "Cluster":
@@ -391,25 +405,18 @@ def add_exposure(g, scopes, resources):
 
 
 def exposure_records(g, scopes, resources):
-    """The exposure of the scenario as each source writes it: cloud_exposure (load balancers and public IPs with
-    the open security group rule, in the shape Cartography gives), cspm_exposure (public access findings) and
-    kubernetes_exposure (Services of type LoadBalancer and Ingresses)."""
-    raw = {"cloud_exposure": [], "cspm_exposure": [], "kubernetes_exposure": []}
+    """The exposure of the scenario as each source writes it: cspm_exposure (public access findings) and
+    kubernetes_exposure (Services of type LoadBalancer and Ingresses). cloud_exposure comes from the configuration
+    history of the security groups (config_items and context/config_history.py)."""
+    raw = {"cspm_exposure": [], "kubernetes_exposure": []}
     for n, (entry, kind, scope, target, port, protocol, rule, since, until, source) in enumerate(EXPOSURES, 1):
         e = scopes[scope]
         reached = resources[(scope, target)]
         account = {"account_id": e["ref"], "account_name": scope, "cloud": e["cloud"], "environment": e["environment"]}
         lb = {"arn": entry_point_id(e["ref"], entry), "name": entry, "type": "application"} if entry else None
         if source == "cloud_exposure":
-            doc = {"id": f"EXP-CLOUD-{n:03d}", **account,
-                   "security_group": {"id": rule},
-                   "rule": {"from_port": int(port), "to_port": int(port), "protocol": protocol, "range": "0.0.0.0/0"},
-                   "rule_added_at": since, "rule_removed_at": until, "synthetic": True}
-            if lb:
-                doc["load_balancer"] = {**lb, "target_arn": reached}
-            else:
-                doc["instance"] = {"arn": reached, "name": target, "public_ip": "198.51.100.10"}
-        elif source == "cspm_exposure":
+            continue
+        if source == "cspm_exposure":
             doc = {"finding": {"id": f"EXP-CSPM-{n:03d}", "type": "PublicAccess", "setting": rule},
                    "resource": {"id": reached, "name": target, "type": g.nodes[reached]["type"]}, **account,
                    "exposure": {"port": port, "protocol": protocol},
@@ -423,6 +430,113 @@ def exposure_records(g, scopes, resources):
                    "deleted_at": until, "synthetic": True}
         raw[source].append(doc)
     return raw
+
+
+def config_item(type_, arn, at, ref, configuration=None, status="OK", resource_id=None, name=None, region=None,
+                tags=None, supplementary=None, relationships=None):
+    """One configuration item as AWS Config writes it (the fields the collector reads)."""
+    item = {"resourceType": type_, "ARN": arn, "resourceId": resource_id or arn.rsplit("/", 1)[-1].rsplit(":", 1)[-1],
+            "resourceName": name, "awsAccountId": ref, "awsRegion": region or REGIONS["aws"],
+            "configurationItemCaptureTime": at, "configurationItemStatus": status,
+            "configuration": configuration or {}, "tags": tags or {}, "synthetic": True}
+    if supplementary is not None:
+        item["supplementaryConfiguration"] = supplementary
+    if relationships:
+        item["relationships"] = relationships
+    return item
+
+
+SNAPSHOT_SHARED_WITH = "999988887777"  # an account outside the organization
+
+
+def config_items(scopes, resources):
+    """The configuration history of the scenario (openspec/changes/resource-config):
+    - the security groups, load balancer and instance of the cloud exposure (EXPOSURES), opened and, for the
+      development load balancer, closed on 2026-11-15;
+    - the access logs of logs-centralizados turned off before the alert (T1685.002);
+    - a lifecycle rule that deletes every object of backup-2019 after one day (T1485.001);
+    - db-pagamentos with the backup retention set to zero, a manual snapshot shared with an outside account
+      (T1578.001) and a recovery point deleted (T1490);
+    - backup-2019 in a region nobody uses (T1535)."""
+    items = []
+    for entry, kind, scope, target, port, protocol, rule, since, until, source in EXPOSURES:
+        if source != "cloud_exposure":
+            continue
+        e = scopes[scope]
+        ref, env = e["ref"], e["environment"]
+        group = f"arn:aws:ec2:{REGIONS['aws']}:{ref}:security-group/{rule}"
+        opened = [{"ipProtocol": protocol, "fromPort": int(port), "toPort": int(port),
+                   "ipv4Ranges": [{"cidrIp": "0.0.0.0/0"}]}]
+        items.append(config_item(config_history.SECURITY_GROUP, group, since, ref, {"groupId": rule, "ipPermissions": opened},
+                                 resource_id=rule, name=rule, tags={"Environment": env}))
+        if until:
+            items.append(config_item(config_history.SECURITY_GROUP, group, until, ref, {"groupId": rule, "ipPermissions": []},
+                                     resource_id=rule, name=rule, tags={"Environment": env}))
+        if entry:
+            items.append(config_item(
+                config_history.LOAD_BALANCER, entry_point_id(ref, entry), since, ref,
+                {"loadBalancerName": entry, "type": "application", "scheme": "internet-facing", "securityGroups": [rule]},
+                name=entry, tags={"Environment": env},
+                relationships=[{"relationshipName": "Routes to", "resourceId": resources[(scope, target)]}]))
+        else:
+            items.append(config_item(
+                config_history.INSTANCE, resources[(scope, target)], since, ref,
+                {"securityGroups": [{"groupId": rule}], "publicIpAddress": "198.51.100.10"},
+                name=target, tags={"Name": target, "Environment": env}))
+
+    shared = scopes["plataforma-shared"]
+    logs = resources[("plataforma-shared", "logs-centralizados")]
+    for at, destination in (("2026-02-01T00:00:00Z", "auditoria-plataforma"), ("2026-11-19T22:40:00Z", None)):
+        items.append(config_item("AWS::S3::Bucket", logs, at, shared["ref"], resource_id="logs-centralizados",
+                                 name="logs-centralizados", tags={"Environment": shared["environment"]},
+                                 supplementary={"BucketLoggingConfiguration":
+                                                {"destinationBucketName": destination} if destination else {}}))
+    sandbox = scopes["sandbox-legado"]
+    legacy = resources[("sandbox-legado", "backup-2019")]
+    expire_all = [{"id": "expira-tudo", "status": "Enabled", "filter": {"prefix": ""}, "expiration": {"days": 1}}]
+    for at, rules in (("2026-01-15T00:00:00Z", None), ("2026-11-18T09:30:00Z", expire_all)):
+        items.append(config_item("AWS::S3::Bucket", legacy, at, sandbox["ref"], resource_id="backup-2019",
+                                 name="backup-2019", region=OFF_REGION[("sandbox-legado", "backup-2019")],
+                                 tags={"Environment": sandbox["environment"]},
+                                 supplementary={"BucketLifecycleConfiguration": {"rules": rules}} if rules else {}))
+
+    prod = scopes["pagamentos-prod"]
+    ref, env = prod["ref"], prod["environment"]
+    db = resources[("pagamentos-prod", "db-pagamentos")]
+    for at, retention in (("2026-01-01T00:00:00Z", 7), ("2026-11-19T23:05:00Z", 0)):
+        items.append(config_item("AWS::RDS::DBInstance", db, at, ref,
+                                 {"publiclyAccessible": False, "backupRetentionPeriod": retention},
+                                 resource_id="db-pagamentos", name="db-pagamentos", tags={"Environment": env}))
+    snapshot = f"arn:aws:rds:{REGIONS['aws']}:{ref}:snapshot:db-pagamentos-manual-1119"
+    for at, accounts in (("2026-11-19T23:10:00Z", []), ("2026-11-19T23:12:00Z", [SNAPSHOT_SHARED_WITH])):
+        items.append(config_item(config_history.SNAPSHOT, snapshot, at, ref, {"dBInstanceArn": db},
+                                 name="db-pagamentos-manual-1119", tags={"Environment": env},
+                                 supplementary={"restoreAccounts": accounts}))
+    point = f"arn:aws:backup:{REGIONS['aws']}:{ref}:recovery-point:rp-db-pagamentos-20261101"
+    items.append(config_item(config_history.BACKUP, point, "2026-11-01T03:00:00Z", ref,
+                             {"resourceArn": db, "status": "COMPLETED"}, name="rp-db-pagamentos-20261101",
+                             tags={"Environment": env}))
+    items.append(config_item(config_history.BACKUP, point, "2026-11-19T23:20:00Z", ref, status="ResourceDeleted",
+                             name="rp-db-pagamentos-20261101", tags={"Environment": env}))
+
+    return items
+
+
+def expected_configuration(scopes, resources, derived):
+    """What the load of the configuration history must give (checked by tests/test_resource_config.py)."""
+    ref = scopes["pagamentos-prod"]["ref"]
+    db = resources[("pagamentos-prod", "db-pagamentos")]
+    return {
+        "changes": len(derived["aws_config"]),
+        "logs_turned_off": {"target": resources[("plataforma-shared", "logs-centralizados")],
+                            "at": "2026-11-19T22:40:00Z", "before": "auditoria-plataforma", "after": ""},
+        "snapshot": {"id": f"arn:aws:rds:{REGIONS['aws']}:{ref}:snapshot:db-pagamentos-manual-1119", "of": db,
+                     "shared_with": SNAPSHOT_SHARED_WITH},
+        "backup": {"id": f"arn:aws:backup:{REGIONS['aws']}:{ref}:recovery-point:rp-db-pagamentos-20261101", "of": db,
+                   "until": "2026-11-19T23:20:00Z"},
+        "off_region": {"resource": resources[("sandbox-legado", "backup-2019")], "region": "ap-southeast-3"},
+        "lifecycle": resources[("sandbox-legado", "backup-2019")],
+    }
 
 
 def build_facts(rng, g, scopes, resources, images, repos):
@@ -1361,6 +1475,11 @@ def generate(dest):
     raw = raw_sources(rng, g, identities, resources, findings)
     raw["vpc_flow"] = flow_records(g, resources)
     raw.update(exposure_records(g, scopes, resources))
+    # The configuration history and what the collector derives from it, cloud_exposure included.
+    raw["aws_config_items"] = config_items(scopes, resources)
+    raw.update(config_history.derive(raw["aws_config_items"],
+                                     {e["ref"]: name for name, e in scopes.items() if e["ref"] and e["cloud"] == "aws"}))
+    answer_key["configuration"] = expected_configuration(scopes, resources, raw)
     answer_key["flows"] = expected_flows(g, resources, raw["vpc_flow"])
     raw.update(data_access_records(scopes, resources, identities))
     answer_key["data_access"] = expected_data_access(scopes, resources, raw)

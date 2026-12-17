@@ -212,6 +212,7 @@ O `run_cartography.py` contorna três lacunas do Moto, todas fora do formato do 
 - **"Service last accessed" do IAM.** O Moto não implementa. Sem o contorno, o Cartography tenta por vários minutos com backoff. Na conta real, essa etapa traz as datas de último uso.
 - **Entradas de acesso do EKS (`ListAccessEntries`).** O Moto não implementa, e a falha **interrompe a sincronização da conta mesmo no modo best-effort**. Na conta real, vale observar se uma falha parecida (por falta de permissão) interrompe tudo também.
 - **Tempo de backoff.** O wrapper limita cada chamada a 2 tentativas e 5 s, para o modo best-effort seguir rápido.
+- **Histórico do AWS Config** (16/12/2026, change `resource-config`). Com o gravador do Config ligado no Moto 5.2.5, `GetResourceConfigHistory` devolve erro 500 para o bucket e "recurso não descoberto" para o security group. Por isso o coletor `context/config_history.py` só foi provado nos dados sintéticos. A região dos recursos, que o Cartography grava em `region`, já entra na tradução (`translate.py`).
 
 Ficaram fora do ensaio:
 
